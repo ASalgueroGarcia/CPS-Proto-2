@@ -8,6 +8,8 @@ public class FloorSpikes : MonoBehaviour
     [SerializeField] private float triggerTime = 2f;
     [SerializeField] private float inactiveTime = 2f;
     [SerializeField] private float damage = 15.0f;
+    [Tooltip("Seconds between two hits on the same body while it stays on the active spikes.")]
+    [SerializeField] private float hitInterval = 0.5f;
     //[SerializeField] private GameObject spikesVisuals; // VISUALS OF THE SPYKES.
     //[SerializeField] private GameObject warningEffect;
     [SerializeField] private Renderer spikesRenderer; // Renderer para feedback visual
@@ -21,6 +23,7 @@ public class FloorSpikes : MonoBehaviour
 
     private Color _originalColor;
     private bool _isA = false;
+    private readonly Dictionary<Health, float> _nextHit = new Dictionary<Health, float>();
 
     private void Start()
     {
@@ -88,22 +91,20 @@ private IEnumerator SpikeC()
         if(health==null)return;
 
         PlayerStatsManager stats = PlayerStatsManager.Instance;
-        if (isPlayer &&
-            stats != null &&
-            stats.TrapImmunity)
-        {
-            return;
-        }
+            if (isPlayer && stats != null && stats.TrapImmunity)
+            {
+                return;
+            }
 
-        if(characterAlreadyHit.Add(health))
-        {
+            //OnTriggerStay runs every physics step: without this, 15 damage becomes about 750 HP per second
+            if (_nextHit.TryGetValue(health, out float next) && Time.time < next) return;
+            _nextHit[health] = Time.time + hitInterval;
+
             float damageToDeal = damage;
             if (isEnemy && stats != null)
             {
-                damageToDeal = damageToDeal * stats.EnemyTrapDamageMultiplier;
+                damageToDeal *= stats.EnemyTrapDamageMultiplier;
             }
-
             health.TakeDamage(damageToDeal);
-        }
     }
 }
