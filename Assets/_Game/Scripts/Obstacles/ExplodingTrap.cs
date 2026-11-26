@@ -66,7 +66,16 @@ public class ExplodingTrap : MonoBehaviour
 
             if (hits[i].CompareTag("Player"))
             {
-                hits[i].GetComponent<Health>()?.TakeDamage(damageToPlayer);
+                PlayerStatsManager s = PlayerStatsManager.Instance;
+                if (s == null || !s.TrapImmunity)
+                {
+                    Health playerHealth = hits[i].GetComponent<Health>();
+                    if (playerHealth != null)
+                    {
+                        playerHealth.TakeDamage(damageToPlayer);
+                    }
+                }
+
                 var playerController = hits[i].GetComponent<Player>();
                 if (playerController != null)
                 {
@@ -75,7 +84,18 @@ public class ExplodingTrap : MonoBehaviour
             }
             else if (hits[i].CompareTag("Enemy"))
             {
-                hits[i].GetComponent<Health>()?.TakeDamage(damageToEnemy);
+                float damageToDeal = damageToEnemy;
+                PlayerStatsManager stats = PlayerStatsManager.Instance;
+                if (stats != null)
+                {
+                    damageToDeal = damageToDeal * stats.EnemyTrapDamageMultiplier;
+                }
+
+                Health enemyHealth = hits[i].GetComponent<Health>();
+                if (enemyHealth != null)
+                {
+                    enemyHealth.TakeDamage(damageToDeal);
+                }
                 Rigidbody rb = hits[i].GetComponent<Rigidbody>();
                 if (rb != null)
                 {

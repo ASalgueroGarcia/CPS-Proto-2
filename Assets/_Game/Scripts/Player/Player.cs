@@ -236,6 +236,12 @@ public class Player : MonoBehaviour
         Locomotion?.ApplyKnockback(transform.position - source, force * 0.1f, 0.2f, force); // source is a position, not a direction
     }
 
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        IBreakable breakable = hit.collider.GetComponentInParent<IBreakable>();
+        breakable?.TryBreakOnPlayerContact();
+    }
+
     public bool CheckDashInput()
     {
         if (dashAction == null || dashAction.action == null) return false;

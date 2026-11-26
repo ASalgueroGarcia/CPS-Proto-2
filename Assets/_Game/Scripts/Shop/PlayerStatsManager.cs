@@ -10,6 +10,11 @@ public class PlayerStatsManager : MonoBehaviour
     private Health healthPlayer;
     private Player playerController;
 
+    // ENEMY.
+    private float enemyCoinAmountMultiplier = 1f;
+    private float enemyCoinDropChanceMultiplier = 1f;
+    public float EnemyCoinAmountMultiplier =>enemyCoinAmountMultiplier;
+    public float EnemyCoinDropChanceMultiplier =>enemyCoinDropChanceMultiplier;
     // HEALTH.
     private float currentHealth;
     private float maxHealth;
@@ -30,6 +35,10 @@ public class PlayerStatsManager : MonoBehaviour
     // SPEED.
     private float currentSpeed;
     private float currentDashSpeed;
+    private float healthDropChanceBonus;
+    private float enemyTrapDamageMultiplier = 1f;
+    private bool disableHealthDrops;
+    public float HealthDropChanceBonus => healthDropChanceBonus;
 
     // How many items do u collect? -> INVENTORY.
     private int inventoryItems = 0;
@@ -38,7 +47,13 @@ public class PlayerStatsManager : MonoBehaviour
     private List<PowerUpData> listOfInventoryItems = new List<PowerUpData>();
     public List<PowerUpData> InventoryItems => listOfInventoryItems;
 
+    private bool trapInm;
     private bool _hasStats = false;
+    private bool playerBreakBreakeablesOnTouch;
+    public bool BreakablesOnTouch => playerBreakBreakeablesOnTouch;
+    public bool DisableHealthDrops => disableHealthDrops;
+    public bool TrapImmunity => trapInm;
+    public float EnemyTrapDamageMultiplier => enemyTrapDamageMultiplier;
 
     private void Awake()
     {
@@ -195,6 +210,15 @@ public class PlayerStatsManager : MonoBehaviour
             playerController.speed = currentSpeed;
         }
     }
+
+    public void MoreSpeedPercentage(float percentage)
+    {
+        currentSpeed *= 1f + percentage;
+        if (playerController != null)
+        {
+            playerController.speed = currentSpeed;
+        }
+    }
     public void MoreDashSpeed(float v)
     {
         currentDashSpeed += v;
@@ -229,6 +253,42 @@ public class PlayerStatsManager : MonoBehaviour
     {
         Debug.Log("MORE ENEMIES!!");
     }
+
+    public void MoreHealthDropChance(float value)
+    {
+        healthDropChanceBonus += value;
+    }
+
+    public void DisableHealthDropsForRun(float value)
+    {
+        if (value > 0f)
+        {
+            disableHealthDrops = true;
+        }
+    }
+    
+    public void SetEnemyCoinsLoot(float amountToAdd, float chanceToMultiply)
+    {
+        enemyCoinAmountMultiplier =
+        Mathf.Max(0f, amountToAdd);
+
+        enemyCoinDropChanceMultiplier =
+        Mathf.Clamp01(chanceToMultiply);
+    }
+    public void SetPlayerBreakBreakeables(bool e)
+    {
+        playerBreakBreakeablesOnTouch=e;
+    }
+    
+    public void SetTrapInmunity(bool e)
+    {
+        trapInm= e;
+    }
+
+    public void SetEnemyGetMoreTrapsDamage(float m)
+    {
+        enemyTrapDamageMultiplier =  Mathf.Clamp(m, 0f, 1f);
+    }
     
     public void ResetAllThePlayerStats()
     {
@@ -236,8 +296,21 @@ public class PlayerStatsManager : MonoBehaviour
         currentCriticalDamage = 25.0f;
         currentSpecialDamage = 20.0f;
         currentAttackSpeed = 1.0f;
-        currentCoins = 0;
+        currentCoins = 1000;
+        healthDropChanceBonus = 0f;
+        disableHealthDrops = false;
+        Enemy.ResetEnemyCoinLoot();
+        
+        Enemy.ResetEnemyTicketLoot();
+        EnemyDamageModifier.Reset();
+        EnemyHealthModifier.Reset();
+        trapInm = false;
+        enemyTrapDamageMultiplier = 1f;
+        
+        playerBreakBreakeablesOnTouch = false;
         inventoryItems = 0;
+        enemyCoinAmountMultiplier = 1f;
+        enemyCoinDropChanceMultiplier = 1f;
         listOfInventoryItems.Clear();
         
         // Try  to bind immediately if player exists

@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using Random = UnityEngine.Random;
 
-public class WaveManager : MonoBehaviour
+public class WaveManager : MonoBehaviour,IEnemyRegistry
 {
     [System.Serializable]
     public class EnemyPrefabConfig
@@ -42,6 +42,9 @@ public class WaveManager : MonoBehaviour
     [Header("Rewards")]
     [SerializeField] private GameObject coinPrefab;
     [SerializeField] private GameObject healthDropPrefab;
+    [SerializeField] private GameObject ticketPrefab;
+    [SerializeField] private int ticketCount = 1;
+
 
     private int slimoCountInCurrentWave = 0;
     private int heavyCountInCurrentWave = 0;
@@ -192,6 +195,20 @@ public class WaveManager : MonoBehaviour
         return false;
     }
 
+    public void RegisterEnemy(GameObject enemy)
+    {
+        if (enemy == null|| roomCleared || activeEnemies.Contains(enemy)){
+            return;
+        }
+
+        activeEnemies.Add(enemy);
+        Health health = enemy.GetComponent<Health>();
+        if (health != null)
+        {
+            health.OnDeath.AddListener(() => OnEnemyDeath(enemy));
+        }
+    }
+
     private void OnEnemyDeath(GameObject enemy)
     {
         if (roomCleared) return;
@@ -237,6 +254,11 @@ public class WaveManager : MonoBehaviour
             ? currencyOverride
             : Mathf.RoundToInt(roomConfig.expectedCurrency * currencyMultiplier);
         float healthDropChance = healthDropChanceOverride >= 0f ? healthDropChanceOverride : roomConfig.healthDropChance;
+        PlayerStatsManager playerStats = PlayerStatsManager.Instance;
+        if (playerStats != null)
+        {
+            healthDropChance += playerStats.HealthDropChanceBonus;
+        }
 
         for (int i = 0; i < currency; i++)
         {
@@ -254,7 +276,24 @@ public class WaveManager : MonoBehaviour
             }
         }
 
-        if (Random.value < healthDropChance)
+        /*
+        for (int i = 0; i < ticketCount; i++)
+        {
+            if (ticketPrefab == null) break;
+
+            GameObject ticketObj = SpawnPickup(ticketPrefab);
+            if (ticketObj != null)
+            {
+                Ticket ticket = ticketObj.GetComponent<Ticket>();
+                if (ticket != null)
+                {
+                    ticket.OnCollected += () => OnPickupCollected(ticketObj);
+                }
+            }
+        }
+        */
+        if ((playerStats == null || !playerStats.DisableHealthDrops)
+            && Random.value < Mathf.Clamp01(healthDropChance))
         {
             if (healthDropPrefab != null)
             {

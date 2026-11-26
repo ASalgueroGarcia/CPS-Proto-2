@@ -75,13 +75,35 @@ private IEnumerator SpikeC()
     {
         if(!_isA)return;
         
-        if (!other.CompareTag("Enemy") && !other.CompareTag("Player")) return;
+        Player player = other.GetComponentInParent<Player>();
+        bool isPlayer = player != null;
+        bool isEnemy = other.CompareTag("Enemy") ||
+            (other.transform.root != null &&
+             other.transform.root.CompareTag("Enemy"));
+
+        if (!isPlayer && !isEnemy) return;
+
         var health = other.GetComponentInParent<Health>();
         
         if(health==null)return;
+
+        PlayerStatsManager stats = PlayerStatsManager.Instance;
+        if (isPlayer &&
+            stats != null &&
+            stats.TrapImmunity)
+        {
+            return;
+        }
+
         if(characterAlreadyHit.Add(health))
         {
-            health.TakeDamage(damage);
+            float damageToDeal = damage;
+            if (isEnemy && stats != null)
+            {
+                damageToDeal = damageToDeal * stats.EnemyTrapDamageMultiplier;
+            }
+
+            health.TakeDamage(damageToDeal);
         }
     }
 }

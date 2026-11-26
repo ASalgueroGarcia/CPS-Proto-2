@@ -1873,16 +1873,26 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 853568048}
-  - component: {fileID: 853568047}
-  - component: {fileID: 853568057}
-  - component: {fileID: 853568056}
-  - component: {fileID: 853568055}
-  - component: {fileID: 853568054}
-  - component: {fileID: 853568053}
-  - component: {fileID: 853568052}
-  - component: {fileID: 853568051}
-  - component: {fileID: 853568050}
-  - component: {fileID: 853568049}
+  - component: {fileID: 853568072}
+  - component: {fileID: 853568073}
+  - component: {fileID: 853568074}
+  - component: {fileID: 853568075}
+  - component: {fileID: 853568076}
+  - component: {fileID: 853568077}
+  - component: {fileID: 853568078}
+  - component: {fileID: 853568079}
+  - component: {fileID: 853568081}
+  - component: {fileID: 853568080}
+  - component: {fileID: 853568082}
+  - component: {fileID: 853568083}
+  - component: {fileID: 853568084}
+  - component: {fileID: 853568085}
+  - component: {fileID: 853568086}
+  - component: {fileID: 853568087}
+  - component: {fileID: 853568088}
+  - component: {fileID: 853568090}
+  - component: {fileID: 853568089}
+  - component: {fileID: 853568091}
   m_Layer: 0
   m_Name: PowerUpSystem
   m_TagString: Untagged
@@ -1890,18 +1900,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &853568047
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 853568046}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ee21675cd3b73dc429b0e1ecc939b004, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpNotificator
 --- !u!4 &853568048
 Transform:
   m_ObjectHideFlags: 0
@@ -1917,7 +1915,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &853568049
+--- !u!114 &853568072
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1926,12 +1924,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 853568046}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9de99881df8da904799b0c24185c525a, type: 3}
+  m_Script: {fileID: 11500000, guid: ee21675cd3b73dc429b0e1ecc939b004, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpStunConcrete
-  type: 0
-  playerStats: {fileID: 0}
---- !u!114 &853568050
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpNotificator
+--- !u!114 &853568073
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1940,12 +1936,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 853568046}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9d77007d744054740bb984df8f0a4569, type: 3}
+  m_Script: {fileID: 11500000, guid: a3be766b6d1a51040906cd531b37dce0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpSpecialDamageConcrete
-  type: 0
-  playerStats: {fileID: 0}
---- !u!114 &853568051
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpScissorsStatsHandler
+--- !u!114 &853568074
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1954,12 +1948,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 853568046}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4f9eaab80f4797c4aae01a2c6d5983b4, type: 3}
+  m_Script: {fileID: 11500000, guid: 7c018e6e83f724e44823945c1b01c466, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpNormalSpeedConcrete
-  type: 0
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpNormalSpeedPercentageConcrete
+  type: 20
   playerStats: {fileID: 0}
---- !u!114 &853568052
+--- !u!114 &853568075
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1968,12 +1962,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 853568046}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3f24b8063f320244bb7e342090813b4b, type: 3}
+  m_Script: {fileID: 11500000, guid: 14de9052ff32c91418cd166e3ffe213c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpNormalDamageConcrete
-  type: 0
-  playerStats: {fileID: 0}
---- !u!114 &853568053
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpDashDistanceConcrete
+  type: 22
+  dashController: {fileID: 0}
+--- !u!114 &853568076
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1982,12 +1976,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 853568046}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 581adc3f9744948449165cb446368659, type: 3}
+  m_Script: {fileID: 11500000, guid: 073d3bd883fed574b959c581e7001974, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpHealthConcrete
-  type: 0
-  playerStats: {fileID: 0}
---- !u!114 &853568054
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpDashDamageConcrete
+  type: 21
+  dashController: {fileID: 0}
+--- !u!114 &853568077
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1996,12 +1990,80 @@ MonoBehaviour:
   m_GameObject: {fileID: 853568046}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7811a8d9fc295b74eb3ab9ebf29b86a7, type: 3}
+  m_Script: {fileID: 11500000, guid: 36852e52a90a5204b8fb5443d5bacf26, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpEnemySpawnConcrete
-  type: 0
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpDashAOEConcrete
+  type: 23
+  dController: {fileID: 0}
+--- !u!114 &853568078
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b891e589f373bf2438bde815453c5fa1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpBreakablesBreakOnTouchConcrete
+  type: 24
+  s: {fileID: 0}
+--- !u!114 &853568079
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1c6e1d347978ea4aa4c7d762b9d3646, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpTrapInmulnerabilityConcrete
+  type: 25
   playerStats: {fileID: 0}
---- !u!114 &853568055
+  enemyDamageMultiplier: 0.8
+--- !u!114 &853568080
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de0cd873284b6ed4b88413f5b551f9e9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpEnemyHealthMultiplierConcrete
+  type: 13
+--- !u!114 &853568081
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 153ef10f38554664aa81fc40807f2020, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpEnemyHealthConcrete
+  type: 12
+--- !u!114 &853568082
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9d35a9ef243ec34cad3af5adaa8db08, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpEnemyDamageConcrete
+  type: 14
+--- !u!114 &853568083
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2012,10 +2074,82 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 03c2ef343001ab24d82d4eba55cc210e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpEnemyLootConcrete
-  type: 0
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpEnemyLootConcrete
+  type: 10
+--- !u!114 &853568084
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b3f4f4a8f4e4b7f9b9e5e2a1c6d7f80, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpEnemyTicketDropConcrete
+  type: 15
+  ticketPrefab: {fileID: 183744060298907538, guid: a585d24156a97ba4c86dda5cd651105b, type: 3}
+--- !u!114 &853568085
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 896358b050bd64147831bc63eb309557, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpHealOnComboFinisherKillConcrete
+  type: 18
+  scissors: {fileID: 1206886191}
+--- !u!114 &853568086
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b01fe324a986cc148b0c0a70e57792c8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpHealOnHeavyAttackKillConcrete
+  type: 19
+  scissors: {fileID: 1206886191}
+--- !u!114 &853568087
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 581adc3f9744948449165cb446368659, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpHealthConcrete
+  type: 9
   playerStats: {fileID: 0}
---- !u!114 &853568056
+--- !u!114 &853568088
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ca10ef349ddbd14a998027201a3e8e3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpComboDiskConcrete
+  type: 34
+  s: {fileID: 1206886191}
+  diskPrefab: {fileID: 4657240886578159325, guid: fe79fda3c684e3b4c8709f2792b90048, type: 3}
+  spawnForwardOffset: 1
+  diskSpawnHeight: 1
+--- !u!114 &853568089
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2026,10 +2160,10 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe7e3d922641e1b44830c1bd75ee93a7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpDashSpeedConcrete
-  type: 0
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpDashSpeedConcrete
+  type: 4
   playerStats: {fileID: 0}
---- !u!114 &853568057
+--- !u!114 &853568090
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2040,9 +2174,28 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c736e28bc27dda943af197c12342998f, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerUpCriticalDamageConcrete
-  type: 0
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpCriticalDamageConcrete
+  type: 1
   playerStats: {fileID: 0}
+--- !u!114 &853568091
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c3da9a901dbc804284f2623a0e031f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpHeavyAttackExplosionConcrete
+  type: 35
+  s: {fileID: 1206886191}
+  explosionRadius: 5
+  explosionDamage: 0
+  enemyLayer: Enemy
+  vfxExplosion: {fileID: 7522982781472501662, guid: 017c9fcd02ca72049806a4014da0bea6, type: 3}
+  vfxLifetime: 1
 --- !u!1 &856843100
 GameObject:
   m_ObjectHideFlags: 0
@@ -2682,6 +2835,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
+--- !u!114 &1206886191 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1500000000000000000, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
+  m_PrefabInstance: {fileID: 1206886190}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f20b8cdf2aba27a438a088c2d48a7727, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScissorsWeapon
 --- !u!1 &1261711757
 GameObject:
   m_ObjectHideFlags: 0
@@ -4382,6 +4546,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c5f19c3efb7f479282a23def2bd0fd5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  doorSize: {x: 3, y: 3, z: 0.3}
+  doorMaterial: {fileID: 0}
+  doorMoveTime: 0.6
+  walkDistance: 1
+  markRadius: 0.6
+  markColor: {r: 1, g: 0.78, b: 0.22, a: 1}
+  markMaterial: {fileID: 0}
+  fadeInTime: 0.6
+  fadeOutTime: 0.6
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
