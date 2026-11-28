@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using Core.Utils;
 
+
 /// <summary>
 /// Structure to hold references to the player's modules (locomotion, dash, weapon).
 /// (Just a convenient way to pass around the modules as a single object. :) )
@@ -177,9 +178,13 @@ public class Player : MonoBehaviour
             playerHealth.OnKnockbackReceived.AddListener(HandleHealthKnockback);
         }
 
+        
         if (Locomotion != null) OnDamageReceived += Locomotion.HandleDamageReceived;
         if (Weapon != null) OnDamageReceived += Weapon.OnDamageReceived;
         OnDamageReceived += HandleHitInterrupted;
+
+        GameEvents.ShopOpened += HandleShopOpened;
+        GameEvents.PowerUpPurchased += HandlePowerUpPurchased;
     }
 
     private void OnDisable()
@@ -199,6 +204,9 @@ public class Player : MonoBehaviour
         if (Locomotion != null) OnDamageReceived -= Locomotion.HandleDamageReceived;
         if (Weapon != null) OnDamageReceived -= Weapon.OnDamageReceived;
         OnDamageReceived -= HandleHitInterrupted;
+
+        GameEvents.ShopOpened -= HandleShopOpened;
+        GameEvents.PowerUpPurchased -= HandlePowerUpPurchased;
     }
 
     private void OnDestroy()
@@ -250,6 +258,7 @@ public class Player : MonoBehaviour
     private void HandleHealthDamage(float dmg)
     {
         OnDamageReceived?.Invoke(dmg);
+        animator?.SetTrigger(PlayerAnimator.DamagedHash);
         playerHealth.GrantInvulnerability(0.5f);
     }
 
@@ -265,6 +274,23 @@ public class Player : MonoBehaviour
     private void HandleHealthKnockback(Vector3 source, float force)
     {
         Locomotion?.ApplyKnockback(transform.position - source, force * 0.1f, 0.2f, force); // source is a position, not a direction
+    }
+
+    /// <summary>
+    /// The shop opened and took over the screen. The world is frozen, so nothing of the fight
+    /// may carry into it: the hitbox of an attack in flight is killed and the combo chain is
+    /// dropped, the same way taking damage drops it.
+    /// </summary>
+    private void HandleShopOpened()
+    {
+        Weapon?.ResetCombo();
+        SwitchState(PlayerState.Idle);
+        animator?.SetTrigger(PlayerAnimator.PickupHash);
+    }
+
+    private void HandlePowerUpPurchased()
+    {
+        animator?.SetTrigger(PlayerAnimator.PickupHash);
     }
 
     public bool CheckDashInput()
