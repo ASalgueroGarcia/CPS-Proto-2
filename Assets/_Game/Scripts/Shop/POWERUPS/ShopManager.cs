@@ -123,11 +123,11 @@ public class ShopManager : MonoBehaviour
         IsShopOpen = true;
         returnMapButton.gameObject.SetActive(true);
 
-        if (newItemsRequired)
+       /* if (newItemsRequired)
         {
             AddNewItems();
             newItemsRequired = false;
-        }
+        }*/
 
         Time.timeScale = 0f;
     }
@@ -199,7 +199,7 @@ public class ShopManager : MonoBehaviour
         // 2. Paid -> sound + effect + close.
         SoundManager.Instance.PlaySound(purchaseClip);
         _playerStatsManager.ApplyPowerUpEffect(selectedPowerUp);
-        newItemsRequired = true;
+        /*newItemsRequired = true;*/
         HideShopLogic();
     }
 }
