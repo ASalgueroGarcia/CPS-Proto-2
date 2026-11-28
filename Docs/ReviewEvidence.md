@@ -40,7 +40,7 @@ If a path is not testable, say why and name the manual check that covers it.
 ## 3. Optional modules for any PR format
 
 There is no common team PR body template. Keep your usual format and add only the modules
-this change needs:
+your change needs:
 
 - **Acceptance criteria** — gameplay or behavior changes.
 - **Evidence** — anything with a runtime or deterministic check.
