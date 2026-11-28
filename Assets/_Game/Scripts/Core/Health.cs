@@ -12,13 +12,16 @@ public class Health : MonoBehaviour
     [SerializeField] private float _currentHealth = 100f;
 
     [Header("Events")]
-    public UnityEvent<float, float> OnHealthChanged;
-    public UnityEvent<float> OnDamageTaken;
-    public UnityEvent OnDeath;
-    public UnityEvent<Vector3, float> OnKnockbackReceived; // (source, force)
+    // Created here, not only in the Inspector: a Health built in code (a spawner, a test)
+    // has no serialized UnityEvents, and every AddListener on them would throw.
+    public UnityEvent<float, float> OnHealthChanged = new UnityEvent<float, float>();
+    public UnityEvent<float> OnDamageTaken = new UnityEvent<float>();
+    public UnityEvent OnDeath = new UnityEvent();
+    public UnityEvent<Vector3, float> OnKnockbackReceived = new UnityEvent<Vector3, float>(); // (source, force)
 
     [Header("Settings")]
-    public bool isInvulnerable = false;
+    [Tooltip("If true, the entity is always invulnerable to damage. Configured in the Inspector; use GrantInvulnerability() for timed i-frames and SetStateInvulnerability() for state-driven ones.")]
+    [SerializeField] private bool isInvulnerable = false;
     public bool useInternalKnockback = true;
 
     [Header("Visual Feedback")]
@@ -39,6 +42,12 @@ public class Health : MonoBehaviour
     private bool isDying = false;
     // Set by RestoreHealth: this body carries HP over from an earlier room.
     private bool healthRestored;
+
+    // Timed i-frames: the time (Time.time) until which damage is ignored. GrantInvulnerability()
+    // extends it; a shorter grant never cuts a longer one short.
+    private float _invulnerableUntil = -1f;
+    // State-driven invulnerability (dash, burrow): on for as long as the state lasts.
+    private bool _isInvulnerableByState = false;
 
 #endregion
 #region Unity Lifecycle
@@ -79,7 +88,7 @@ public class Health : MonoBehaviour
 
     public void TakeDamage(float amount, Vector3 knockbackSource = default, float knockbackForce = 0f)
     {
-        if (isInvulnerable || isDying) return;
+        if (IsInvulnerable || isDying) return;
 
         SetHealth(_currentHealth - amount);
 
@@ -190,6 +199,18 @@ public class Health : MonoBehaviour
     }
 
 #endregion
+#region Invulnerability
+    public void GrantInvulnerability(float seconds)
+    {
+        if (seconds <= 0f) return;
+        _invulnerableUntil = Mathf.Max(_invulnerableUntil, Time.time + seconds);
+    }
+
+    public void SetStateInvulnerability(bool value)
+    {
+        _isInvulnerableByState = value;
+    }
+#endregion
 #region Death
 
     private void Die()
@@ -209,6 +230,13 @@ public class Health : MonoBehaviour
 
 #endregion
 #region Properties
+
+    public bool IsInvulnerable
+    {
+        // Three independent sources: the Inspector flag, a state toggle (dash, burrow)
+        // and the timed i-frames granted after a hit.
+        get => isInvulnerable || _isInvulnerableByState || Time.time < _invulnerableUntil;
+    }
 
     public float maxHealth
     {
