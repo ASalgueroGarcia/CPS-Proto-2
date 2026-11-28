@@ -73,6 +73,9 @@ public class Player : MonoBehaviour
     private Dictionary<PlayerState, PlayerStateBase> _states;
     private PlayerStateBase _currentStateInstance;
 
+    /// <summary>When the current attack state was entered, used by the attack failsafe.</summary>
+    private float _attackStateEnteredTime = 0f;
+
     private static bool _isPaused;
     private static int _unpausedFrame = -1;
 
