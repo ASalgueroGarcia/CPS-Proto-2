@@ -11,6 +11,8 @@ public class ShopInteractable : MonoBehaviour
     private bool playerNear = false;
     private PlayerInputManager playerInput;
 
+    // the merchant is done for this visit -> JUST 1 item per visit
+    private bool canInteractWithMerch => shopManager != null&& !shopManager.IsShopOpen && !shopManager.BoughtThisVisit;
     private void Start()
     {
         if(shopManager == null){
@@ -26,13 +28,16 @@ public class ShopInteractable : MonoBehaviour
         {
             // Player -> near? -> active.
             playerNear = true;
+
+        if (canInteractWithMerch){
             Player.InteractableInRange = true;
+        }
 
         // E -> UI.
-        if(EUI != null && !shopManager.IsShopOpen)
+        if(EUI != null && canInteractWithMerch)
         {
             EUI.SetActive(true);
-            }
+        }
         }
     }
     private void OnTriggerExit(Collider other)
@@ -54,7 +59,19 @@ public class ShopInteractable : MonoBehaviour
 
     private void Update()
     {
-        if(playerNear && InteractPressed() && !shopManager.IsShopOpen && !Player.IsPaused)
+        if (!playerNear)return;
+
+        if (shopManager.BoughtThisVisit)
+        {
+            if (EUI != null && EUI.activeSelf){
+                EUI.SetActive(false);
+            }
+            
+            Player.InteractableInRange = false;
+            return;
+        }
+
+        if (InteractPressed() && canInteractWithMerch && !Player.IsPaused)
         {
             shopManager.OpenShop();
 
@@ -63,7 +80,12 @@ public class ShopInteractable : MonoBehaviour
                 EUI.SetActive(false);
             }
         }
+        if (EUI != null && !EUI.activeSelf && canInteractWithMerch)
+        {
+            EUI.SetActive(true);
+        }
     }
+
     private static bool InteractPressed()
     {
         Keyboard keyboard = Keyboard.current;

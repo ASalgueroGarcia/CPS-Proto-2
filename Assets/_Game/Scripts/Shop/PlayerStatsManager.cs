@@ -298,7 +298,7 @@ public class PlayerStatsManager : MonoBehaviour
         currentCriticalDamage = 25.0f;
         currentSpecialDamage = 20.0f;
         currentAttackSpeed = 1.0f;
-        currentCoins = 1000;
+        currentCoins = 0;
         healthDropChanceBonus = 0f;
         disableHealthDrops = false;
         Enemy.ResetEnemyCoinLoot();

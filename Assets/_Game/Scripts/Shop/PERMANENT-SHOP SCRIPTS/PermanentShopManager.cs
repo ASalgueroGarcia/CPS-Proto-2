@@ -1,5 +1,9 @@
-using System.Collections;
-using Codice.Client.Common;
-using TMPro;
-using UnityEngine;
+    using System.Collections;
+    using TMPro;
+    using UnityEngine;
+
+    public class PermanentShopManager : MonoBehaviour
+    {
+        ///
+    }
 

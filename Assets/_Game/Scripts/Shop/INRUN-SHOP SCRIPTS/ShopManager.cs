@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using System.Collections.Generic;
 using System.Collections;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
 using TMPro;
 
 public class ShopManager : MonoBehaviour
@@ -35,6 +36,9 @@ public class ShopManager : MonoBehaviour
     private float noMoneyCanvaTime = 0.5f;
     public bool IsShopOpen = false;
     public bool newItemsRequired = true;
+    private bool mouseDetection = true;
+    private bool playerBoughtItem = false;
+    public bool BoughtThisVisit => playerBoughtItem;
 
     /// <summary>The shop on screen, if any: Esc closes it instead of opening the pause menu.</summary>
     public static ShopManager Open { get; private set; }
@@ -64,9 +68,6 @@ public class ShopManager : MonoBehaviour
             powerUpsButtons[j].onClick.AddListener(() => PowerUpSelect(f));
         }
         exitButton.onClick.AddListener(() => HideShopLogic());
-        // Its own listeners take the player back to the map; the shop must not freeze time again meanwhile.
-        if (returnMapButton != null) returnMapButton.onClick.AddListener(() => HideShopLogic());
-
         foreach (Selectable selectable in shopPanel.GetComponentsInChildren<Selectable>(true))
         {
             selectable.gameObject.AddComponent<CancelClosesShop>().Shop = this;
@@ -100,13 +101,50 @@ public class ShopManager : MonoBehaviour
     private void KeepFocus()
     {
         EventSystem events = EventSystem.current;
-        if (events == null) return;
-
+        if (events == null){
+            return;
+        }
+        if (Mouse.current != null && Mouse.current.delta.ReadValue() != Vector2.zero)
+        {
+            mouseDetection = true;
+        }
+        if (ControllerNavigation()){
+            mouseDetection = false;
+        }
+        if (mouseDetection)
+        {
+            events.SetSelectedGameObject(null);
+            return;
+        }
         GameObject selected = events.currentSelectedGameObject;
         if (selected != null && selected.activeInHierarchy) return;
 
         Button first = powerUpsButtons.Length > 0 && powerUpsButtons[0] != null ? powerUpsButtons[0] : exitButton;
         events.SetSelectedGameObject(first.gameObject);
+    }
+
+    // for the stick,arrows... / CONTROLLER.
+    private bool ControllerNavigation()
+    {
+        Gamepad padC = Gamepad.current;
+        Keyboard kbC = Keyboard.current;
+
+        // Mando: stick izquierdo o cruceta
+        if (padC != null)
+        {
+            if(padC.leftStick.ReadValue().magnitude > 0.5f)return true;
+            if (padC.dpad.ReadValue() != Vector2.zero)return true;
+        }
+
+        // Teclado: flechas
+        if (kbC != null)
+        {
+            if (kbC.upArrowKey.wasPressedThisFrame) return true;
+            if (kbC.downArrowKey.wasPressedThisFrame) return true;
+            if (kbC.leftArrowKey.wasPressedThisFrame) return true;
+            if (kbC.rightArrowKey.wasPressedThisFrame) return true;
+        }
+        return false;
     }
 
     /// <summary>The UI Cancel input (Esc, gamepad B) only reaches the selected control.</summary>
@@ -119,6 +157,8 @@ public class ShopManager : MonoBehaviour
     
     public void OpenShop()
     {
+        if(playerBoughtItem)return;
+
         StopAllCoroutines();
         shopPanel.SetActive(true);
         IsShopOpen = true;
@@ -161,7 +201,7 @@ public class ShopManager : MonoBehaviour
             
             itemNameTexts[i].text = _currentPowerUps[i].powerUpName;
             itemDescriptionTexts[i].text = _currentPowerUps[i].powerUpDescription;
-            itemPriceTexts[i].text = "$" + _currentPowerUps[i].price.ToString();
+            itemPriceTexts[i].text = _currentPowerUps[i].price.ToString();
             powerUpImage[i].sprite = _currentPowerUps[i].powerUpIcon;
         }
         
@@ -175,16 +215,20 @@ public class ShopManager : MonoBehaviour
     public void HideShopLogic()
     {
         StopAllCoroutines();
+        if (noMoneyCanva != null){
+            noMoneyCanva.SetActive(false);
+        }
+
         if (IsShopOpen) Player.IsPaused = false;
         if (Open == this) Open = null;
         if (shopPanel != null) shopPanel.SetActive(false);
-        if (returnMapButton != null) returnMapButton.gameObject.SetActive(false);
         IsShopOpen = false;
         Time.timeScale = 1f;
     }
 
     public void PowerUpSelect(int l)
     {
+        if(playerBoughtItem)return;
         PowerUpData selectedPowerUp = _currentPowerUps[l];
         if (_playerStatsManager == null || selectedPowerUp == null) return; // empty slot: nothing happens.
 
@@ -207,7 +251,7 @@ public class ShopManager : MonoBehaviour
             SoundManager.Instance.PlaySound(purchaseClip);
         }
         _playerStatsManager.ApplyPowerUpEffect(selectedPowerUp);
-        newItemsRequired = true;
+        playerBoughtItem = true;
         HideShopLogic();
     }
 

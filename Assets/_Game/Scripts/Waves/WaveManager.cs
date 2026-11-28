@@ -355,6 +355,12 @@ public class WaveManager : MonoBehaviour,IEnemyRegistry
         activeEnemies.Add(enemy);
         if (!dropsRewards) noRewardEnemies.Add(enemy);
 
+        Health health = enemy.GetComponent<Health>();
+        if (health != null)
+        {
+            health.OnDeath.AddListener(() => OnEnemyDeath(enemy)); 
+        }
+
         // A Deck of Cards keeps the room open: whatever it makes is tracked like a room enemy.
         foreach (IEnemySpawner spawner in enemy.GetComponentsInChildren<IEnemySpawner>(true))
         {
