@@ -201,7 +201,7 @@ public class PitFallTests
         playerObject.transform.position = new Vector3(-6.5f, 0.33f, 2f);
         player.Dash.StartDash(Vector3.left);
         player.SwitchState(Player.PlayerState.Dashing);
-        Assert.IsTrue(health.isInvulnerable, "Dash should set invulnerability");
+        Assert.IsTrue(health.IsInvulnerable, "Dash should set invulnerability");
 
         bool triggered = player.PitFall.TryTriggerPitFall(pit, Vector3.right);
         Assert.IsTrue(triggered);
@@ -226,12 +226,12 @@ public class PitFallTests
         Assert.AreEqual(safePosition.z, playerObject.transform.position.z, 0.001f);
         Assert.AreEqual(1, teleportProbe.Calls, "Respawn teleport must notify ITeleportListener components");
         Assert.AreEqual(85f, health.currentHealth, 0.001f, "Pit respawn must deal 15 fair trap damage, not 100 instakill");
-        Assert.IsTrue(health.isInvulnerable, "Respawn should grant brief invulnerability");
+        Assert.IsTrue(health.IsInvulnerable, "Respawn should grant brief invulnerability");
         Assert.IsTrue(player.PitFall.RespawnBlink.IsBlinking, "Respawn should start blink");
 
         // Respawn invulnerability expires cleanly after configured duration.
         player.PitFall.Tick(1.05f);
-        Assert.IsFalse(health.isInvulnerable);
+        Assert.IsFalse(health.IsInvulnerable);
     }
 
     [Test]

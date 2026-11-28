@@ -147,7 +147,7 @@ public class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
 
         if (health != null)
         {
-            if (health.isInvulnerable)
+            if (health.IsInvulnerable)
                 return false;
 
             health.TakeDamage(amount, knockbackSource, knockbackForce);

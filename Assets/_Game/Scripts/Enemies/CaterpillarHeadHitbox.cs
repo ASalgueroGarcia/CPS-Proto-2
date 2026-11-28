@@ -43,7 +43,7 @@ public class CaterpillarHeadHitbox : MonoBehaviour
         if (sharedHealth == null)
             sharedHealth = GetComponentInParent<Health>();
 
-        if (sharedHealth == null || sharedHealth.isInvulnerable)
+        if (sharedHealth == null || sharedHealth.IsInvulnerable)
             return false;
 
         sharedHealth.TakeDamage(amount, knockbackSource, knockbackForce);

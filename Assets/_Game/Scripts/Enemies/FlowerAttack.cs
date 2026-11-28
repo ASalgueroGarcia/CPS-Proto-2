@@ -308,10 +308,9 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
         }
     }
 
-    // Single toggle point so switching to Health.SetStateInvulnerability when PR #84 lands is a one-line change.
     private void SetUndergroundInvulnerable(bool active)
     {
-        if (health != null) health.isInvulnerable = active;
+        if (health != null) health.SetStateInvulnerability(active);
     }
 
     private Vector3 FindResurfacePoint(Enemy owner, Vector3 target)

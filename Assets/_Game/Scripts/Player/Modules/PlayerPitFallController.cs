@@ -187,7 +187,7 @@ public class PlayerPitFallController : MonoBehaviour, ITeleportListener
             player.animator.SetBool(IsMovingHash, false);
 
         if (PlayerHealth != null)
-            PlayerHealth.isInvulnerable = true;
+            PlayerHealth.SetStateInvulnerability(true);
 
         if (Controller != null)
             Controller.enabled = false;
@@ -211,7 +211,7 @@ public class PlayerPitFallController : MonoBehaviour, ITeleportListener
         Health health = PlayerHealth;
         if (health != null)
         {
-            health.isInvulnerable = false;
+            health.SetStateInvulnerability(false);
             float damage = PitFallDamage;
             if (damage > 0f)
                 health.TakeDamage(damage);
@@ -228,7 +228,7 @@ public class PlayerPitFallController : MonoBehaviour, ITeleportListener
         if (invulnDuration > 0f && health != null)
         {
             invulnerabilityTimer = invulnDuration;
-            health.isInvulnerable = true;
+            health.SetStateInvulnerability(true);
         }
 
         float blinkDuration = RespawnBlinkDuration;
@@ -279,13 +279,13 @@ public class PlayerPitFallController : MonoBehaviour, ITeleportListener
         if (invulnerabilityTimer > 0f)
         {
             if (PlayerHealth != null)
-                PlayerHealth.isInvulnerable = true;
+                PlayerHealth.SetStateInvulnerability(true);
         }
         else
         {
             invulnerabilityTimer = 0f;
             if (PlayerHealth != null && player.currentState != Player.PlayerState.Dashing)
-                PlayerHealth.isInvulnerable = false;
+                PlayerHealth.SetStateInvulnerability(false);
         }
     }
 
