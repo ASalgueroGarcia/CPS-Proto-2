@@ -37,13 +37,17 @@ Map only the paths this PR touches. Do not turn this into a test of the whole ga
 
 If a path is not testable, say why and name the manual check that covers it.
 
-## 3. PR body template
+## 3. Optional modules for any PR format
+
+There is no common team PR body template. Keep your usual format and add only the modules
+this change needs:
+
+- **Acceptance criteria** — gameplay or behavior changes.
+- **Evidence** — anything with a runtime or deterministic check.
+- **Merge Danger** — saves, serialized assets, scene flow, destructive operations or broad performance risk.
+- **Out of scope / known issues** — when it helps the reviewer.
 
 ```markdown
-## Summary
-
-One paragraph and, when useful, one small diagram or call tree.
-
 ## Acceptance criteria
 
 - AC-1: ...

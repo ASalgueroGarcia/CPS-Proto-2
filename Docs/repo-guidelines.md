@@ -70,6 +70,7 @@ reviews when new commits are pushed. The team rule in §3 still requires the cod
 
 ## 7. Review evidence
 
-Gameplay PRs follow [ReviewEvidence.md](ReviewEvidence.md): 3–8 acceptance criteria, a Unity
-behavior map for the touched paths, before/after evidence, and a short **Merge Danger** section.
+PR body format is not standardized. Keep your usual format and add the relevant
+[ReviewEvidence.md](ReviewEvidence.md) modules when needed: 3–8 acceptance criteria, a Unity
+behavior map for touched paths, before/after evidence, and a short **Merge Danger** section.
 The author supplies the evidence; the reviewer verifies it and posts the review.
