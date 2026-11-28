@@ -83,7 +83,19 @@ public class PlayerCostumeTests
         Assert.AreEqual(AnimatorControllerParameterType.Bool, parameters["IsMoving"]);
         Assert.AreEqual(AnimatorControllerParameterType.Bool, parameters["IsDashing"]);
         Assert.AreEqual(AnimatorControllerParameterType.Trigger, parameters["HeavyAttack"]);
-        Assert.IsTrue(states.Values.All(s => s.motion == null || AssetDatabase.GetAssetPath(s.motion) == Fbx), "a state still plays a Main_Char clip");
+        Assert.IsTrue(states.Values.All(s => PlaysSarahsClips(s.motion)), "a state still plays a Main_Char clip");
+    }
+
+    /// <summary>
+    /// A state's motion is usually a clip, but the controller also holds a blend tree (the new
+    /// animation controller added one). Everything that ends up on screen has to come from Sarah.
+    /// </summary>
+    private static bool PlaysSarahsClips(Object motion)
+    {
+        if (motion == null) return true;
+        if (motion is AnimationClip clip) return AssetDatabase.GetAssetPath(clip) == Fbx;
+        if (motion is BlendTree tree) return tree.children.All(child => PlaysSarahsClips(child.motion));
+        return false;
     }
 
     [Test]
