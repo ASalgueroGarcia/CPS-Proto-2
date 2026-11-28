@@ -305,6 +305,11 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
             case "ExecuteHeavyDamage":
                 ExecuteHeavyDamage();
                 break;
+            case "OpenComboWindow":
+                // The clips still fire it, but the window no longer gates anything: the grace
+                // period (comboResetTime) is the only clock that ends a chain. Listed here so
+                // the event is answered on purpose instead of falling through.
+                break;
             case "ReturnToIdle":
                 break;
             case "ResetCombo":
