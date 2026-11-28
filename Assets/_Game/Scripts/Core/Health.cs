@@ -12,10 +12,12 @@ public class Health : MonoBehaviour
     [SerializeField] private float _currentHealth = 100f;
 
     [Header("Events")]
-    public UnityEvent<float, float> OnHealthChanged;
-    public UnityEvent<float> OnDamageTaken;
-    public UnityEvent OnDeath;
-    public UnityEvent<Vector3, float> OnKnockbackReceived; // (source, force)
+    // Created here, not only in the Inspector: a Health built in code (a spawner, a test)
+    // has no serialized UnityEvents, and every AddListener on them would throw.
+    public UnityEvent<float, float> OnHealthChanged = new UnityEvent<float, float>();
+    public UnityEvent<float> OnDamageTaken = new UnityEvent<float>();
+    public UnityEvent OnDeath = new UnityEvent();
+    public UnityEvent<Vector3, float> OnKnockbackReceived = new UnityEvent<Vector3, float>(); // (source, force)
 
     [Header("Settings")]
     [Tooltip("If true, the entity is always invulnerable to damage. Configured in the Inspector; use GrantInvulnerability() for timed i-frames and SetStateInvulnerability() for state-driven ones.")]
