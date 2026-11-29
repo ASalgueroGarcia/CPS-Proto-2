@@ -81,7 +81,8 @@ public class DashAttack : MonoBehaviour, IEnemyAttackStrategy
         if (!hasDealtDamage && distanceToPlayer <= hitDistance)
         {
             if (owner.PlayerHealth != null)
-                owner.PlayerHealth.TakeDamage(owner.Settings.damage);
+                owner.PlayerHealth.TakeDamage(
+                    owner.Settings.damage * EnemyDamageModifier.m);
 
             hasDealtDamage = true;
         }

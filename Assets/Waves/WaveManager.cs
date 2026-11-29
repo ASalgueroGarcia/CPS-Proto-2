@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using Random = UnityEngine.Random;
 
-public class WaveManager : MonoBehaviour
+public class WaveManager : MonoBehaviour,IEnemyRegistry
 {
     [System.Serializable]
     public class EnemyPrefabConfig
@@ -65,6 +65,9 @@ public class WaveManager : MonoBehaviour
     [Header("Rewards")]
     [SerializeField] private GameObject coinPrefab;
     [SerializeField] private GameObject healthDropPrefab;
+    [SerializeField] private GameObject ticketPrefab;
+    [SerializeField] private int ticketCount = 1;
+
 
     private int slimoCountInCurrentWave = 0;
     private int heavyCountInCurrentWave = 0;
@@ -337,6 +340,16 @@ public class WaveManager : MonoBehaviour
         return false;
     }
 
+    // IEnemyRegistry (Deck of Cards): its soldiers count as room enemies but drop nothing.
+    public void RegisterEnemy(GameObject enemy)
+    {
+        if (enemy == null || roomCleared || activeEnemies.Contains(enemy))
+        {
+            return;
+        }
+        RegisterEnemy(enemy, false);
+    }
+
     private void RegisterEnemy(GameObject enemy, bool dropsRewards)
     {
         activeEnemies.Add(enemy);
@@ -345,7 +358,7 @@ public class WaveManager : MonoBehaviour
         Health health = enemy.GetComponent<Health>();
         if (health != null)
         {
-            health.OnDeath.AddListener(() => OnEnemyDeath(enemy));
+            health.OnDeath.AddListener(() => OnEnemyDeath(enemy)); 
         }
 
         // A Deck of Cards keeps the room open: whatever it makes is tracked like a room enemy.
@@ -418,6 +431,11 @@ public class WaveManager : MonoBehaviour
         float healthDropChance = healthDropChanceOverride >= 0f ? healthDropChanceOverride
             : useEncounterRewards ? encounterTable.HealthDropChance(nodeKind)
             : roomConfig.healthDropChance;
+        PlayerStatsManager playerStats = PlayerStatsManager.Instance;
+        if (playerStats != null)
+        {
+            healthDropChance += playerStats.HealthDropChanceBonus;
+        }
 
         for (int i = 0; i < currency; i++)
         {
@@ -425,7 +443,7 @@ public class WaveManager : MonoBehaviour
             TrackCoin(SpawnPickup(coinPrefab));
         }
 
-        if (Random.value < healthDropChance && healthDropPrefab != null)
+        if((playerStats == null || !playerStats.DisableHealthDrops)&& Random.value < Mathf.Clamp01(healthDropChance) && healthDropPrefab != null)
         {
             GameObject healthObj = SpawnPickup(healthDropPrefab);
             if (healthObj != null)

@@ -5,4 +5,5 @@
 public interface IBreakable
 {
     void TakeDamage(int dmg);
+    void TryBreakOnPlayerContact();
 }
