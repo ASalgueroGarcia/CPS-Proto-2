@@ -48,6 +48,12 @@ public class PlayerLocomotion : MonoBehaviour
 
     public void Tick()
     {
+        if (Controller == null || !Controller.enabled)
+        {
+            Sfx.Loop(this, SoundId.PlayerRun, false);
+            return;
+        }
+
         float gravity = _player.gravity;
         Player.PlayerState state = _player.currentState;
 
@@ -71,12 +77,14 @@ public class PlayerLocomotion : MonoBehaviour
             Vector3 finalMove = _moveDirection;
             finalMove.y = _verticalVelocity;
             Controller.Move(finalMove * Time.deltaTime);
+            Sfx.Loop(this, SoundId.PlayerRun, state != Player.PlayerState.Dashing && _currentSpeed > 0.5f);
         }
         else
         {
             // Attacking: the player cannot steer, but the attack pushes them forward a little.
             _verticalVelocity -= gravity * Time.deltaTime;
             Controller.Move(new Vector3(0, _verticalVelocity * Time.deltaTime, 0));
+            Sfx.Loop(this, SoundId.PlayerRun, false);
 
             Vector3 lungeStep = ConsumeLungeStep();
             if (lungeStep != Vector3.zero)

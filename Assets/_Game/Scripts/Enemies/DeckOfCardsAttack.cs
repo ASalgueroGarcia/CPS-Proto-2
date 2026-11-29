@@ -3,8 +3,10 @@ using System.ComponentModel.Design.Serialization;
 using UnityEngine;
 
 // the enemy spawner of the cards.
-public class DeckOfCardsAttack : MonoBehaviour, IEnemyAttackStrategy
+public class DeckOfCardsAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemySoundProfile
 {
+    public EnemySounds Sounds => new EnemySounds(SoundId.DeckHit, SoundId.DeckDeath, idle: SoundId.DeckHover);
+
     public int AliveSoldiers { get{ CleanDeadSoldiers(); return spawnedEnemys.Count; }} // how many soldiers are left.
     private const int gizS = 48; // this is for now.
 
@@ -37,6 +39,7 @@ public class DeckOfCardsAttack : MonoBehaviour, IEnemyAttackStrategy
     // for the gizmos.
     private Vector3 lastSpawnPoint; // where did the last enemy spawns.
     private bool hasLastSpawn;
+    private bool choosing; // the shuffle sound plays once per card.
     public float ApproachDuration => 0f;
     public float ExecutingDuration => 0f;
     public bool IsExecutionComplete => false;
@@ -62,6 +65,12 @@ public class DeckOfCardsAttack : MonoBehaviour, IEnemyAttackStrategy
             return;
         }
         owner.FlashColor(Color.red, 0.20f);
+
+        if (!choosing)
+        {
+            choosing = true;
+            Sfx.Play(SoundId.DeckChoose);
+        }
 
     }
     public void OnExecute(Enemy owner, float distanceToPlayer)
@@ -114,6 +123,8 @@ public class DeckOfCardsAttack : MonoBehaviour, IEnemyAttackStrategy
 
         spawnedEnemys.Add(soldier);    // alive soldier
         totalSoldiersSpawned++;
+        choosing = false;
+        Sfx.Play(SoundId.DeckSummon);
         lastSpawnPoint = point;
         hasLastSpawn = true;
 

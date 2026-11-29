@@ -5,18 +5,9 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using Random = UnityEngine.Random;
 
 public class MapBehaviour : MonoBehaviour
 {
-    private enum NodeState
-    {
-        Current,
-        Available,
-        Later,
-        Closed
-    }
-
     [Header("Layout")]
     [SerializeField] private RectTransform nodeArea;
     [SerializeField] private RectTransform lineHolder;
@@ -25,16 +16,12 @@ public class MapBehaviour : MonoBehaviour
     [SerializeField] private float nodeSize = 64f;
     [SerializeField] private Vector2 areaPadding = new Vector2(0.15f, 0.18f);
 
-    [Header("Rooms")]
-    [SerializeField] private RoomType[] rowTiers;
-    [Range(0f, 1f)] [SerializeField] private float restRoomChance = 0.25f;
-    [Range(0f, 1f)] [SerializeField] private float shopRoomChance = 0.15f;
-    [SerializeField] private float restRoomHeal = 40f;
+    [Header("Tuning")]
+    [Tooltip("Generation and room numbers. Edit the asset in Data/Map.")]
+    [SerializeField] private MapConfig config;
 
-    [Header("Node Rewards")]
-    // More Health / More Buttons rates live on the EncounterTable asset (Data/Rooms).
-    [SerializeField] private float treasureHeal = 50f;
-    [SerializeField] private int[] treasureButtons = { 10, 12, 14 };
+    [Header("HUD")]
+    [SerializeField] private MapHudView hudView;
 
     [Header("Colors")]
     [SerializeField] private Color gold = new Color(1f, 0.78f, 0.22f);
@@ -44,19 +31,15 @@ public class MapBehaviour : MonoBehaviour
     private MapGrid map;
     private readonly Node[,] nodes = new Node[MapGrid.Rows, MapGrid.Columns];
     private readonly List<(Image image, int row, int from, int to)> lines = new List<(Image, int, int, int)>();
-    private readonly List<int> path = new List<int>();
-
-    private TMP_Text header;
-    private TMP_Text hud;
-    private TMP_Text inspect;
+    private MapProgress progress;
 
     private Node entered;
     private Node focusTarget;
-    private readonly List<(RoomType room, Action<WaveManager> setup)> rooms = new List<(RoomType, Action<WaveManager>)>();
+    private readonly System.Random rng = new System.Random();
+    private MapRoomPlanner planner;
+    private List<PlannedRoom> rooms = new List<PlannedRoom>();
     private int roomIndex;
     private bool roomCompleted;
-    private const int MaxShopsPerScene = 2;
-    private int shopRoomCount;
 
     public bool HasNextRoom => entered != null && entered.Type != NodeTypeEnum.FinalFight
                                && roomCompleted && roomIndex + 1 < rooms.Count;
@@ -89,7 +72,7 @@ public class MapBehaviour : MonoBehaviour
     private void KeepFocus()
     {
         EventSystem events = EventSystem.current;
-        if (events == null || focusTarget == null || entered != null || Player.IsPaused) return;
+        if (events == null || focusTarget == null || Player.IsPaused) return;
         if (!nodeArea.gameObject.activeInHierarchy) return;
 
         GameObject selected = events.currentSelectedGameObject;
@@ -119,7 +102,10 @@ public class MapBehaviour : MonoBehaviour
         if (ScreenFader.Instance != null) ScreenFader.Instance.Set(0f);
         Clear();
 
-        map = MapGenerator.Generate(new System.Random(Random.Range(int.MinValue, int.MaxValue)));
+        if (config == null) config = ScriptableObject.CreateInstance<MapConfig>();
+        map = MapGenerator.Generate(rng, config.generation);
+        planner = new MapRoomPlanner(config.rooms, rng, config.generation.eliteFirstRow);
+        progress = new MapProgress(map);
         BuildHud();
         PlaceLineHolder();
 
@@ -159,9 +145,8 @@ public class MapBehaviour : MonoBehaviour
         }
         lines.Clear();
 
-        path.Clear();
         entered = null;
-        shopRoomCount = 0;
+        focusTarget = null;
     }
 
     private void PlaceLineHolder()
@@ -203,35 +188,7 @@ public class MapBehaviour : MonoBehaviour
 
     private void Refresh()
     {
-        HashSet<(int, int)> available = new HashSet<(int, int)>();
-        if (path.Count == 0)
-        {
-            available.Add((0, 0));
-        }
-        else
-        {
-            int row = path.Count - 1;
-            foreach (int child in map.Children(row, path[row]))
-            {
-                available.Add((row + 1, child));
-            }
-        }
-
-        HashSet<(int, int)> reachable = new HashSet<(int, int)>(available);
-        for (int row = path.Count; row < MapGrid.LastRow; row++)
-        {
-            foreach (var (from, to) in map.EdgesFrom(row))
-            {
-                if (reachable.Contains((row, from)))
-                {
-                    reachable.Add((row + 1, to));
-                }
-            }
-        }
-
-        // A node left unfinished must be resumed first: the next row shows as "later", not clickable.
-        if (entered != null) available.Clear();
-
+        bool holdingCurrent = entered != null;
         Node firstAvailable = null;
         for (int row = 0; row < MapGrid.Rows; row++)
         {
@@ -240,13 +197,9 @@ public class MapBehaviour : MonoBehaviour
                 Node node = nodes[row, column];
                 if (node == null) continue;
 
-                NodeState state = OnPath(row, column) ? (row == path.Count - 1 ? NodeState.Current : NodeState.Closed)
-                    : available.Contains((row, column)) ? NodeState.Available
-                    : reachable.Contains((row, column)) ? NodeState.Later
-                    : NodeState.Closed;
-
+                MapNodeState state = progress.StateOf(row, column, holdingCurrent);
                 ApplyState(node, state);
-                if (state == NodeState.Available && firstAvailable == null)
+                if (state == MapNodeState.Available && firstAvailable == null)
                 {
                     firstAvailable = node;
                 }
@@ -255,39 +208,32 @@ public class MapBehaviour : MonoBehaviour
 
         foreach (var (image, row, from, to) in lines)
         {
-            bool traversed = OnPath(row, from) && OnPath(row + 1, to);
-            bool ahead = (OnPath(row, from) || reachable.Contains((row, from))) && reachable.Contains((row + 1, to));
-            image.color = traversed ? gold : ahead ? grey : dimmed;
+            image.color = progress.IsTraversed(row, from, to) ? gold : progress.IsAhead(row, from, to) ? grey : dimmed;
         }
 
         RefreshHud();
 
-        Node selected = entered != null ? entered : firstAvailable;
-        if (selected != null && EventSystem.current != null)
+        focusTarget = entered != null ? entered : firstAvailable;
+        if (focusTarget != null && EventSystem.current != null)
         {
-            EventSystem.current.SetSelectedGameObject(selected.gameObject);
+            EventSystem.current.SetSelectedGameObject(focusTarget.gameObject);
         }
     }
 
-    private bool OnPath(int row, int column)
-    {
-        return row < path.Count && path[row] == column;
-    }
-
-    private void ApplyState(Node node, NodeState state)
+    private void ApplyState(Node node, MapNodeState state)
     {
         Color roomColor = Node.GetRoomColor(node.Type);
 
         switch (state)
         {
-            case NodeState.Current:
+            case MapNodeState.Current:
                 // Clickable only while it's a node left unfinished, to resume it.
                 node.SetLook(roomColor, Color.white, gold, showRing: true, interactable: entered != null, current: true);
                 break;
-            case NodeState.Available:
+            case MapNodeState.Available:
                 node.SetLook(roomColor, Color.white, Color.white, showRing: true, interactable: true, current: false);
                 break;
-            case NodeState.Later:
+            case MapNodeState.Later:
                 Color laterFill = new Color(roomColor.r * 0.45f, roomColor.g * 0.45f, roomColor.b * 0.45f, 0.95f);
                 node.SetLook(laterFill, roomColor, roomColor, showRing: true, interactable: false, current: false);
                 break;
@@ -309,17 +255,18 @@ public class MapBehaviour : MonoBehaviour
         }
 
         entered = node;
-        path.Add(node.Column);
-        PlanRooms(node);
+        progress.Enter(node.Column);
+        rooms = planner.Plan(node.Type, node.Row, SceneIndex(), SceneIndex() >= ProgressRules.ScenesPerAct - 1, PlayerHealthRatio());
         roomIndex = 0;
         LoadRoom();
     }
 
     private void LoadRoom()
     {
-        var (room, setup) = rooms[roomIndex];
-        roomCompleted = room == RoomType.Shop || room == RoomType.Treasure;
-        SceneController.Instance.LoadLevel(room, setup, entered.Row, roomIndex == 0);
+        PlannedRoom room = rooms[roomIndex];
+        roomCompleted = room.IsCalmSpecialRoom;
+        Action<WaveManager> setup = room.HasSetup ? room.Apply : null;
+        SceneController.Instance.LoadLevel(room.Room, setup, entered.Row, roomIndex == 0, room.IsElite, room.SpecialRoom, room.Rewards);
     }
 
     public void LeaveRoom()
@@ -340,7 +287,7 @@ public class MapBehaviour : MonoBehaviour
                 return;
             }
 
-            path.RemoveAt(path.Count - 1);
+            progress.StepBack();
             SceneController.Instance.UnloadLevel();
             Refresh();
             return;
@@ -366,138 +313,47 @@ public class MapBehaviour : MonoBehaviour
         Refresh();
     }
 
-    private void PlanRooms(Node node)
-    {
-        rooms.Clear();
-        switch (node.Type)
-        {
-            case NodeTypeEnum.Shop:
-                rooms.Add((RoomType.Shop, null));
-                return;
-            case NodeTypeEnum.Treasure:
-                int buttons = treasureButtons[Mathf.Clamp(SceneIndex(), 0, treasureButtons.Length - 1)];
-                if (Random.value < 0.5f)
-                {
-                    rooms.Add((RoomType.Treasure, wm => wm.SetRewards(currency: 0, healthDropChance: 1f, healAmount: treasureHeal)));
-                }
-                else
-                {
-                    rooms.Add((RoomType.Treasure, wm => wm.SetRewards(currency: buttons, healthDropChance: 0f)));
-                }
-                return;
-            case NodeTypeEnum.FinalFight:
-                rooms.Add((SceneIndex() >= ProgressRules.ScenesPerAct - 1 ? RoomType.Boss : RoomType.MiniBoss,
-                    wm => wm.SetEncounterContext(new EncounterContext(SceneIndex() + 1, EncounterNodeKind.FinalFight, false, 0))));
-                return;
-        }
-
-        // The room's place on the map drives its enemies and rewards (WaveManager's EncounterTable).
-        EncounterNodeKind kind = node.Type switch
-        {
-            NodeTypeEnum.MoreHealth => EncounterNodeKind.MoreHealth,
-            NodeTypeEnum.MoreButtons => EncounterNodeKind.MoreButtons,
-            _ => EncounterNodeKind.Fight
-        };
-        int scene = SceneIndex() + 1;
-        bool firstSpot = node.Row == 0;
-
-        int count = Random.value < 0.5f ? 4 : 5;
-        RoomType tier = BaseTier(node.Row);
-        for (int i = 0; i < count; i++)
-        {
-            int roomInNode = i;
-            rooms.Add((firstSpot ? tier : StepUp(tier, i / 2),
-                wm => wm.SetEncounterContext(new EncounterContext(scene, kind, firstSpot, roomInNode))));
-        }
-
-        if (node.Row == 0) return;
-
-        float roll = Random.value;
-        int middle = Random.Range(1, count - 1);
-        if (roll < restRoomChance)
-        {
-            rooms[middle] = (RoomType.Treasure, wm => wm.SetRewards(currency: 0, healthDropChance: 1f, healAmount: restRoomHeal));
-        }
-        else if (shopRoomCount < MaxShopsPerScene && roll < restRoomChance + shopRoomChance)
-        {
-            shopRoomCount++;
-            rooms[middle] = (RoomType.Shop, null);
-        }
-    }
-
-    private RoomType BaseTier(int row)
-    {
-        if (rowTiers != null && row < rowTiers.Length) return rowTiers[row];
-        if (row <= 2) return RoomType.Entrance;
-        return row <= 4 ? RoomType.Medium : RoomType.MediumHard;
-    }
-
-    private static RoomType StepUp(RoomType tier, int steps)
-    {
-        return (RoomType)Mathf.Min((int)tier + steps, (int)RoomType.Hard);
-    }
-
     private static int SceneIndex()
     {
         return Services.Run != null && Services.Run.IsActive ? Services.Run.Scene : 0;
     }
 
+    private static float PlayerHealthRatio()
+    {
+        var stats = PlayerStatsManager.Instance;
+        return stats != null && stats.MaxHealth > 0f ? stats.CurrentHealth / stats.MaxHealth : 1f;
+    }
+
     private void BuildHud()
     {
-        if (header != null) return;
+        if (hudView == null)
+        {
+            hudView = GetComponent<MapHudView>();
+            if (hudView == null) hudView = gameObject.AddComponent<MapHudView>();
+        }
 
-        Transform canvas = nodeArea.GetComponentInParent<Canvas>().transform;
-        header = MakeText(canvas, "Header", new Vector2(0f, 1f), TextAlignmentOptions.TopLeft, 34f);
-        hud = MakeText(canvas, "Hud", new Vector2(1f, 1f), TextAlignmentOptions.TopRight, 34f);
-        inspect = MakeText(canvas, "Inspect", new Vector2(0.5f, 0f), TextAlignmentOptions.Bottom, 30f);
-        inspect.rectTransform.anchoredPosition += Vector2.up * 70f;
-
-        TMP_Text legend = MakeText(canvas, "Legend", new Vector2(0.5f, 0f), TextAlignmentOptions.Bottom, 22f);
-        legend.color = grey;
-        legend.text = "Select a room to enter";
+        Canvas parentCanvas = nodeArea != null ? nodeArea.GetComponentInParent<Canvas>() : null;
+        hudView.EnsureBuilt(parentCanvas != null ? parentCanvas.transform : null);
     }
 
     private void RefreshHud()
     {
+        if (hudView == null) return;
+
         var run = Services.Run;
         bool active = run != null && run.IsActive;
-        header.text = $"ACT {(active ? run.Act + 1 : 1)} · SCENE {(active ? run.Scene + 1 : 1)}\n<size=70%>Take {(active ? run.CurrentTake : 1)}</size>";
-
         var stats = PlayerStatsManager.Instance;
-        string health = stats != null && stats.MaxHealth > 0f ? $"{stats.CurrentHealth:0} / {stats.MaxHealth:0}" : "-- / --";
-        hud.text = $"HP {health}\n<size=70%>Buttons {(stats != null ? stats.CurrentCoins : 0)}</size>";
-        inspect.text = "";
+        hudView.Refresh(
+            active ? run.Act + 1 : 1,
+            active ? run.Scene + 1 : 1,
+            active ? run.CurrentTake : 1,
+            stats != null ? stats.CurrentHealth : 0f,
+            stats != null ? stats.MaxHealth : 0f,
+            stats != null ? stats.CurrentCoins : 0);
     }
 
     private void Inspect(Node node)
     {
-        string description = node.Row == 0 ? "First Spot · 4-5 rooms" : node.Type switch
-        {
-            NodeTypeEnum.Combat => "Combat · 4-5 rooms",
-            NodeTypeEnum.MoreHealth => "More Health · 4-5 rooms",
-            NodeTypeEnum.MoreButtons => "More Buttons · 4-5 rooms",
-            NodeTypeEnum.Shop => "Shop · merchant",
-            NodeTypeEnum.Treasure => "Treasure · rewards",
-            NodeTypeEnum.FinalFight => "Final Fight · Boss",
-            _ => ""
-        };
-        inspect.text = description;
-    }
-
-    private static TMP_Text MakeText(Transform parent, string name, Vector2 corner, TextAlignmentOptions alignment, float size)
-    {
-        RectTransform rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        rect.anchorMin = corner;
-        rect.anchorMax = corner;
-        rect.pivot = corner;
-        rect.anchoredPosition = new Vector2((0.5f - corner.x) * 80f, (0.5f - corner.y) * 60f);
-        rect.sizeDelta = new Vector2(corner.x == 0.5f ? 1200f : 560f, 120f);
-
-        TextMeshProUGUI text = rect.gameObject.AddComponent<TextMeshProUGUI>();
-        text.fontSize = size;
-        text.alignment = alignment;
-        text.raycastTarget = false;
-        return text;
+        hudView?.ShowInspect(node.Row, node.Type, config != null ? config.rooms : null);
     }
 }
