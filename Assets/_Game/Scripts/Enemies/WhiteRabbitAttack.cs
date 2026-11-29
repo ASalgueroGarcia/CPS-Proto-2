@@ -1,8 +1,10 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-public class WhiteRabbitAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler
+public class WhiteRabbitAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySoundProfile
 {
+    public EnemySounds Sounds => new EnemySounds(SoundId.RabbitHit, SoundId.RabbitDeath);
+
     private static readonly Color BombColor = new Color(1f, 0.5f, 0f);
 
     [Header("Kiting")]
@@ -152,6 +154,7 @@ public class WhiteRabbitAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
 
     private void ThrowBomb(Enemy owner)
     {
+        Sfx.Play(SoundId.RabbitThrow);
         Vector3 origin = bombThrowPoint != null ? bombThrowPoint.position : owner.transform.position + Vector3.up * 1.5f;
         Vector3 offset = owner.PlayerTransform.position - owner.transform.position;
         offset.y = 0f;
@@ -166,6 +169,7 @@ public class WhiteRabbitAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
 
     private void StartClock(Enemy owner)
     {
+        Sfx.Play(SoundId.RabbitCloak);
         Vector3 toPlayer = owner.PlayerTransform.position - owner.transform.position;
         toPlayer.y = 0f;
         clockDirection = toPlayer.sqrMagnitude > 0.001f ? toPlayer.normalized : owner.transform.forward;

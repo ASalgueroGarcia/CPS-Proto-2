@@ -5,16 +5,14 @@ public class Breakable_Objects : MonoBehaviour, IBreakable
     [Header("General Settings")]
     [SerializeField] private int hp = 2;
 
-    [Header("SFX Settings")]
-    [SerializeField] private AudioClip hitImpactClip;
-
     public void TakeDamage(int dmg)
     {
-        if (SoundManager.Instance != null && hitImpactClip != null) SoundManager.Instance.PlaySound(hitImpactClip);
+        Sfx.Play(SoundId.BreakableHit);
         hp -= dmg;
         if (hp <= 0)
         {
-            Destroy(gameObject);   
+            Sfx.Play(SoundId.ObjectBreak);
+            Destroy(gameObject);
         }
     }
 

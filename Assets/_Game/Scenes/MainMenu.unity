@@ -636,7 +636,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a6b4a31b63b0f624b881850164d2d39e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ButtonInteraction
-  interactionSfx: {fileID: 8300000, guid: a27528bd7be1dbf47b82731b345c18d9, type: 3}
+  kind: 1
 --- !u!1 &544016077 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8859494050323836623, guid: c493dfdb091a7c742b01ebd51d1573d6, type: 3}
@@ -654,7 +654,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a6b4a31b63b0f624b881850164d2d39e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ButtonInteraction
-  interactionSfx: {fileID: 8300000, guid: 7d7b7e93374d5474abff275958ff0d1e, type: 3}
+  kind: 0
 --- !u!1 &594543967
 GameObject:
   m_ObjectHideFlags: 0
@@ -1721,7 +1721,6 @@ MonoBehaviour:
   pitchMax: 1.1
   sfxSource: {fileID: 1766630422}
   musicSource: {fileID: 594543969}
-  music: {fileID: 8300000, guid: b3c1716dcc2ec1b45b31be908331186e, type: 3}
 --- !u!114 &2056552799
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1741,7 +1740,23 @@ MonoBehaviour:
   musicGroup: {fileID: 588540542686796347, guid: 79d973aabc9e29a4eb6922709da4bfa7, type: 2}
   sfxGroup: {fileID: 6997829055853237731, guid: 79d973aabc9e29a4eb6922709da4bfa7, type: 2}
   tuning: {fileID: 11400000, guid: ee3c94afb16141f6a29a13bb0e39dd8b, type: 2}
-  soundLibraries: []
+  soundLibraries:
+  - {fileID: 11400000, guid: e6abace9f38f4b13b6fff48ac604df36, type: 2}
+  - {fileID: 11400000, guid: 5f6aff9474474cecaf168b078c0c9d9f, type: 2}
+  - {fileID: 11400000, guid: 7cbe3b4e2cc044a7b4c816b18553a4e8, type: 2}
+  - {fileID: 11400000, guid: f4dd0edadce046049d1d50bad364809d, type: 2}
+  - {fileID: 11400000, guid: 0144c212554345f69a42c234cbc45afd, type: 2}
+  - {fileID: 11400000, guid: 89f16f9d37c648d9a0caf070954b0187, type: 2}
+  - {fileID: 11400000, guid: 19d250046d0344359f4cd61cd38ea1e1, type: 2}
+  - {fileID: 11400000, guid: 38fa25772e8b4256ad2d23735630180b, type: 2}
+  - {fileID: 11400000, guid: a1e6e5279fb647a98f5009f21a119d16, type: 2}
+  - {fileID: 11400000, guid: d6b043e96b934920adb1630d433d5185, type: 2}
+  - {fileID: 11400000, guid: 3200906e64a343da892650f2dd897820, type: 2}
+  - {fileID: 11400000, guid: c1c98dfe27564f23bcea168cca80c7e0, type: 2}
+  - {fileID: 11400000, guid: a72c175b755c44a9a18bfeece9329dbe, type: 2}
+  - {fileID: 11400000, guid: d7f2e3d0633f4add8e9c9a5dbc1c386e, type: 2}
+  - {fileID: 11400000, guid: e250b95c70f5414c9cbf6a9f09820ee4, type: 2}
+  - {fileID: 11400000, guid: 8ead9b505ef24028ae5d3b7132e4cd84, type: 2}
   sounds: []
   masterVolume: 1
   musicVolume: 1
