@@ -52,8 +52,10 @@ public class FallingTrap : MonoBehaviour
     private IEnumerator FallingC()
     {
         triggered = true;
+        Sfx.Play(SoundId.TrapFalling);
         yield return Fall();
 
+        Sfx.Play(SoundId.TrapCrash);
         DamageZone();
 
         onCooldown = true;

@@ -18,6 +18,9 @@ public class AudioManager : MonoBehaviour
     public const string SfxPitchParameter = "SfxPitch";
     public const string MusicLowpassParameter = "MusicLowpass";
     public const string MusicHighpassParameter = "MusicHighpass";
+    // Second filter stage, used by the pause muffle only: 24 dB per octave instead of 12.
+    public const string MusicDeepLowpassParameter = "MusicLowpass2";
+    public const string MusicDeepHighpassParameter = "MusicHighpass2";
 
     [Serializable]
     public class Sound
@@ -47,6 +50,8 @@ public class AudioManager : MonoBehaviour
     [Tooltip("Pitch and speed limits and the pause/menu distortion tuning. Edit the asset in Data/Audio.")]
     [SerializeField] private AudioTuning tuning;
 
+    // TEMPORARY: this will be gone when all the sounds are ready.
+    // It is only here so designers can fill sounds in as they try things.
     [Header("Sound Library")]
     [SerializeField] private SoundLibrary[] soundLibraries;
     [SerializeField] private Sound[] sounds;
@@ -57,6 +62,14 @@ public class AudioManager : MonoBehaviour
     [Range(0f, 1f)] [SerializeField] private float sfxVolume = 1f;
 
     private Dictionary<string, Sound> soundDictionary;
+    // Rows the game plays by id. They point at the library's own rows, so edits apply at once.
+    private readonly Dictionary<SoundId, SoundLibrary.Sound> soundsById = new Dictionary<SoundId, SoundLibrary.Sound>();
+
+    public IReadOnlyList<SoundLibrary> Libraries => soundLibraries ?? Array.Empty<SoundLibrary>();
+
+    /// <summary>The library row for a game event. False when no library has a clip for it.</summary>
+    public bool TryGetSound(SoundId id, out SoundLibrary.Sound sound) =>
+        soundsById.TryGetValue(id, out sound) && sound.First != null;
     private List<AudioSource> audioSourcePool;
     private Queue<AudioSource> availableSources;
 
@@ -64,6 +77,9 @@ public class AudioManager : MonoBehaviour
     private Coroutine musicFade;
 
     private AudioSource noiseSource;
+
+    /// <summary>The hiss layered over the paused music; SoundManager hands it over from the libraries.</summary>
+    public AudioClip NoiseClip { get; set; }
     private AudioMixer fallbackMixer;
     private AudioTuning runtimeCreatedTuning;
     private bool initialized;
@@ -77,6 +93,7 @@ public class AudioManager : MonoBehaviour
     private TweenedValue sfxPitch = new TweenedValue(1f);
     private TweenedValue noiseVolume = new TweenedValue(0f);
     private TweenedValue filterAmount = new TweenedValue(0f);
+    private TweenedValue deepAmount = new TweenedValue(0f);
 
     public float MusicPitch => musicPitch.Current;
     public float MusicSpeed => musicSpeed.Current;
@@ -157,6 +174,9 @@ public class AudioManager : MonoBehaviour
                     if (libSound == null || string.IsNullOrWhiteSpace(libSound.name))
                         continue;
 
+                    if (libSound.id != SoundId.None && !soundsById.ContainsKey(libSound.id))
+                        soundsById.Add(libSound.id, libSound);
+
                     var sound = new Sound
                     {
                         name = libSound.name,
@@ -229,7 +249,7 @@ public class AudioManager : MonoBehaviour
         bool pitchMoved = musicPitch.Step(unscaledDeltaTime) | musicSpeed.Step(unscaledDeltaTime) | sfxPitch.Step(unscaledDeltaTime);
         if (pitchMoved) ApplyPitchAndSpeed();
         if (noiseVolume.Step(unscaledDeltaTime)) ApplyNoise();
-        if (filterAmount.Step(unscaledDeltaTime)) ApplyMuffle();
+        if (filterAmount.Step(unscaledDeltaTime) | deepAmount.Step(unscaledDeltaTime)) ApplyMuffle();
     }
 
     #region Pitch, speed, pause noise and menu distortion
@@ -290,12 +310,14 @@ public class AudioManager : MonoBehaviour
 
     private void RefreshFilterAndNoiseTargets(float releaseSeconds)
     {
+        deepAmount.MoveTo(pauseNoiseActive ? 1f : 0f, pauseNoiseActive ? tuning.pauseNoiseFadeSeconds : releaseSeconds);
+
         if (pauseNoiseActive)
         {
             activeLowpassHz = tuning.pauseLowpassHz;
             activeHighpassHz = tuning.pauseHighpassHz;
             filterAmount.MoveTo(1f, tuning.pauseNoiseFadeSeconds);
-            float targetNoise = tuning.pauseNoiseClip != null ? tuning.pauseNoiseVolume : 0f;
+            float targetNoise = NoiseClip != null ? tuning.pauseNoiseVolume : 0f;
             noiseVolume.MoveTo(targetNoise, tuning.pauseNoiseFadeSeconds);
             ApplyMuffle();
             return;
@@ -306,7 +328,7 @@ public class AudioManager : MonoBehaviour
             activeLowpassHz = tuning.menuLowpassHz;
             activeHighpassHz = tuning.menuHighpassHz;
             filterAmount.MoveTo(1f, tuning.menuDistortionFadeSeconds);
-            float targetNoise = tuning.pauseNoiseClip != null ? tuning.menuNoiseVolume : 0f;
+            float targetNoise = NoiseClip != null ? tuning.menuNoiseVolume : 0f;
             noiseVolume.MoveTo(targetNoise, tuning.menuDistortionFadeSeconds);
             ApplyMuffle();
             return;
@@ -344,6 +366,10 @@ public class AudioManager : MonoBehaviour
 
         mixer.SetFloat(MusicLowpassParameter, CurrentLowpassHz);
         mixer.SetFloat(MusicHighpassParameter, CurrentHighpassHz);
+        mixer.SetFloat(MusicDeepLowpassParameter,
+            AudioFilter.Cutoff(AudioFilter.OpenLowpassHz, tuning.pauseLowpassHz, deepAmount.Current));
+        mixer.SetFloat(MusicDeepHighpassParameter,
+            AudioFilter.Cutoff(AudioFilter.OpenHighpassHz, tuning.pauseHighpassHz, deepAmount.Current));
     }
 
     private void ApplyNoise()
@@ -351,9 +377,9 @@ public class AudioManager : MonoBehaviour
         if (noiseSource == null) return;
 
         noiseSource.volume = noiseVolume.Current;
-        if (noiseVolume.Current > 0f && !noiseSource.isPlaying && tuning.pauseNoiseClip != null)
+        if (noiseVolume.Current > 0f && !noiseSource.isPlaying && NoiseClip != null)
         {
-            noiseSource.clip = tuning.pauseNoiseClip;
+            noiseSource.clip = NoiseClip;
             noiseSource.Play();
         }
         else if (noiseVolume.Current <= 0f && noiseSource.isPlaying)

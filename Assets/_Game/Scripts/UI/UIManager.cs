@@ -31,7 +31,6 @@ public class UIManager : MonoBehaviour
     [SerializeField] private GameObject attackPrompt;
     [SerializeField] private Color specialCoolingColor = new Color(0.86f, 0.86f, 0.86f);
     [SerializeField] private Color specialReadyColor = new Color(0.98f, 0.78f, 0.3f);
-    [SerializeField] private AudioClip specialReadyClip;
     
     [Header("CANVAS REFERENCES")]
     [SerializeField] private GameObject playerUICanvas;
@@ -458,10 +457,7 @@ public class UIManager : MonoBehaviour
             specialCDText.text = cooling ? $"{remaining:F1}s" : "READY";
         }
 
-        if (_specialWasCooling && !cooling && specialReadyClip != null && SoundManager.Instance != null)
-        {
-            SoundManager.Instance.PlaySound(specialReadyClip);
-        }
+        if (_specialWasCooling && !cooling) Sfx.Play(SoundId.PlayerSpecialReady);
 
         _specialWasCooling = cooling;
     }

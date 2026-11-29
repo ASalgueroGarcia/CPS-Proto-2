@@ -4,8 +4,8 @@ using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Central public audio facade for the game. Handles direct AudioClip playback, mixer volume
-/// synchronization with SettingsService, SoundLibrary named playback, and runtime mix controls
+/// Central public audio facade for the game. Plays the sound library rows and the scene's
+/// music, syncs mixer volumes with SettingsService, and offers runtime mix controls
 /// (music pitch, music speed, SFX pitch, pause vinyl noise and settings-menu distortion).
 /// </summary>
 public class SoundManager : MonoBehaviour
@@ -15,15 +15,22 @@ public class SoundManager : MonoBehaviour
     [SerializeField] private AudioManager audioManager;
 
     [Header("SFX Settings")]
-    [SerializeField] private float pitchMin = 0.9f;
-    [SerializeField] private float pitchMax = 1.1f;
     [SerializeField] private AudioSource sfxSource;
 
     [Header("Music Settings")]
     [SerializeField] private AudioSource musicSource;
-    [SerializeField] private AudioClip music;
+
+    private readonly Dictionary<(Object owner, SoundId id), AudioSource> loops = new Dictionary<(Object, SoundId), AudioSource>();
+    private readonly Dictionary<AudioClip, int> musicPositions = new Dictionary<AudioClip, int>();
+    private readonly List<AudioSource> pitchedSources = new List<AudioSource>();
+    private SoundId sceneMusic = SoundId.MusicMainMenu;
+    private bool pauseMusic;
+    private bool settingsMusic;
 
     public static SoundManager Instance;
+
+    /// <summary>The track slot the current scene asks for.</summary>
+    public SoundId SceneMusic => sceneMusic;
 
     public float MusicPitch => ResolveAudioManager(false) != null ? audioManager.MusicPitch : 1f;
     public float MusicSpeed => ResolveAudioManager(false) != null ? audioManager.MusicSpeed : 1f;
@@ -44,6 +51,7 @@ public class SoundManager : MonoBehaviour
 
             ResolveAudioManager(false);
             SceneManager.sceneLoaded += OnSceneLoaded;
+            SceneManager.sceneUnloaded += OnSceneUnloaded;
         }
         else if (Instance != this)
         {
@@ -80,69 +88,127 @@ public class SoundManager : MonoBehaviour
         if (audioManager != null)
         {
             audioManager.SetFallbackMixer(mixer);
+            audioManager.NoiseClip = audioManager.TryGetSound(SoundId.PauseNoise, out SoundLibrary.Sound noise) ? noise.First : null;
             audioManager.EnsureInitialized();
         }
 
         return audioManager;
     }
 
-    #region Direct clip playback
+    #region Library playback
 
-    /// <summary>
-    /// Sets the track that plays in the background,
-    /// can be used for ambiance or background music.
-    /// </summary>
-    public void SetBgMusic(AudioClip bgMusic)
+    /// <summary>Switches the background track to the given slot. A slot without a clip is silence.</summary>
+    public void SetSceneMusic(SoundId id)
     {
-        music = bgMusic;
-        if (musicSource != null)
-            musicSource.clip = music;
+        sceneMusic = id;
+        RefreshMusic();
     }
 
-    private void PlayMusic()
+    private SoundLibrary.Sound Find(SoundId id)
     {
-        // Already playing: keep the track running across scene loads instead of restarting it.
-        if (musicSource == null || musicSource.clip == null || musicSource.isPlaying) return;
+        AudioManager manager = ResolveAudioManager(false);
+        return manager != null && manager.TryGetSound(id, out SoundLibrary.Sound sound) ? sound : null;
+    }
 
+    private void RefreshMusic()
+    {
+        if (musicSource == null) return;
+
+        SoundLibrary.Sound row = Find(sceneMusic);
+        // A pause or settings track replaces the scene's; without one the mixer muffles what plays.
+        if (pauseMusic) row = Find(SoundId.MusicPause) ?? row;
+        if (settingsMusic) row = Find(SoundId.MusicSettings) ?? row;
+
+        AudioClip wanted = row?.First;
+        if (row != null)
+        {
+            musicSource.volume = row.volume;
+            musicSource.pitch = row.pitch;
+        }
+
+        // Already playing: keep it running across scene loads instead of restarting it.
+        if (musicSource.clip == wanted && (wanted == null || musicSource.isPlaying)) return;
+
+        if (musicSource.clip != null && musicSource.isPlaying) musicPositions[musicSource.clip] = musicSource.timeSamples;
+        musicSource.Stop();
+        musicSource.clip = wanted;
+        if (wanted == null) return;
+
+        if (musicPositions.TryGetValue(wanted, out int samples) && samples < wanted.samples) musicSource.timeSamples = samples;
         musicSource.loop = true;
         musicSource.Play();
     }
 
-    /// <summary>
-    /// Plays a sound effect once,
-    /// useful for sound effects that are only played once like opening a door.
-    /// </summary>
-    public void PlaySound(AudioClip clip)
+    /// <summary>Plays a game sound once. A blank library row is silence.</summary>
+    public void Play(SoundId id)
     {
-        if (clip == null || sfxSource == null) return;
+        SoundLibrary.Sound sound = sfxSource != null ? Find(id) : null;
+        if (sound == null) return;
 
-        sfxSource.pitch = 1f;
-        sfxSource.PlayOneShot(clip);
+        float variation = sound.randomizePitch ? sound.pitchVariation : 0f;
+        float pitch = sound.pitch * Random.Range(1f - variation, 1f + variation);
+
+        // A source's pitch bends everything it is playing, so a re-pitched sound gets one to itself.
+        AudioSource source = Mathf.Approximately(pitch, 1f) ? sfxSource : FreePitchedSource();
+        source.pitch = pitch;
+        source.PlayOneShot(sound.Pick(), sound.volume);
     }
 
-    /// <summary>
-    /// Plays a sound effect with a random pitch,
-    /// useful for sound effects that are played repeatedly like footsteps.
-    /// </summary>
-    public void PlaySoundWithRandomPitch(AudioClip clip)
+    private AudioSource FreePitchedSource()
     {
-        if (clip == null || sfxSource == null) return;
-
-        sfxSource.pitch = Random.Range(pitchMin, pitchMax);
-        sfxSource.PlayOneShot(clip);
-    }
-
-    /// <summary>Plays a random sound from a list of clips.</summary>
-    public void PlayRandomSound(List<AudioClip> audioClips)
-    {
-        if (audioClips == null || audioClips.Count == 0)
+        foreach (AudioSource used in pitchedSources)
         {
-            Debug.LogWarning("PlayRandomSound: empty or null list.");
+            if (!used.isPlaying) return used;
+        }
+
+        AudioSource added = gameObject.AddComponent<AudioSource>();
+        added.playOnAwake = false;
+        added.volume = sfxSource.volume;
+        added.outputAudioMixerGroup = sfxSource.outputAudioMixerGroup;
+        pitchedSources.Add(added);
+        return added;
+    }
+
+    /// <summary>Starts or stops a looping library sound belonging to one object.</summary>
+    public void SetLoop(Object owner, SoundId id, bool playing)
+    {
+        var key = (owner, id);
+        if (loops.TryGetValue(key, out AudioSource source))
+        {
+            if (playing) return;
+            Destroy(source);
+            loops.Remove(key);
             return;
         }
 
-        int soundIndex = Random.Range(0, audioClips.Count);
-        PlaySoundWithRandomPitch(audioClips[soundIndex]);
+        SoundLibrary.Sound sound = playing ? Find(id) : null;
+        if (sound == null) return;
+
+        source = gameObject.AddComponent<AudioSource>();
+        source.clip = sound.Pick();
+        source.volume = sound.volume;
+        source.pitch = sound.pitch;
+        source.loop = true;
+        source.outputAudioMixerGroup = sfxSource != null ? sfxSource.outputAudioMixerGroup : null;
+        source.Play();
+        loops.Add(key, source);
+    }
+
+    private void Update()
+    {
+        // A loop whose object is gone (a dead enemy, an unloaded room) stops with it.
+        List<(Object, SoundId)> orphaned = null;
+        foreach (var key in loops.Keys)
+        {
+            if (key.owner == null) (orphaned ??= new List<(Object, SoundId)>()).Add(key);
+        }
+
+        if (orphaned == null) return;
+        foreach (var key in orphaned)
+        {
+            Destroy(loops[key]);
+            loops.Remove(key);
+        }
     }
 
     #endregion
@@ -177,12 +243,23 @@ public class SoundManager : MonoBehaviour
     public void SetPauseNoise(bool active)
     {
         ResolveAudioManager(true)?.SetPauseNoise(active);
+
+        pauseMusic = active;
+        RefreshMusic();
+        foreach (AudioSource loop in loops.Values)
+        {
+            if (active) loop.Pause();
+            else loop.UnPause();
+        }
     }
 
     /// <summary>Enables or fades out the settings-menu music distortion filter.</summary>
     public void SetMenuDistortion(bool active)
     {
         ResolveAudioManager(true)?.SetMenuDistortion(active);
+
+        settingsMusic = active;
+        RefreshMusic();
     }
 
     /// <summary>Steps active audio fades manually (used by Update or deterministic tests).</summary>
@@ -193,77 +270,38 @@ public class SoundManager : MonoBehaviour
 
     #endregion
 
-    #region Named SoundLibrary playback
-
-    public void PlaySound(string soundName)
-    {
-        ResolveAudioManager(true)?.PlaySound(soundName);
-    }
-
-    public void PlayOneShotSound(string soundName)
-    {
-        ResolveAudioManager(true)?.PlayOneShotSound(soundName);
-    }
-
-    public void PlayLoopingSound(string soundName)
-    {
-        ResolveAudioManager(true)?.PlayLoopingSound(soundName);
-    }
-
-    public void PlaySoundAtPoint(string soundName, Vector3 position)
-    {
-        ResolveAudioManager(true)?.PlaySoundAtPoint(soundName, position);
-    }
-
-    public void StopSound(string soundName)
-    {
-        ResolveAudioManager(false)?.StopSound(soundName);
-    }
-
-    public void StopAllSounds()
-    {
-        ResolveAudioManager(false)?.StopAllSounds();
-        if (sfxSource != null)
-            sfxSource.Stop();
-    }
-
-    public bool IsSoundPlaying(string soundName)
-    {
-        AudioManager resolved = ResolveAudioManager(false);
-        return resolved != null && resolved.IsSoundPlaying(soundName);
-    }
-
-    public void PlayMusic(string soundName, bool fadeIn = false, float fadeDuration = 1f)
-    {
-        ResolveAudioManager(true)?.PlayMusic(soundName, fadeIn, fadeDuration);
-    }
-
-    public void StopMusic(bool fadeOut = false, float fadeDuration = 1f)
-    {
-        ResolveAudioManager(false)?.StopMusic(fadeOut, fadeDuration);
-        if (!fadeOut && musicSource != null)
-            musicSource.Stop();
-    }
-
-    public bool IsMusicPlaying()
-    {
-        if (musicSource != null && musicSource.isPlaying)
-            return true;
-
-        AudioManager resolved = ResolveAudioManager(false);
-        return resolved != null && resolved.IsMusicPlaying();
-    }
-
-    #endregion
+    public bool IsMusicPlaying() => musicSource != null && musicSource.isPlaying;
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        PlayMusic();
+        if (scene.name == "MainMenu") sceneMusic = SoundId.MusicMainMenu;
+        else if (scene.name == "_MapScene" || scene.name == "SetScene") sceneMusic = ActMusic();
+        RefreshMusic();
+
+        if (scene.name == "SetScene") SetLoop(this, SoundId.Ambience, true);
+        else if (mode == LoadSceneMode.Single) SetLoop(this, SoundId.Ambience, false);
+
+        foreach (var button in FindObjectsByType<UnityEngine.UI.Button>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (button.GetComponent<UIButtonSounds>() == null) button.gameObject.AddComponent<UIButtonSounds>();
+        }
+    }
+
+    private void OnSceneUnloaded(Scene scene)
+    {
+        if (scene.name == "SetScene") SetLoop(this, SoundId.Ambience, false);
+    }
+
+    private static SoundId ActMusic()
+    {
+        int act = Services.Run != null && Services.Run.IsActive ? Services.Run.Act : 0;
+        return act <= 0 ? SoundId.MusicAct1 : act == 1 ? SoundId.MusicAct2 : SoundId.MusicAct3;
     }
 
     private void OnDestroy()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneUnloaded -= OnSceneUnloaded;
         if (Instance == this)
         {
             if (Services.Settings != null)

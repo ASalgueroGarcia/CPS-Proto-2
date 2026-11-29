@@ -128,6 +128,11 @@ public class Player : MonoBehaviour
 
         // Push stats from PlayerData ScriptableObject into Health.
         if (playerHealth == null) playerHealth = GetComponent<Health>();
+        if (playerHealth != null)
+        {
+            playerHealth.HurtSound = SoundId.PlayerHurt;
+            playerHealth.DeathSound = SoundId.PlayerDeath;
+        }
         if (playerHealth != null && data != null)
         {
             playerHealth.maxHealth = data.maxHealth;
@@ -189,6 +194,9 @@ public class Player : MonoBehaviour
 
     private void OnDisable()
     {
+        // Tick stops while disabled (shop zoom), so the footsteps have to be stopped here.
+        Sfx.Loop(Locomotion, SoundId.PlayerRun, false);
+
         if (moveAction != null && moveAction.action != null) moveAction.action.Disable();
         if (dashAction != null && dashAction.action != null) dashAction.action.Disable();
         if (attackAction != null && attackAction.action != null) attackAction.action.Disable();
