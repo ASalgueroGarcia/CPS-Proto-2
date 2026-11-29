@@ -5142,6 +5142,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!4 &853568048
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 87.31696, y: -0, z: 58.32777}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &853568072
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5193,7 +5208,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpDashDistanceConcrete
   type: 22
-  dashController: {fileID: 0}
+  dashController: {fileID: 1206886191}
 --- !u!114 &853568076
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5207,7 +5222,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpDashDamageConcrete
   type: 21
-  dashController: {fileID: 0}
+  dashController: {fileID: 1206886191}
 --- !u!114 &853568077
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5221,7 +5236,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpDashAOEConcrete
   type: 23
-  dController: {fileID: 0}
+  dController: {fileID: 1206886191}
 --- !u!114 &853568078
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5251,19 +5266,6 @@ MonoBehaviour:
   type: 25
   playerStats: {fileID: 0}
   enemyDamageMultiplier: 0.8
---- !u!114 &853568081
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 853568046}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 153ef10f38554664aa81fc40807f2020, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Spectracle.Shop::PowerUpEnemyHealthConcrete
-  type: 12
 --- !u!114 &853568080
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5277,6 +5279,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpEnemyHealthMultiplierConcrete
   type: 13
+--- !u!114 &853568081
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 153ef10f38554664aa81fc40807f2020, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpEnemyHealthConcrete
+  type: 12
 --- !u!114 &853568082
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5330,7 +5345,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpHealOnComboFinisherKillConcrete
   type: 18
-  scissors: {fileID: 0}
+  scissors: {fileID: 1206886192}
 --- !u!114 &853568086
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5344,7 +5359,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpHealOnHeavyAttackKillConcrete
   type: 19
-  scissors: {fileID: 0}
+  scissors: {fileID: 1206886192}
 --- !u!114 &853568087
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5372,24 +5387,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpComboDiskConcrete
   type: 34
-  s: {fileID: 0}
+  s: {fileID: 1206886192}
   diskPrefab: {fileID: 4657240886578159325, guid: fe79fda3c684e3b4c8709f2792b90048, type: 3}
   spawnForwardOffset: 1
   diskSpawnHeight: 1
---- !u!114 &853568090
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 853568046}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c736e28bc27dda943af197c12342998f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Spectracle.Shop::PowerUpCriticalDamageConcrete
-  type: 1
-  playerStats: {fileID: 0}
 --- !u!114 &853568089
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5404,6 +5405,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpDashSpeedConcrete
   type: 4
   playerStats: {fileID: 0}
+--- !u!114 &853568090
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 853568046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c736e28bc27dda943af197c12342998f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spectracle.Shop::PowerUpCriticalDamageConcrete
+  type: 1
+  playerStats: {fileID: 0}
 --- !u!114 &853568091
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5417,7 +5432,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpHeavyAttackExplosionConcrete
   type: 35
-  s: {fileID: 0}
+  s: {fileID: 1206886192}
   explosionRadius: 5
   explosionDamage: 0
   enemyLayer: Enemy
@@ -5449,21 +5464,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Shop::PowerUpDashCooldownConcrete
   type: 32
---- !u!4 &853568048
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 853568046}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 87.31696, y: -0, z: 58.32777}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &856843100
 GameObject:
   m_ObjectHideFlags: 0
@@ -7439,7 +7439,7 @@ PrefabInstance:
     - target: {fileID: 4876334175014463599, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
       propertyPath: animator
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 1206886194}
     - target: {fileID: 4876334175014463599, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
       propertyPath: dashAction
       value: 
@@ -7455,7 +7455,7 @@ PrefabInstance:
     - target: {fileID: 4876334175014463599, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
       propertyPath: bodyRenderer
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 1206886193}
     - target: {fileID: 4876334175014463599, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
       propertyPath: specialAttackAction
       value: 
@@ -7466,6 +7466,38 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
+--- !u!114 &1206886191 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2000000000000000001, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
+  m_PrefabInstance: {fileID: 1206886190}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad78e255973b9ca4587b425876a31bb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerDashController
+--- !u!114 &1206886192 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1500000000000000000, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
+  m_PrefabInstance: {fileID: 1206886190}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f20b8cdf2aba27a438a088c2d48a7727, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScissorsWeapon
+--- !u!137 &1206886193 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 61777821242982639, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
+  m_PrefabInstance: {fileID: 1206886190}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &1206886194 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 4713067398335412203, guid: 935bc1ed8ba62bc4783edc57f4534f70, type: 3}
+  m_PrefabInstance: {fileID: 1206886190}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1213728195
 GameObject:
   m_ObjectHideFlags: 0
@@ -13387,7 +13419,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c5f19c3efb7f479282a23def2bd0fd5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  doorSize: {x: 3, y: 3, z: 0.3}
   doorMaterial: {fileID: 2100000, guid: c1d0402fbb3c4f4b88b21c6bf6b852a6, type: 2}
+  doorMoveTime: 0.6
+  walkDistance: 1
+  markRadius: 0.6
+  markColor: {r: 1, g: 0.78, b: 0.22, a: 1}
   markMaterial: {fileID: 2100000, guid: 26c631f71b3c4f70856d566555a17851, type: 2}
   fadeInTime: 0.6
   fadeOutTime: 0.6
