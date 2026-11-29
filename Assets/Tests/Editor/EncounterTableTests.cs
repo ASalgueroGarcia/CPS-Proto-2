@@ -291,9 +291,9 @@ public class EncounterTableTests
             "Deck of Cards cost 4 max 1 first 0 from 2 5/7/10",
         }, table.enemies.Select(Row).ToArray());
 
-        // Every enemy that exists in the game has its prefab; the Deck of Cards has none yet.
-        CollectionAssert.AreEqual(new[] { true, true, true, true, false }, table.enemies.Select(e => e.prefab != null).ToArray(),
-            "Soldier, Flower, Rabbit and Caterpillar need prefabs; the Deck stays empty until it exists.");
+        // A row without a prefab is silently never spawned.
+        CollectionAssert.AreEqual(new[] { true, true, true, true, true }, table.enemies.Select(e => e.prefab != null).ToArray(),
+            "Every enemy in the table needs its prefab.");
     }
 
     [Test]

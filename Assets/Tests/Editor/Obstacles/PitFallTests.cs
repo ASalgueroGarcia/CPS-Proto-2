@@ -235,6 +235,44 @@ public class PitFallTests
     }
 
     [Test]
+    public void PitRespawn_DealsDamage_EvenWhileHitInvulnerabilityIsRunning()
+    {
+        GameObject pitObject = new GameObject("Pit");
+        createdObjects.Add(pitObject);
+        pitObject.transform.position = new Vector3(-10f, 0.75f, 2f);
+        BoxCollider pitCollider = pitObject.AddComponent<BoxCollider>();
+        pitCollider.size = new Vector3(6f, 2f, 18f);
+        Pit pit = pitObject.AddComponent<Pit>();
+
+        GameObject playerObject = new GameObject("Player");
+        createdObjects.Add(playerObject);
+        CharacterController controller = playerObject.AddComponent<CharacterController>();
+        Health health = playerObject.AddComponent<Health>();
+        health.maxHealth = 100f;
+        health.currentHealth = 100f;
+
+        PlayerConfig config = ScriptableObject.CreateInstance<PlayerConfig>();
+        createdObjects.Add(config);
+
+        Player player = playerObject.AddComponent<Player>();
+        player.controller = controller;
+        player.playerHealth = health;
+        typeof(Player).GetField("config", NonPublicInstance).SetValue(player, config);
+        typeof(Player).GetMethod("Awake", NonPublicInstance).Invoke(player, null);
+        createdObjects.Add(player.Config);
+
+        playerObject.transform.position = new Vector3(-6.5f, 0.33f, 2f);
+        player.Dash.StartDash(Vector3.left);
+        player.SwitchState(Player.PlayerState.Dashing);
+        health.GrantInvulnerability(10f); // hit just before the fall
+
+        Assert.IsTrue(player.PitFall.TryTriggerPitFall(pit, Vector3.right));
+        player.PitFall.Tick(1f);
+
+        Assert.AreEqual(100f - player.Config.pitFallDamage, health.currentHealth, 0.001f);
+    }
+
+    [Test]
     public void RespawnBlink_SwitchesUrpMaterialToTransparentOscillatesAlphaAndPreservesSharedMaterial()
     {
         Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");

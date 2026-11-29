@@ -3,32 +3,25 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Manages the Caterpillar's modular URP sphere-chain visuals: head sphere with two button eyes,
+/// Manages the Caterpillar's modular URP sphere-chain visuals: a head sphere,
 /// trailing body spheres following a curved path via CaterpillarTrailMath, windup rearing arc,
 /// ground slam telegraph disc, floor scatter during Split with head-only hitbox gating,
-/// 0.5 s fly-back Reform, and detached scattered remains on split death.
+/// 0.5 s fly-back Reform.
 /// </summary>
 public class CaterpillarSegmentVisuals : MonoBehaviour
 {
     private const string VisualsRootName = "Visuals";
     private const string HeadSegmentName = "HeadSegment";
     private const string BodySegmentPrefix = "BodySegment_";
-    private const string EyeLeftName = "EyeLeft";
-    private const string EyeRightName = "EyeRight";
     private const float ScatterBurstDuration = 0.15f;
     private const float ReformArcHeight = 0.2f;
     private const float ScatterBounceHeight = 0.3f;
     private const int DefaultEnemyLayer = 6;
 
-    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-    private static readonly int ColorId = Shader.PropertyToID("_Color");
-
     [Header("Materials")]
     [SerializeField] private Material headMaterial;
     [SerializeField] private Material bodyMaterial;
     [SerializeField] private Material bodyAltMaterial;
-    [SerializeField] private Material calmEyeMaterial;
-    [SerializeField] private Material alertEyeMaterial;
     [SerializeField] private Material slamTelegraphMaterial;
 
     [Header("Hierarchy")]
@@ -39,16 +32,12 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
     [SerializeField] private float rearHeightScale = 1f;
     [Min(0f)]
     [SerializeField] private float rearPullbackDistance = 0.45f;
-    [Min(0.05f)]
-    [SerializeField] private float eyeLocalScale = 0.24f;
     [Min(0f)]
     [SerializeField] private float telegraphGroundOffset = 0.03f;
 
     private readonly List<Transform> segments = new List<Transform>();
     private readonly List<MeshRenderer> segmentRenderers = new List<MeshRenderer>();
     private readonly List<SphereCollider> bodyColliders = new List<SphereCollider>();
-    private readonly List<MeshRenderer> eyeRenderers = new List<MeshRenderer>();
-    private readonly List<Material> runtimeMaterials = new List<Material>();
 
     private CaterpillarSettings settings;
     private CaterpillarTrailMath trail;
@@ -56,7 +45,6 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
     private GameObject telegraphRoot;
     private Transform telegraphOuter;
     private Transform telegraphFill;
-    private GameObject detachedRemainsRoot;
 
     private Vector3[] cachedWorldPositions;
     private Quaternion[] cachedWorldRotations;
@@ -68,26 +56,19 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
 
     private CaterpillarPhase lastPhase = CaterpillarPhase.Patrol;
     private bool hasLastPhase;
-    private bool eyesAlert;
     private bool isHeadOnlyVulnerable;
     private bool initialized;
-    private bool remainsDetached;
 
     public IReadOnlyList<Transform> Segments => segments;
     public IReadOnlyList<MeshRenderer> SegmentRenderers => segmentRenderers;
     public IReadOnlyList<SphereCollider> BodyColliders => bodyColliders;
-    public IReadOnlyList<MeshRenderer> EyeRenderers => eyeRenderers;
     public MeshRenderer HeadRenderer => segmentRenderers.Count > 0 ? segmentRenderers[0] : null;
     public CaterpillarHeadHitbox HeadHitbox => headHitbox;
     public CaterpillarTrailMath Trail => trail;
     public IReadOnlyList<Vector3> ScatteredPositions => scatteredPositions;
-    public bool AreEyesAlert => eyesAlert;
     public bool IsHeadOnlyVulnerable => isHeadOnlyVulnerable;
     public bool IsTelegraphVisible => telegraphRoot != null && telegraphRoot.activeSelf;
     public Vector3 TelegraphCenter => telegraphRoot != null ? telegraphRoot.transform.position : Vector3.zero;
-    public GameObject DetachedRemainsRoot => detachedRemainsRoot;
-    public Material CalmEyeMaterial => calmEyeMaterial;
-    public Material AlertEyeMaterial => alertEyeMaterial;
 
     public void Initialize(CaterpillarSettings caterpillarSettings, Health sharedHealth, CaterpillarAttack ownerAttack)
     {
@@ -95,7 +76,6 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
         if (settings == null)
             return;
 
-        EnsureEyeMaterials();
         BuildOrBindSegments(sharedHealth, ownerAttack);
         AllocatePoseBuffers(settings.segmentCount);
 
@@ -103,11 +83,8 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
         trail.Reset(transform.position, transform.forward);
 
         hasLastPhase = false;
-        remainsDetached = false;
-        detachedRemainsRoot = null;
         initialized = true;
 
-        SetEyesAlert(false);
         SetSplitVulnerability(false);
         HideTelegraph();
         ApplyTrailPose(transform.position, transform.forward);
@@ -115,7 +92,7 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
 
     public void UpdateTrail(Vector3 rootPosition, Vector3 forward, float deltaTime)
     {
-        if (!initialized || remainsDetached || trail == null)
+        if (!initialized || trail == null)
             return;
 
         trail.UpdateSmoothed(rootPosition, settings.trailFollowSharpness, Mathf.Max(0f, deltaTime));
@@ -124,7 +101,7 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
 
     public void ApplyPhaseVisuals(CaterpillarStateMachine stateMachine, Vector3 rootPosition, float deltaTime)
     {
-        if (!initialized || stateMachine == null || remainsDetached)
+        if (!initialized || stateMachine == null)
             return;
 
         CaterpillarPhase phase = stateMachine.Phase;
@@ -134,8 +111,6 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
             lastPhase = phase;
             hasLastPhase = true;
         }
-
-        SetEyesAlert(stateMachine.EyesAlert);
 
         if (phase == CaterpillarPhase.Dead)
         {
@@ -182,7 +157,7 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
     /// <summary>Reapplies cached world positions after NavMeshAgent movement so trailing spheres never drag rigidly.</summary>
     public void ReapplyWorldTransforms()
     {
-        if (!initialized || remainsDetached || cachedWorldPositions == null)
+        if (!initialized || cachedWorldPositions == null)
             return;
 
         int count = Mathf.Min(segments.Count, cachedWorldPositions.Length);
@@ -192,19 +167,6 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
                 continue;
 
             segments[i].SetPositionAndRotation(cachedWorldPositions[i], cachedWorldRotations[i]);
-        }
-    }
-
-    public void SetEyesAlert(bool alert)
-    {
-        eyesAlert = alert;
-        EnsureEyeMaterials();
-        Material targetMaterial = alert ? alertEyeMaterial : calmEyeMaterial;
-
-        for (int i = 0; i < eyeRenderers.Count; i++)
-        {
-            if (eyeRenderers[i] != null && targetMaterial != null)
-                eyeRenderers[i].sharedMaterial = targetMaterial;
         }
     }
 
@@ -235,48 +197,11 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
         }
     }
 
-    public void HandleDeath(bool diedWhileSplit, Transform remainsParent)
+    /// <summary>The balls are children of the enemy, so they go when it is destroyed.</summary>
+    public void HandleDeath()
     {
         HideTelegraph();
-        SetEyesAlert(false);
         SetAllCollidersEnabled(false);
-
-        if (diedWhileSplit)
-            DetachScatteredRemains(remainsParent);
-    }
-
-    /// <summary>
-    /// Detaches scattered sphere segments onto remainsParent (typically the room's WaveManager)
-    /// so pieces stay on the floor after the Caterpillar dies while Split and clean up on room unload.
-    /// </summary>
-    public GameObject DetachScatteredRemains(Transform remainsParent)
-    {
-        if (remainsDetached)
-            return detachedRemainsRoot;
-
-        remainsDetached = true;
-        detachedRemainsRoot = new GameObject($"{gameObject.name}_ScatteredRemains");
-        detachedRemainsRoot.transform.SetParent(remainsParent, worldPositionStays: true);
-
-        for (int i = 0; i < segments.Count; i++)
-        {
-            Transform segment = segments[i];
-            if (segment == null)
-                continue;
-
-            Vector3 groundedPosition = segment.position;
-            if (scatteredPositions != null && i < scatteredPositions.Length)
-                groundedPosition.y = scatteredPositions[i].y;
-
-            segment.position = groundedPosition;
-            segment.SetParent(detachedRemainsRoot.transform, worldPositionStays: true);
-
-            SphereCollider collider = segment.GetComponent<SphereCollider>();
-            if (collider != null)
-                collider.enabled = false;
-        }
-
-        return detachedRemainsRoot;
     }
 
     public void CleanupTelegraph()
@@ -293,14 +218,6 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
     private void OnDestroy()
     {
         CleanupTelegraph();
-
-        for (int i = 0; i < runtimeMaterials.Count; i++)
-        {
-            if (runtimeMaterials[i] != null)
-                DestroySafe(runtimeMaterials[i]);
-        }
-
-        runtimeMaterials.Clear();
     }
 
     private void HandlePhaseTransition(CaterpillarPhase fromPhase, CaterpillarPhase toPhase, CaterpillarStateMachine stateMachine, Vector3 rootPosition)
@@ -350,7 +267,6 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
         segments.Clear();
         segmentRenderers.Clear();
         bodyColliders.Clear();
-        eyeRenderers.Clear();
 
         Transform head = FindOrCreateSegment(HeadSegmentName, isHead: true, segmentIndex: 0, enemyLayer);
         ConfigureSegment(head, settings.headRadius, headMaterial, enemyLayer);
@@ -363,8 +279,6 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
 
         segments.Add(head);
         segmentRenderers.Add(head.GetComponent<MeshRenderer>());
-
-        BindOrCreateEyes(head, enemyLayer);
 
         int requiredBodyCount = Mathf.Max(1, settings.segmentCount - 1);
         for (int i = 1; i <= requiredBodyCount; i++)
@@ -410,41 +324,6 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
         MeshRenderer renderer = segment.GetComponent<MeshRenderer>();
         if (renderer != null && material != null)
             renderer.sharedMaterial = material;
-    }
-
-    private void BindOrCreateEyes(Transform head, int enemyLayer)
-    {
-        Transform leftEye = FindOrCreateEye(head, EyeLeftName, new Vector3(-0.2f, 0.16f, 0.4f), enemyLayer);
-        Transform rightEye = FindOrCreateEye(head, EyeRightName, new Vector3(0.2f, 0.16f, 0.4f), enemyLayer);
-
-        MeshRenderer leftRenderer = leftEye.GetComponent<MeshRenderer>();
-        MeshRenderer rightRenderer = rightEye.GetComponent<MeshRenderer>();
-        if (leftRenderer != null) eyeRenderers.Add(leftRenderer);
-        if (rightRenderer != null) eyeRenderers.Add(rightRenderer);
-    }
-
-    private Transform FindOrCreateEye(Transform head, string eyeName, Vector3 localPosition, int enemyLayer)
-    {
-        Transform eye = head.Find(eyeName);
-        if (eye == null)
-        {
-            GameObject eyeObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            eyeObject.name = eyeName;
-            eyeObject.layer = enemyLayer;
-            DestroySafe(eyeObject.GetComponent<Collider>());
-            eye = eyeObject.transform;
-            eye.SetParent(head, false);
-            eye.localPosition = localPosition;
-            eye.localScale = Vector3.one * eyeLocalScale;
-        }
-        else
-        {
-            Collider existingCollider = eye.GetComponent<Collider>();
-            if (existingCollider != null)
-                DestroySafe(existingCollider);
-        }
-
-        return eye;
     }
 
     private void RemoveExtraBodySegments(int requiredBodyCount)
@@ -680,32 +559,6 @@ public class CaterpillarSegmentVisuals : MonoBehaviour
         }
 
         return disc.transform;
-    }
-
-    private void EnsureEyeMaterials()
-    {
-        if (calmEyeMaterial == null)
-            calmEyeMaterial = CreateFallbackMaterial("CaterpillarEyeCalmRuntime", new Color(0.08f, 0.08f, 0.11f, 1f));
-
-        if (alertEyeMaterial == null)
-            alertEyeMaterial = CreateFallbackMaterial("CaterpillarEyeAlertRuntime", new Color(1f, 0.22f, 0.08f, 1f));
-    }
-
-    private Material CreateFallbackMaterial(string materialName, Color color)
-    {
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit")
-            ?? Shader.Find("Standard")
-            ?? Shader.Find("Sprites/Default")
-            ?? Shader.Find("Hidden/InternalErrorShader");
-        if (shader == null)
-            return null;
-
-        Material mat = new Material(shader);
-        mat.name = materialName;
-        if (mat.HasProperty(BaseColorId)) mat.SetColor(BaseColorId, color);
-        if (mat.HasProperty(ColorId)) mat.SetColor(ColorId, color);
-        runtimeMaterials.Add(mat);
-        return mat;
     }
 
     private float GetSegmentRadius(int index) => index == 0 ? settings.headRadius : settings.segmentRadius;

@@ -5,11 +5,13 @@ using UnityEngine.Events;
 /// <summary>
 /// Runtime attack strategy for the Caterpillar enemy. Drives CaterpillarStateMachine from
 /// CaterpillarSettings, coordinates NavMesh chase/stop, deals slam AoE damage and knockback,
-/// enforces head-only Split hitboxes, and detaches scattered remains on split death.
+/// and enforces head-only Split hitboxes.
 /// </summary>
 [RequireComponent(typeof(CaterpillarSegmentVisuals))]
-public class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler
+public class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySoundProfile
 {
+    public EnemySounds Sounds => new EnemySounds(SoundId.CaterpillarHurt, SoundId.CaterpillarDeath, SoundId.CaterpillarWorm, SoundId.CaterpillarWorm);
+
     [Header("Configuration")]
     [SerializeField] private CaterpillarSettings settings;
 
@@ -33,7 +35,6 @@ public class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
     public CaterpillarStateMachine StateMachine => stateMachine;
     public CaterpillarSegmentVisuals SegmentVisuals => segmentVisuals;
     public CaterpillarPhase CurrentPhase => stateMachine != null ? stateMachine.Phase : CaterpillarPhase.Patrol;
-    public GameObject DetachedRemainsRoot => segmentVisuals != null ? segmentVisuals.DetachedRemainsRoot : null;
 
     public float ApproachDuration => 0f;
     public float ExecutingDuration => 1000000f;
@@ -87,6 +88,8 @@ public class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
 
         if (health != null)
         {
+            health.MergeSameFrameHits = true;
+
             if (health.OnDamageTaken == null)
                 health.OnDamageTaken = new UnityEvent<float>();
             if (health.OnDeath == null)
@@ -128,7 +131,13 @@ public class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
         activePlayerPosition = playerPosition;
         activePlayerHealth = playerHealth;
 
+        CaterpillarPhase before = stateMachine.Phase;
         stateMachine.Tick(transform.position, playerPosition, deltaTime);
+        if (stateMachine.Phase != before)
+        {
+            if (stateMachine.Phase == CaterpillarPhase.Split) Sfx.Play(SoundId.CaterpillarBreak);
+            else if (stateMachine.Phase == CaterpillarPhase.Reform) Sfx.Play(SoundId.CaterpillarReassemble);
+        }
 
         ApplyMovementForPhase(playerPosition, deltaTime);
 
@@ -223,6 +232,7 @@ public class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
 
     private void HandleSlamImpact(Vector3 impactCenter)
     {
+        Sfx.Play(SoundId.CaterpillarSlam);
         if (activePlayerHealth == null || settings == null)
             return;
 
@@ -269,9 +279,8 @@ public class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
         if (stateMachine != null)
             stateMachine.OnDeath();
 
-        bool diedWhileSplit = stateMachine != null && stateMachine.DiedWhileSplit;
         if (segmentVisuals != null)
-            segmentVisuals.HandleDeath(diedWhileSplit, transform.parent);
+            segmentVisuals.HandleDeath();
     }
 
     private void SyncEnemyAndHealthSettings()

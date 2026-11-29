@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySpawner
+public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySpawner, IEnemySoundProfile
 {
+    public EnemySounds Sounds => new EnemySounds(SoundId.FlowerHurt, SoundId.FlowerDeath);
+
     private static readonly Color BiteColor = new Color(1f, 0.5f, 0f);
     private static readonly Color PollinateColor = new Color(0.85f, 0.35f, 0.9f);
 
@@ -46,6 +48,7 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
     private bool burrowing;
     private bool actionFinished;
     private bool executeFired;
+    private bool isSpawnedChild;
 
     public FlowerSettings Settings => settings;
     public int ActiveTier => tierOverride > 0 ? tierOverride : (settings != null ? settings.defaultTier : 2);
@@ -54,7 +57,8 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
     public int OwnAliveFlowerCount => CountAliveSpawnedFlowers();
 
     public float ApproachDuration => 0f;
-    public float ExecutingDuration => 0.1f;
+    // Executing lasts until the action reports it is done: a burrow takes seconds.
+    public float ExecutingDuration => 1000000f;
     public bool IsExecutionComplete => actionFinished;
     public bool BeginsWindupAtAnyDistance => true;
 
@@ -128,7 +132,8 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
                 burrowCooldownTimer <= 0f,
                 isGrown,
                 lastShotWasNormal,
-                CountAliveSpawnedFlowers(),
+                // A pollinated flower never pollinates, so one flower cannot fill the room.
+                isSpawnedChild ? settings.maxSpawnedFlowersAlive : CountAliveSpawnedFlowers(),
                 settings);
             phaseTimer = 0f;
             executeFired = false;
@@ -181,6 +186,7 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
                 if (!executeFired)
                 {
                     executeFired = true;
+                    Sfx.Play(SoundId.FlowerBite);
                     float dist = FlatDistance(owner.transform.position, owner.PlayerTransform.position);
                     if (dist <= settings.biteRange)
                     {
@@ -358,6 +364,7 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
 
     private void ShootNormal(Enemy owner)
     {
+        Sfx.Play(SoundId.FlowerShot);
         Vector3 origin = shootPoint != null ? shootPoint.position : owner.transform.position + Vector3.up * 1.2f;
         Vector3 direction = Flat(owner.PlayerTransform.position) - Flat(owner.transform.position);
         if (direction.sqrMagnitude < 0.001f) direction = owner.transform.forward;
@@ -375,6 +382,7 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
 
     private void ShootPollinating(Enemy owner)
     {
+        Sfx.Play(SoundId.FlowerShot);
         Vector3 origin = shootPoint != null ? shootPoint.position : owner.transform.position + Vector3.up * 1.2f;
         Vector3 target = FlowerDecisionLogic.ClampBurrowTarget(owner.transform.position, owner.PlayerTransform.position, settings.projectileRange);
         target.y = owner.transform.position.y;
@@ -414,6 +422,14 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
             childAttack.isGrown = false;
             childAttack.lastShotWasNormal = false;
             childAttack.ownSpawnedFlowers.Clear();
+            childAttack.isSpawnedChild = true;
+
+            // A clone of a grown flower woke up with the grown scale as its base: give it the original.
+            if (template == gameObject && childAttack.visualRoot != null)
+            {
+                childAttack.baseVisualScale = baseVisualScale;
+                childAttack.visualRoot.localScale = baseVisualScale;
+            }
         }
 
         ownSpawnedFlowers.Add(spawned);

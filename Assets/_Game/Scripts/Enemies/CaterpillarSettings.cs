@@ -43,7 +43,7 @@ public class CaterpillarSettings : ScriptableObject
 
     [Header("Segments & Trail")]
     [Tooltip("Total piece count including the head segment.")]
-    [Min(2)] public int segmentCount = 6;
+    [Min(2)] public int segmentCount = 4;
     [Tooltip("Target spacing between consecutive segments along the trail, in metres.")]
     [Min(0.05f)] public float segmentSpacing = 0.55f;
     [Tooltip("Visual and collider radius of each body segment, in metres.")]

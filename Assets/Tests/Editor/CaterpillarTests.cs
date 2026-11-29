@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEditor;
@@ -55,7 +56,7 @@ public class CaterpillarTests
         Assert.That(asset.splitDuration, Is.EqualTo(2f).Within(Tolerance));
         Assert.That(asset.reformDuration, Is.EqualTo(0.5f).Within(Tolerance));
         Assert.That(asset.attackCooldown, Is.EqualTo(3f).Within(Tolerance));
-        Assert.That(asset.segmentCount, Is.EqualTo(6));
+        Assert.That(asset.segmentCount, Is.EqualTo(4));
         Assert.That(asset.segmentSpacing, Is.EqualTo(0.55f).Within(Tolerance));
         Assert.That(asset.segmentRadius, Is.EqualTo(0.4f).Within(Tolerance));
         Assert.That(asset.headRadius, Is.EqualTo(0.48f).Within(Tolerance));
@@ -93,7 +94,6 @@ public class CaterpillarTests
 
         Assert.That(machine.IsAware, Is.True);
         Assert.That(machine.Phase, Is.EqualTo(CaterpillarPhase.Windup));
-        Assert.That(machine.EyesAlert, Is.True);
         Assert.That(machine.CanMove, Is.False);
     }
 
@@ -124,7 +124,6 @@ public class CaterpillarTests
 
         machine.Tick(origin, origin + Vector3.forward * 3f, 0f);
         Assert.That(machine.Phase, Is.EqualTo(CaterpillarPhase.Windup));
-        Assert.That(machine.EyesAlert, Is.True);
 
         Vector3 playerEast = origin + Vector3.right * 3f;
         machine.Tick(origin, playerEast, 0.6f);
@@ -192,7 +191,6 @@ public class CaterpillarTests
         Assert.That(machine.Phase, Is.EqualTo(CaterpillarPhase.Split));
         Assert.That(machine.CanMove, Is.False);
         Assert.That(machine.CanAttack, Is.False);
-        Assert.That(machine.PiecesScattered, Is.True);
         Assert.That(machine.IsHeadOnlyVulnerable, Is.True);
 
         Assert.That(machine.ApplyDamage(15f, isHeadPiece: false), Is.False);
@@ -209,7 +207,7 @@ public class CaterpillarTests
     }
 
     [Test]
-    public void Reform_lasts_half_a_second_then_resets_eyes_and_starts_three_second_cooldown()
+    public void Reform_lasts_half_a_second_then_starts_three_second_cooldown()
     {
         var machine = new CaterpillarStateMachine(settings);
         Vector3 origin = Vector3.zero;
@@ -220,8 +218,6 @@ public class CaterpillarTests
         Assert.That(machine.Phase, Is.EqualTo(CaterpillarPhase.Reform));
         Assert.That(machine.CanMove, Is.False);
         Assert.That(machine.CanAttack, Is.False);
-        Assert.That(machine.PiecesScattered, Is.True);
-        Assert.That(machine.EyesAlert, Is.True);
 
         machine.Tick(origin, player, 0.25f);
         Assert.That(machine.Phase, Is.EqualTo(CaterpillarPhase.Reform));
@@ -229,8 +225,6 @@ public class CaterpillarTests
 
         machine.Tick(origin, player, 0.25f);
         Assert.That(machine.Phase, Is.EqualTo(CaterpillarPhase.Hold));
-        Assert.That(machine.EyesAlert, Is.False);
-        Assert.That(machine.PiecesScattered, Is.False);
         Assert.That(machine.CooldownRemaining, Is.EqualTo(3f).Within(Tolerance));
     }
 
@@ -264,11 +258,10 @@ public class CaterpillarTests
 
         machine.Tick(origin, sidePlayer, 0.5f);
         Assert.That(machine.Phase, Is.EqualTo(CaterpillarPhase.Windup));
-        Assert.That(machine.EyesAlert, Is.True);
     }
 
     [Test]
-    public void Death_while_intact_clears_alert_and_leaves_pieces_unscattered()
+    public void Death_while_intact_stops_movement_and_attacks()
     {
         var machine = new CaterpillarStateMachine(settings);
         machine.Tick(Vector3.zero, new Vector3(0f, 0f, 3f), 0f);
@@ -277,27 +270,21 @@ public class CaterpillarTests
         machine.ApplyDamage(40f, isHeadPiece: false);
 
         Assert.That(machine.Phase, Is.EqualTo(CaterpillarPhase.Dead));
-        Assert.That(machine.DiedWhileSplit, Is.False);
-        Assert.That(machine.PiecesScattered, Is.False);
-        Assert.That(machine.EyesAlert, Is.False);
         Assert.That(machine.CanMove, Is.False);
         Assert.That(machine.CanAttack, Is.False);
     }
 
     [Test]
-    public void Death_during_split_or_reform_keeps_pieces_scattered_permanently()
+    public void Death_during_split_or_reform_is_final()
     {
         var splitDeath = new CaterpillarStateMachine(settings);
         AdvanceToSplit(splitDeath, Vector3.zero, new Vector3(0f, 0f, 3f));
 
         splitDeath.ApplyDamage(40f, isHeadPiece: true);
         Assert.That(splitDeath.Phase, Is.EqualTo(CaterpillarPhase.Dead));
-        Assert.That(splitDeath.DiedWhileSplit, Is.True);
-        Assert.That(splitDeath.PiecesScattered, Is.True);
 
         splitDeath.Tick(Vector3.zero, new Vector3(0f, 0f, 3f), 5f);
         Assert.That(splitDeath.Phase, Is.EqualTo(CaterpillarPhase.Dead));
-        Assert.That(splitDeath.PiecesScattered, Is.True);
 
         var reformDeath = new CaterpillarStateMachine(settings);
         AdvanceToSplit(reformDeath, Vector3.zero, new Vector3(0f, 0f, 3f));
@@ -306,8 +293,6 @@ public class CaterpillarTests
 
         reformDeath.OnDeath();
         Assert.That(reformDeath.Phase, Is.EqualTo(CaterpillarPhase.Dead));
-        Assert.That(reformDeath.DiedWhileSplit, Is.True);
-        Assert.That(reformDeath.PiecesScattered, Is.True);
     }
 
     [Test]
@@ -339,6 +324,7 @@ public class CaterpillarTests
     [Test]
     public void Smoothed_trail_along_curved_arc_preserves_spacing_and_curvature()
     {
+        settings.segmentCount = 6; // a chain long enough to bend measurably, whatever the enemy uses
         var trail = new CaterpillarTrailMath(settings.segmentCount, settings.segmentSpacing);
         float radius = 2f;
         trail.Reset(new Vector3(radius, 0f, 0f), Vector3.forward);
@@ -362,12 +348,12 @@ public class CaterpillarTests
     }
 
     [Test]
-    public void Runtime_setup_builds_matching_sphere_chain_and_two_eyes()
+    public void Runtime_setup_builds_matching_sphere_chain_without_eyes()
     {
         CaterpillarAttack attack = CreateRuntimeCaterpillar(out CaterpillarSegmentVisuals visuals, out Health health);
 
         Assert.That(visuals.Segments.Count, Is.EqualTo(settings.segmentCount));
-        Assert.That(visuals.EyeRenderers.Count, Is.EqualTo(2));
+        Assert.That(visuals.Segments[0].childCount, Is.EqualTo(0), "the head is a plain ball");
         Assert.That(visuals.HeadHitbox, Is.Not.Null);
         Assert.That(visuals.HeadHitbox.IsActive, Is.True);
         Assert.That(visuals.BodyColliders.Count, Is.EqualTo(settings.segmentCount - 1));
@@ -384,13 +370,10 @@ public class CaterpillarTests
     }
 
     [Test]
-    public void Windup_swaps_eye_materials_rears_front_segments_and_shows_slam_telegraph()
+    public void Windup_rears_front_segments_and_shows_slam_telegraph()
     {
         CaterpillarAttack attack = CreateRuntimeCaterpillar(out CaterpillarSegmentVisuals visuals, out _);
 
-        Assert.That(visuals.AreEyesAlert, Is.False);
-        Assert.That(visuals.EyeRenderers[0].sharedMaterial, Is.SameAs(visuals.CalmEyeMaterial));
-        Assert.That(visuals.EyeRenderers[1].sharedMaterial, Is.SameAs(visuals.CalmEyeMaterial));
         Assert.That(visuals.IsTelegraphVisible, Is.False);
 
         Vector3 player = new Vector3(0f, 0f, 3f);
@@ -398,10 +381,6 @@ public class CaterpillarTests
         attack.Step(player, 0.6f);
 
         Assert.That(attack.CurrentPhase, Is.EqualTo(CaterpillarPhase.Windup));
-        Assert.That(visuals.AreEyesAlert, Is.True);
-        Assert.That(visuals.EyeRenderers[0].sharedMaterial, Is.SameAs(visuals.AlertEyeMaterial));
-        Assert.That(visuals.EyeRenderers[1].sharedMaterial, Is.SameAs(visuals.AlertEyeMaterial));
-        Assert.That(visuals.AlertEyeMaterial, Is.Not.SameAs(visuals.CalmEyeMaterial));
 
         Assert.That(visuals.Segments[0].position.y, Is.GreaterThan(settings.headRadius + 0.3f));
         Assert.That(visuals.Segments[visuals.Segments.Count - 1].position.y, Is.EqualTo(settings.segmentRadius).Within(0.05f));
@@ -434,7 +413,23 @@ public class CaterpillarTests
     }
 
     [Test]
-    public void Reform_restores_calm_eyes_and_reenables_body_colliders()
+    public void One_attack_hitting_several_pieces_in_the_same_frame_damages_once()
+    {
+        CreateRuntimeCaterpillar(out _, out Health health);
+        Vector3 source = new Vector3(1f, 0f, 1f);
+
+        // An area attack calls TakeDamage once per piece collider it overlaps.
+        for (int piece = 0; piece < 6; piece++)
+            health.TakeDamage(20f, source);
+
+        Assert.That(health.currentHealth, Is.EqualTo(20f).Within(Tolerance));
+
+        health.TakeDamage(5f, new Vector3(3f, 0f, 0f));
+        Assert.That(health.currentHealth, Is.EqualTo(15f).Within(Tolerance), "a different source still lands");
+    }
+
+    [Test]
+    public void Reform_reenables_body_colliders()
     {
         CaterpillarAttack attack = CreateRuntimeCaterpillar(out CaterpillarSegmentVisuals visuals, out _);
         Vector3 player = new Vector3(0f, 0f, 3f);
@@ -449,13 +444,10 @@ public class CaterpillarTests
 
         attack.Step(player, 0.25f);
         Assert.That(attack.CurrentPhase, Is.EqualTo(CaterpillarPhase.Hold));
-        Assert.That(visuals.AreEyesAlert, Is.False);
-        Assert.That(visuals.EyeRenderers[0].sharedMaterial, Is.SameAs(visuals.CalmEyeMaterial));
-        Assert.That(visuals.EyeRenderers[1].sharedMaterial, Is.SameAs(visuals.CalmEyeMaterial));
     }
 
     [Test]
-    public void Split_death_detaches_and_retains_scattered_spheres_under_room_parent()
+    public void Split_death_leaves_no_balls_behind()
     {
         var roomParent = new GameObject("RoomParent");
         createdObjects.Add(roomParent);
@@ -464,26 +456,16 @@ public class CaterpillarTests
         Vector3 player = new Vector3(0f, 0f, 3f);
 
         AdvanceAttackToSplit(attack, player);
-        Assert.That(attack.CurrentPhase, Is.EqualTo(CaterpillarPhase.Split));
-
         health.SetHealth(0f);
         health.OnDeath.Invoke();
 
         Assert.That(attack.CurrentPhase, Is.EqualTo(CaterpillarPhase.Dead));
-        Assert.That(attack.StateMachine.DiedWhileSplit, Is.True);
+        Transform[] balls = visuals.Segments.ToArray();
+        Object.DestroyImmediate(attack.gameObject); // what Health does to a dead enemy
 
-        GameObject remains = attack.DetachedRemainsRoot;
-        Assert.That(remains, Is.Not.Null);
-        createdObjects.Add(remains);
-        Assert.That(remains.transform.parent, Is.SameAs(roomParent.transform));
-        Assert.That(remains.transform.childCount, Is.EqualTo(settings.segmentCount));
-
-        foreach (SphereCollider col in remains.GetComponentsInChildren<SphereCollider>(true))
-            Assert.That(col.enabled, Is.False);
-
-        Object.DestroyImmediate(attack.gameObject);
-        Assert.That(remains != null, Is.True);
-        Assert.That(remains.transform.childCount, Is.EqualTo(settings.segmentCount));
+        Assert.That(roomParent.transform.childCount, Is.EqualTo(0), "nothing stays in the room");
+        foreach (Transform ball in balls)
+            Assert.That(ball == null, Is.True);
     }
 
     [Test]
@@ -508,8 +490,8 @@ public class CaterpillarTests
         Transform head = visualsRoot.Find("HeadSegment");
         Assert.That(head, Is.Not.Null);
         Assert.That(head.GetComponent<CaterpillarHeadHitbox>(), Is.Not.Null);
-        Assert.That(head.Find("EyeLeft"), Is.Not.Null);
-        Assert.That(head.Find("EyeRight"), Is.Not.Null);
+        Assert.That(head.childCount, Is.EqualTo(0), "no eyes");
+        Assert.That(visualsRoot.childCount, Is.EqualTo(attack.Settings.segmentCount));
 
         for (int i = 1; i < attack.Settings.segmentCount; i++)
             Assert.That(visualsRoot.Find($"BodySegment_{i}"), Is.Not.Null, $"Missing BodySegment_{i}");

@@ -17,9 +17,6 @@ public class CaterpillarStateMachine
     public CaterpillarPhase Phase { get; private set; } = CaterpillarPhase.Patrol;
 
     public bool IsAware { get; private set; }
-    public bool EyesAlert { get; private set; }
-    public bool PiecesScattered { get; private set; }
-    public bool DiedWhileSplit { get; private set; }
     public bool ImpactTriggeredThisTick { get; private set; }
 
     public Vector3 TrackedDirection { get; private set; } = Vector3.forward;
@@ -64,9 +61,6 @@ public class CaterpillarStateMachine
 
         Phase = CaterpillarPhase.Patrol;
         IsAware = false;
-        EyesAlert = false;
-        PiecesScattered = false;
-        DiedWhileSplit = false;
         ImpactTriggeredThisTick = false;
         hasSlamTarget = false;
 
@@ -241,19 +235,7 @@ public class CaterpillarStateMachine
         if (Phase == CaterpillarPhase.Dead)
             return;
 
-        if (PiecesScattered || Phase == CaterpillarPhase.Split)
-        {
-            DiedWhileSplit = true;
-            PiecesScattered = true;
-        }
-        else
-        {
-            DiedWhileSplit = false;
-            PiecesScattered = false;
-        }
-
         CurrentHealth = 0f;
-        EyesAlert = false;
         Phase = CaterpillarPhase.Dead;
     }
 
@@ -294,7 +276,6 @@ public class CaterpillarStateMachine
     private void EnterWindup(Vector3 currentPosition, Vector3 playerPosition)
     {
         Phase = CaterpillarPhase.Windup;
-        EyesAlert = true;
         phaseElapsed = 0f;
 
         if (settings.windupDuration <= TimerEpsilon)
@@ -340,7 +321,6 @@ public class CaterpillarStateMachine
     private void EnterSplit(Vector3 currentPosition, Vector3 playerPosition)
     {
         Phase = CaterpillarPhase.Split;
-        PiecesScattered = true;
         phaseElapsed = 0f;
 
         if (settings.splitDuration <= TimerEpsilon)
@@ -356,7 +336,6 @@ public class CaterpillarStateMachine
     private void EnterReform(Vector3 currentPosition, Vector3 playerPosition)
     {
         Phase = CaterpillarPhase.Reform;
-        PiecesScattered = true;
         phaseElapsed = 0f;
 
         if (settings.reformDuration <= TimerEpsilon)
@@ -371,8 +350,6 @@ public class CaterpillarStateMachine
     private void CompleteReform(Vector3 currentPosition, Vector3 playerPosition)
     {
         ReformProgress = 1f;
-        EyesAlert = false;
-        PiecesScattered = false;
         CooldownRemaining = Mathf.Max(0f, settings.attackCooldown);
         UpdateTrackedDirection(currentPosition, playerPosition);
 
