@@ -341,7 +341,7 @@ public class MapGeneratorTests
         Assert.AreEqual(25, config.rooms.mysteryTreasureWeight);
         Assert.AreEqual(25, config.rooms.mysteryDealWeight);
         Assert.AreEqual(10, config.rooms.mysteryEliteWeight);
-        Assert.AreEqual(10, config.rooms.mysteryNarrativeWeight);
+        Assert.AreEqual(0, config.rooms.mysteryNarrativeWeight, "off until Narrative rooms have content (GDD: 10)");
         Assert.AreEqual(0.40f, config.rooms.mysteryEliteMinHealthRatio, 1e-5f);
     }
 
@@ -370,6 +370,15 @@ public class MapGeneratorTests
         {
             Object.DestroyImmediate(doorObj);
         }
+    }
+
+    [Test]
+    public void SetScene_GivesTheRoomExitItsDoorAndButtonPrefabs()
+    {
+        string[] used = UnityEditor.AssetDatabase.GetDependencies("Assets/_Game/Scenes/SetScene.unity", false);
+
+        CollectionAssert.Contains(used, "Assets/_Game/Prefabs/Map/RoomExit_Door.prefab");
+        CollectionAssert.Contains(used, "Assets/_Game/Prefabs/Map/RoomExit_Button.prefab");
     }
 
     private static IEnumerable<(int row, int column)> AllNodes(MapGrid map)

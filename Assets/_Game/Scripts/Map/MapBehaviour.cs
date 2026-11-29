@@ -354,6 +354,6 @@ public class MapBehaviour : MonoBehaviour
 
     private void Inspect(Node node)
     {
-        hudView?.ShowInspect(node.Row, node.Type);
+        hudView?.ShowInspect(node.Row, node.Type, config != null ? config.rooms : null);
     }
 }

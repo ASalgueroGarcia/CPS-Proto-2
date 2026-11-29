@@ -50,9 +50,9 @@ public class MapHudView : MonoBehaviour
         if (legend != null) legend.text = FormatLegend();
     }
 
-    public void ShowInspect(int row, NodeTypeEnum type)
+    public void ShowInspect(int row, NodeTypeEnum type, MapRoomSettings rooms = null)
     {
-        if (inspect != null) inspect.text = FormatNodeDescription(row, type);
+        if (inspect != null) inspect.text = FormatNodeDescription(row, type, rooms);
     }
 
     public static string FormatHeader(int actNumber, int sceneNumber, int takeNumber)
@@ -66,8 +66,9 @@ public class MapHudView : MonoBehaviour
         return $"HP {health}\n<size=70%>Buttons {coins}</size>";
     }
 
-    public static string FormatNodeDescription(int row, NodeTypeEnum type)
+    public static string FormatNodeDescription(int row, NodeTypeEnum type, MapRoomSettings rooms = null)
     {
+        rooms ??= new MapRoomSettings();
         if (row == 0) return "First Spot · 4-5 rooms";
 
         switch (type)
@@ -75,11 +76,11 @@ public class MapHudView : MonoBehaviour
             case NodeTypeEnum.Combat:
                 return "Fight · 4-5 rooms";
             case NodeTypeEnum.Health:
-                return "Health · +60 HP rest room";
+                return $"Health · +{rooms.healthNodeHeal:0} HP rest room";
             case NodeTypeEnum.Shop:
                 return "Shop · merchant";
             case NodeTypeEnum.Treasure:
-                return "Treasure · +50 HP or Buttons";
+                return $"Treasure · +{rooms.treasureHeal:0} HP or Buttons";
             case NodeTypeEnum.Elite:
                 return "Elite · high-risk HL3 fight";
             case NodeTypeEnum.Mystery:

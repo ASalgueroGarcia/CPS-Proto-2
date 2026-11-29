@@ -45,6 +45,15 @@ public class MapSpecialRoomsAndHudTests
     }
 
     [Test]
+    public void MapHudView_heal_text_follows_the_room_settings()
+    {
+        var rooms = new MapRoomSettings { healthNodeHeal = 35f, treasureHeal = 25f };
+
+        Assert.That(MapHudView.FormatNodeDescription(2, NodeTypeEnum.Health, rooms), Does.Contain("+35 HP"));
+        Assert.That(MapHudView.FormatNodeDescription(2, NodeTypeEnum.Treasure, rooms), Does.Contain("+25 HP"));
+    }
+
+    [Test]
     public void MapHudView_formats_all_node_types_stats_and_legend()
     {
         Assert.That(MapHudView.FormatHeader(1, 2, 3), Does.Contain("ACT 1").And.Contain("SCENE 2").And.Contain("Take 3"));
