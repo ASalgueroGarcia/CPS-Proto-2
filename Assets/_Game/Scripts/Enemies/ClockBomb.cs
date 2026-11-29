@@ -84,6 +84,7 @@ public class ClockBomb : MonoBehaviour
 
     private void Explode()
     {
+        Sfx.Play(SoundId.RabbitBombExplosion);
         if (playerTransform != null && playerHealth != null)
         {
             Vector3 offset = playerTransform.position - target;

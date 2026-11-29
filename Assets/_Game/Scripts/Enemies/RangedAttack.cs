@@ -18,9 +18,6 @@ public class RangedAttack : MonoBehaviour, IEnemyAttackStrategy
     [Tooltip("Launch angle for the projectile arc (degrees).")]
     public float launchAngle = 45f;
 
-    [Header("Audio")]
-    [SerializeField] private AudioClip shootSound;
-
     public float ApproachDuration => 0f;
     public float ExecutingDuration => 0f;
     public bool IsExecutionComplete => false;
@@ -98,8 +95,7 @@ public class RangedAttack : MonoBehaviour, IEnemyAttackStrategy
             projectile.Setup(targetPosition, owner.Settings.damage, launchAngle);
         }
 
-        if (shootSound != null && SoundManager.Instance != null)
-            SoundManager.Instance.PlaySound(shootSound);
+        Sfx.Play(SoundId.EnemyShot);
     }
 
     private Vector3 GetSpawnPosition(Enemy owner)
