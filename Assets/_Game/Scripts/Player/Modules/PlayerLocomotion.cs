@@ -26,8 +26,6 @@ public class PlayerLocomotion : MonoBehaviour
     private float _lungeRemaining = 0f;
     private Quaternion _originalRotation;
 
-    private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
-
     /// <summary>
     /// How fast a knockback can throw the player upwards (m/s). With the project's gravity
     /// of 25 m/s^2 this caps the lift at about 0.5 m - a hop, not a launch into the sky.
@@ -165,7 +163,7 @@ public class PlayerLocomotion : MonoBehaviour
         }
 
         if (Animator != null)
-            Animator.SetBool(IsMovingHash, _inputDirection != Vector3.zero);
+            Animator.SetBool(PlayerAnimator.IsMovingHash, _inputDirection != Vector3.zero);
     }
 
     /// <summary>

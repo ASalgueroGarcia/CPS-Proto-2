@@ -2,7 +2,12 @@ using UnityEngine;
 
 public class PlayerSpecialAttackingState : PlayerStateBase
 {
-    private const string HeavyAttackState = "HeavyAttack";
+
+    /// <summary>
+    /// The strong attack plays on the weapon's layer of the controller, not on the Base
+    /// layer: reading layer 0 would always report "not attacking" and cancel it.
+    /// </summary>
+    private int AttackLayer => player.Weapon?.CurrentWeapon?.AnimatorLayerIndex ?? PlayerAnimator.BaseLayerIndex;
 
     public override void Tick()
     {
@@ -11,10 +16,11 @@ public class PlayerSpecialAttackingState : PlayerStateBase
 
         // Fallback: If the player is no longer in a heavy attack animation, switch to idle state
         Animator anim = player.animator;
-        if (anim == null || anim.IsInTransition(0)) return;
+        int layer = AttackLayer;
+        if (anim == null || anim.IsInTransition(layer)) return;
 
-        AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(0);
-        if (!info.IsName(HeavyAttackState))
+        AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(layer);
+        if (!info.IsName(PlayerAnimator.StrongAttackState))
             player.SwitchState(Player.PlayerState.Idle);
     }
 
