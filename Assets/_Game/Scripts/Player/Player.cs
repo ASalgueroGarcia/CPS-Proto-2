@@ -63,6 +63,10 @@ public class Player : MonoBehaviour
     [SerializeField] private PlayerConfig config;
     [SerializeField] private PlayerData data;
 
+    [Header("Invulnerability Settings")]
+    [SerializeField] private float hitInvulnerabilityTime = 0.5f;
+    private float hitInvulnerabilityM = 1f;
+
     [Header("Damage Bus")]
 #pragma warning disable CS0414 // Field assigned but never used (dummy field kept for [Header] decoration)
     [SerializeField] private bool _damageBusHeader = false;
@@ -250,7 +254,12 @@ public class Player : MonoBehaviour
     private void HandleHealthDamage(float dmg)
     {
         OnDamageReceived?.Invoke(dmg);
-        playerHealth.GrantInvulnerability(0.5f);
+        playerHealth.GrantInvulnerability(hitInvulnerabilityTime * hitInvulnerabilityM);
+    }
+
+    public void MultiplyHitInvulnerability(float m)
+    {
+        hitInvulnerabilityM *= Mathf.Max(0f, m);
     }
 
     // Named handler so we can unsubscribe symmetrically in OnDisable.
@@ -276,6 +285,7 @@ public class Player : MonoBehaviour
     public bool CheckDashInput()
     {
         if (!PressedThisFrame(dashAction)) return false;
+        if (!Dash.CanDash())return false;
 
         Vector2 input = moveAction != null && moveAction.action != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
         Dash.StartDash(new Vector3(input.x, 0, input.y).normalized);

@@ -16,7 +16,7 @@ public class ComboDiskProjectile : MonoBehaviour
     [SerializeField] private Transform visual; //for the visuals.
     */
 
-    private int maxEnemiesToHit = 2;
+    [SerializeField] private int maxEnemiesToHit = 2;
     private float diskDamage;
     private int enemiesHit = 0;
     private int enemyLayerId;

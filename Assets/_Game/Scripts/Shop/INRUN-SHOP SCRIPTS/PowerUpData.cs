@@ -29,6 +29,7 @@ public class PowerUpData : ScriptableObject
         NormalAttackDamageMultiplier = 27,
         NormalAttackComboStep= 30,
         CritChanceMultiplier = 31,
+        NormalKnockbackAttack = 36,
 
         // SPEED & MOVEMENT
         NormalSpeed = 3,
@@ -46,6 +47,7 @@ public class PowerUpData : ScriptableObject
 
         // HEALTH
         Health = 9,
+        PlayerInvincibility = 33,
 
         // ENEMIES
         EnemyLoot = 10,

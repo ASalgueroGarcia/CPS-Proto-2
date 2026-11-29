@@ -30,7 +30,8 @@ public class PlayerDashController : MonoBehaviour
     private float dashDamage;
     private float dashAOEDamage;
     private float dashDistanceMultiplier = 1f;
-
+    private float dashCooldown = 0f;
+    private float _nextDashTime = 0f;
     private static readonly int IsDashingHash = Animator.StringToHash("IsDashing");
     private Player _player;
 
@@ -97,6 +98,7 @@ public class PlayerDashController : MonoBehaviour
 
     public void EndDash()
     {
+        _nextDashTime = Time.time + dashCooldown; // 0 without the item.
         DamageEnemiesInDashAOE();
         dashHitTargets.Clear();
 
@@ -137,7 +139,7 @@ public class PlayerDashController : MonoBehaviour
             _player.transform.position,
             dashHitRadius,
             _player.enemyLayer,
-            QueryTriggerInteraction.Ignore);
+            QueryTriggerInteraction.Collide);
 
         foreach (Collider hit in hits)
         {
@@ -177,6 +179,19 @@ public class PlayerDashController : MonoBehaviour
                 dashAOEDamage,
                 _player.transform.position);
         }
+    }
+
+    public bool CanDash()
+    {
+        if (Time.time >= _nextDashTime)
+        {
+            return true;
+        }
+        return false;
+    }
+    public void DashCooldown(float s)
+    {
+        dashCooldown +=Mathf.Max(0f, s);
     }
     private void OnDrawGizmosSelected()
     {

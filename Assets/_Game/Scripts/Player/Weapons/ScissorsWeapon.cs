@@ -78,7 +78,7 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     private float _normalDamageItemMultiplier=1f;
     private float _comboStepDamageB = 0f;
     private float _critChanceItemMultiplier = 1f;
-
+    private float _NormalKnockbackAttackB  = 0f;
     private bool _wasHit = false;
     private float _currentDamage;
     private float _currentCritChance;
@@ -173,8 +173,8 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
 
         _currentDamage = _data.weaponBaseDamage * result.DamageMultiplier * _normalDamageItemMultiplier * cD;
         _currentCritChance = Mathf.Clamp01((_data.baseCritChance + result.CritBonus) * _critChanceItemMultiplier);
-        _currentKnockback = result.Knockback;
-
+        _currentKnockback = result.Knockback + _NormalKnockbackAttackB * step.Index;
+        
         PlayStepSound(result);
 
         Animator anim = Animator;
@@ -264,6 +264,11 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     public void SetCritChanceMultiplier(float m)
     {
         _critChanceItemMultiplier = Mathf.Max(0f, m);
+    }
+
+    public void SetLightAttackKnockback(float k)
+    {
+        _NormalKnockbackAttackB = Mathf.Max(0f, k);
     }
 
     public void ExecuteHeavyDamage()
