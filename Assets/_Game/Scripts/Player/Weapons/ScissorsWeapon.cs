@@ -12,6 +12,10 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     [Header("Configuration")]
     [SerializeField] private ScissorsWeaponData _data;
 
+    [Header("Animation")]
+    /// <summary>Weapon id in the animator controller (0 = unarmed). It is the AnimID parameter.</summary>
+    [SerializeField] private int _animatorId = 1;
+
     [Header("Combo Steps (leave empty for defaults)")]
     [SerializeField] private ScissorsComboResult[] _comboSteps;
 
@@ -41,19 +45,19 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         new ScissorsComboResult
         {
             DamageMultiplier = 1f, CritBonus = 0f, Knockback = 0f,
-            Color = Color.white, AnimState = "Attack_01",
+            Color = Color.white, AnimState = PlayerAnimator.Attack01State,
             HitboxIndex = Hitbox12Index, UseRandomLightClip = true, AudioClip = null,
         },
         new ScissorsComboResult
         {
             DamageMultiplier = 1.2f, CritBonus = 0f, Knockback = 0f,
-            Color = Color.yellow, AnimState = "Attack_02",
+            Color = Color.yellow, AnimState = PlayerAnimator.Attack02State,
             HitboxIndex = Hitbox12Index, UseRandomLightClip = true, AudioClip = null,
         },
         new ScissorsComboResult
         {
             DamageMultiplier = 1.5f, CritBonus = 0.25f, Knockback = 0f,
-            Color = Color.red, AnimState = "Attack_03",
+            Color = Color.red, AnimState = PlayerAnimator.Attack03State,
             HitboxIndex = Hitbox3Index, UseRandomLightClip = false, AudioClip = null,
         },
     };
@@ -87,8 +91,8 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
 
     private Color _originalColor;
 
-    private static readonly int HeavyAttackHash = Animator.StringToHash("HeavyAttack");
-    private const string HeavyAttackState = "HeavyAttack";
+    /// <summary>Layer of the controller that plays the scissors clips (not the Base layer).</summary>
+    private int _animatorLayerIndex = PlayerAnimator.BaseLayerIndex;
 
     // The heavy attack spins in place, so it travels less than a light attack.
     private const float SpecialLungeFactor = 0.4f;
@@ -107,7 +111,15 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         _player = player;
         if (BodyRenderer != null) _originalColor = BodyRenderer.material.color;
 
-        _combo = new WeaponComboSystem(_data.comboResetTime, _data.attackCooldown*_normalAttackCooldownItemMultiplier, _defaultComboSteps.Length);
+        // The scissors clips live on their own layer of the controller. The code has to
+        // cross-fade there: the layerless overload would aim at the Base layer, which
+        // only carries the unarmed clips.
+        _animatorLayerIndex = PlayerAnimator.LayerIndex(player != null ? player.animator : null, PlayerAnimator.ScissorsLayer);
+
+        _combo = new WeaponComboSystem(
+            _data.comboResetTime,
+            _data.attackCooldown * _normalAttackCooldownItemMultiplier,
+            _defaultComboSteps.Length);
         _rig = new WeaponHitboxRig(
             new[] { generalAttackHitbox, hitboxAttack12, hitboxAttack3 },
             HandleHit);
@@ -180,7 +192,7 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         Animator anim = Animator;
         if (anim != null)
         {
-            anim.CrossFadeInFixedTime(result.AnimState, 0.05f);
+            anim.CrossFadeInFixedTime(result.AnimState, 0.05f, _animatorLayerIndex, float.NegativeInfinity);
             Debug.Log($"[COMBO] Playing {result.AnimState} (Step {step.Index})");
         }
 
@@ -215,9 +227,9 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         Animator anim = Animator;
         if (anim != null)
         {
-            anim.ResetTrigger(HeavyAttackHash);
-            anim.SetTrigger(HeavyAttackHash);
-            anim.CrossFadeInFixedTime(HeavyAttackState, 0.05f);
+            // The controller has no trigger for the heavy attack: the state is played
+            // directly on the weapon layer.
+            anim.CrossFadeInFixedTime(PlayerAnimator.StrongAttackState, 0.05f, _animatorLayerIndex, float.NegativeInfinity);
         }
 
         // The heavy attack spins in place, so it nudges the player forward, not a full lunge.
@@ -361,8 +373,6 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     {
         _combo?.Reset();
         SetPlayerColor(_originalColor);
-        Animator anim = Animator;
-        if (anim != null) anim.ResetTrigger(HeavyAttackHash);
     }
 
 #endregion
@@ -400,7 +410,8 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
             case "DebugPlayAttack3":
                 while (_combo != null && _combo.CurrentStep < 3) _combo.AdvanceStep();
                 Animator anim = Animator;
-                if (anim != null) anim.CrossFadeInFixedTime("Attack_03", 0.05f);
+                if (anim != null)
+                    anim.CrossFadeInFixedTime(PlayerAnimator.Attack03State, 0.05f, _animatorLayerIndex, float.NegativeInfinity);
                 break;
         }
     }
@@ -470,6 +481,12 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     public ScissorsWeaponData Data => _data;
 
     public string Name => "Scissors";
+
+    /// <summary>Weapon id in the animator controller (0 = unarmed).</summary>
+    public int AnimatorId => _animatorId;
+
+    /// <summary>Layer of the controller that plays the scissors clips.</summary>
+    public int AnimatorLayerIndex => _animatorLayerIndex;
 
     public float BaseDamage
     {

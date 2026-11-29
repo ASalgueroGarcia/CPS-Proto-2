@@ -32,7 +32,6 @@ public class PlayerDashController : MonoBehaviour
     private float dashDistanceMultiplier = 1f;
     private float dashCooldown = 0f;
     private float _nextDashTime = 0f;
-    private static readonly int IsDashingHash = Animator.StringToHash("IsDashing");
     private Player _player;
 
 #endregion
@@ -60,7 +59,10 @@ public class PlayerDashController : MonoBehaviour
             dashTrail.emitting = true;
         }
 
-        if (Animator != null) Animator.SetBool(IsDashingHash, true);
+        // The controller enters the dash with the Dashing trigger, not with a bool. The
+        // layer that is not driving the body sits in an empty state that does not listen
+        // to the trigger, so it always reaches the layer that plays the dash.
+        if (Animator != null) Animator.SetTrigger(PlayerAnimator.DashingHash);
 
         if (PlayerHealth != null)
             PlayerHealth.SetStateInvulnerability(true);
@@ -108,7 +110,9 @@ public class PlayerDashController : MonoBehaviour
             dashTrail.emitting = false;
         }
 
-        if (Animator != null) Animator.SetBool(IsDashingHash, false);
+        // The trigger is consumed by the transition that starts the dash. Clearing it here
+        // is the safety net for a dash that was cut before the animator picked it up.
+        if (Animator != null) Animator.ResetTrigger(PlayerAnimator.DashingHash);
 
         // The dash velocity must not carry over: the player goes back to the movement ramp.
         if (_player.Locomotion != null) _player.Locomotion.ClearMoveOverride();

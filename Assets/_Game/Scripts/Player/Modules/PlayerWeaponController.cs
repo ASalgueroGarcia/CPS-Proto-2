@@ -31,8 +31,20 @@ public class PlayerWeaponController : MonoBehaviour
     {
         CurrentWeapon?.OnUnequip();
         CurrentWeapon = weapon;
-        weapon.Initialize(_player);
+        weapon?.Initialize(_player);
         CurrentWeapon?.OnEquip();
+        ApplyAnimatorWeapon();
+    }
+
+    /// <summary>
+    /// Tells the animator which weapon the body is holding. The controller picks the
+    /// layer with the AnimID parameter (0 = unarmed, so the Base layer takes over).
+    /// </summary>
+    private void ApplyAnimatorWeapon()
+    {
+        if (_player == null || _player.animator == null) return;
+
+        _player.animator.SetInteger(PlayerAnimator.AnimIdHash, CurrentWeapon?.AnimatorId ?? 0);
     }
 
     public void OnAttackInput()

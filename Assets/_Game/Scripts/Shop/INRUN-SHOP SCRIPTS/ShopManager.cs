@@ -169,7 +169,18 @@ public class ShopManager : MonoBehaviour
             newItemsRequired = false;
         }
 
+        // The shop takes over the screen: the world freezes and the player stops acting.
+        // Set here and not in AddNewItems: a reopen without new items has to pause too.
         Time.timeScale = 0f;
+        Player.IsPaused = true;
+
+        // The shop on screen, if any: Esc closes it instead of opening the pause menu.
+        Open = this;
+        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+        KeepFocus();
+
+        // The player is told the shop took over: no attack may carry into it.
+        GameEvents.RaiseShopOpened();
     }
 
     private void AddNewItems(){
@@ -204,12 +215,6 @@ public class ShopManager : MonoBehaviour
             itemPriceTexts[i].text = _currentPowerUps[i].price.ToString();
             powerUpImage[i].sprite = _currentPowerUps[i].powerUpIcon;
         }
-        
-        Time.timeScale = 0f;
-        Player.IsPaused = true;
-        Open = this;
-        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
-        KeepFocus();
     }
 
     public void HideShopLogic()
@@ -252,6 +257,7 @@ public class ShopManager : MonoBehaviour
         }
         _playerStatsManager.ApplyPowerUpEffect(selectedPowerUp);
         playerBoughtItem = true;
+        GameEvents.RaisePowerUpPurchased();
         HideShopLogic();
     }
 
