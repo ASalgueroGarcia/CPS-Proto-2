@@ -212,6 +212,8 @@ public class PlayerPitFallController : MonoBehaviour, ITeleportListener
         if (health != null)
         {
             health.SetStateInvulnerability(false);
+            // The fall is the player's own mistake: a hit taken just before must not cancel it.
+            health.ClearTimedInvulnerability();
             float damage = PitFallDamage;
             if (damage > 0f)
                 health.TakeDamage(damage);

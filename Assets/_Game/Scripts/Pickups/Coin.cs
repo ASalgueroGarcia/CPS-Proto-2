@@ -6,7 +6,6 @@ public class Coin : MonoBehaviour
     public event Action OnCollected;
 
     [SerializeField] private int amount = 1;
-    [SerializeField] private AudioClip pickUpClip;
 
     private Transform flyTarget;
     private float flySpeed;
@@ -43,10 +42,7 @@ public class Coin : MonoBehaviour
         if (collected || PlayerStatsManager.Instance == null) return;
         collected = true;
 
-        if (SoundManager.Instance != null && pickUpClip != null)
-        {
-            SoundManager.Instance.PlaySound(pickUpClip);
-        }
+        Sfx.Play(SoundId.CoinPickUp);
 
         PlayerStatsManager.Instance.AddCoins(amount);
         OnCollected?.Invoke();
