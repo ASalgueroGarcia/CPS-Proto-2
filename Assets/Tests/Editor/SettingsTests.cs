@@ -36,7 +36,6 @@ public class SettingsTests
         Assert.AreEqual(FullScreenMode.FullScreenWindow, _settings.Data.FullscreenMode);
         Assert.AreEqual(-1, _settings.Data.lastSlot);
         Assert.AreEqual(ControllerPresetCatalog.DefaultPresetId, _settings.Data.controllerPresetId);
-        Assert.AreEqual(string.Empty, _settings.Data.bindingOverridesJson);
         Assert.IsFalse(_settings.Save(), "Nothing changed, nothing to write.");
         Assert.IsFalse(_folder.Exists(SettingsService.FileName));
     }
@@ -72,26 +71,19 @@ public class SettingsTests
         Assert.AreEqual(1080, disk.resolutionHeight);
         Assert.AreEqual(FullScreenMode.Windowed, disk.FullscreenMode);
         Assert.AreEqual("action", disk.controllerPresetId);
-        Assert.AreEqual(string.Empty, disk.bindingOverridesJson);
         Assert.AreEqual(2, disk.lastSlot);
     }
 
     [Test]
-    public void ControllerOverrides_PersistCustomPreset_AndSkipRedundantEvents()
+    public void ControllerPreset_SkipsRedundantEvents()
     {
         int controlsEvents = 0;
         _settings.ControlsChanged += _ => controlsEvents++;
 
-        const string sampleOverrides = "{\"bindings\":[{\"action\":\"Player/Attack\",\"path\":\"<Gamepad>/leftShoulder\"}]}";
-        _settings.SetControllerPreset(ControllerPresetCatalog.CustomPresetId, sampleOverrides);
-        _settings.SetControllerPreset(ControllerPresetCatalog.CustomPresetId, sampleOverrides);
+        _settings.SetControllerPreset("action");
+        _settings.SetControllerPreset("action");
 
         Assert.AreEqual(1, controlsEvents);
-        Assert.IsTrue(_settings.Save());
-
-        SettingsData disk = Reload();
-        Assert.AreEqual(ControllerPresetCatalog.CustomPresetId, disk.controllerPresetId);
-        Assert.AreEqual(sampleOverrides, disk.bindingOverridesJson);
     }
 
     [Test]
@@ -109,26 +101,19 @@ public class SettingsTests
         Assert.AreEqual(1920, disk.resolutionWidth);
         Assert.AreEqual(1080, disk.resolutionHeight);
         Assert.AreEqual(ControllerPresetCatalog.DefaultPresetId, disk.controllerPresetId);
-        Assert.AreEqual(string.Empty, disk.bindingOverridesJson);
     }
 
     [Test]
-    public void BlankOrNullControllerFields_NormalizeToClassicAndEmptyString()
+    public void BlankOrNullPresetId_NormalizesToClassic()
     {
         SettingsData parsed = SettingsData.Parse("{\"version\":1,\"controllerPresetId\":\"   \"}", out SaveParseResult result);
         Assert.AreEqual(SaveParseResult.Ok, result);
         Assert.AreEqual(ControllerPresetCatalog.DefaultPresetId, parsed.controllerPresetId);
-        Assert.AreEqual(string.Empty, parsed.bindingOverridesJson);
 
-        var raw = new SettingsData
-        {
-            controllerPresetId = null,
-            bindingOverridesJson = null
-        };
+        var raw = new SettingsData { controllerPresetId = null };
         raw.Normalize();
 
         Assert.AreEqual(ControllerPresetCatalog.DefaultPresetId, raw.controllerPresetId);
-        Assert.AreEqual(string.Empty, raw.bindingOverridesJson);
     }
 
     [Test]

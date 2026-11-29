@@ -1,12 +1,10 @@
-using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// Stylized non-1:1 keyboard and mouse diagram for the Settings keybinds page. Displays live GDD
-/// bindings (WASD, LMB, RMB, Space/Shift, E, Esc) and highlights active keycaps and mouse buttons.
+/// Stylized non-1:1 keyboard and mouse diagram for the Settings keybinds page. Highlights the
+/// keycaps and mouse buttons as they are pressed.
 /// </summary>
 public class KeyboardMouseDiagramView : MonoBehaviour
 {
@@ -21,10 +19,6 @@ public class KeyboardMouseDiagramView : MonoBehaviour
     [SerializeField] private Image keySpaceGraphic;
     [SerializeField] private Image mouseLeftGraphic;
     [SerializeField] private Image mouseRightGraphic;
-
-    [Header("Legend Labels")]
-    [SerializeField] private TMP_Text actionsText;
-    [SerializeField] private TMP_Text inputsText;
 
     [Header("Feedback Settings")]
     [Min(1f)]
@@ -54,26 +48,6 @@ public class KeyboardMouseDiagramView : MonoBehaviour
         bool rmb = mouse != null && mouse.rightButton.isPressed;
 
         ApplyState(esc, w, a, s, d, e, shift, space, lmb, rmb);
-    }
-
-    /// <summary>Updates the GDD keyboard and mouse legend from live bindings.</summary>
-    public void RefreshBindings(ControllerRebindService rebindService)
-    {
-        if (actionsText != null)
-        {
-            actionsText.text = "Move\nNormal Attack\nSpecial Attack\nDash\nInteract\nPause";
-        }
-
-        if (inputsText != null)
-        {
-            string attack = FormatKeyboardList(rebindService, "Attack", "LMB");
-            string special = FormatKeyboardList(rebindService, "Special", "RMB");
-            string dash = FormatKeyboardList(rebindService, "Dash", "Space / Shift");
-            string interact = FormatKeyboardList(rebindService, "Interact", "E");
-            string pause = FormatKeyboardList(rebindService, "PAUSE", "Esc");
-
-            inputsText.text = $"W / A / S / D\n{attack}\n{special}\n{dash}\n{interact}\n{pause}";
-        }
     }
 
     public void ApplyState(
@@ -110,51 +84,4 @@ public class KeyboardMouseDiagramView : MonoBehaviour
         graphic.rectTransform.localScale = new Vector3(scale, scale, 1f);
     }
 
-    private static string FormatKeyboardList(ControllerRebindService service, string actionName, string fallback)
-    {
-        if (service == null)
-            return fallback;
-
-        List<string> paths = service.GetKeyboardMousePaths(actionName);
-        if (paths.Count == 0 && actionName == "PAUSE")
-            paths = service.GetKeyboardMousePaths("Pause");
-
-        if (paths.Count == 0)
-            return fallback;
-
-        var labels = new List<string>(paths.Count);
-        for (int i = 0; i < paths.Count; i++)
-        {
-            string formatted = FormatKeyboardMousePath(paths[i]);
-            if (!string.IsNullOrEmpty(formatted) && !labels.Contains(formatted))
-                labels.Add(formatted);
-        }
-
-        return labels.Count > 0 ? string.Join(" / ", labels) : fallback;
-    }
-
-    private static string FormatKeyboardMousePath(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-            return string.Empty;
-
-        string control = path.Trim();
-        int slash = control.LastIndexOf('/');
-        if (slash >= 0 && slash + 1 < control.Length)
-            control = control.Substring(slash + 1);
-
-        switch (control.ToLowerInvariant())
-        {
-            case "leftbutton": return "LMB";
-            case "rightbutton": return "RMB";
-            case "middlebutton": return "MMB";
-            case "space": return "Space";
-            case "shift":
-            case "leftshift":
-            case "rightshift": return "Shift";
-            case "escape": return "Esc";
-            case "e": return "E";
-            default: return control.ToUpperInvariant();
-        }
-    }
 }

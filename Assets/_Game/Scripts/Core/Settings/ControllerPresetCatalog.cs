@@ -11,17 +11,10 @@ public class ControllerPresetCatalog : ScriptableObject
 {
     public const string DefaultPresetId = "classic";
     public const string ActionPresetId = "action";
-    public const string CustomPresetId = "custom";
 
     [SerializeField] private List<ControllerPreset> presets = new List<ControllerPreset>();
 
     public IReadOnlyList<ControllerPreset> Presets => presets;
-
-    public static bool IsCustomPreset(string presetId)
-    {
-        return !string.IsNullOrWhiteSpace(presetId)
-               && string.Equals(presetId.Trim(), CustomPresetId, StringComparison.OrdinalIgnoreCase);
-    }
 
     public void SetPresets(IEnumerable<ControllerPreset> entries)
     {
@@ -87,49 +80,6 @@ public class ControllerPresetCatalog : ScriptableObject
         }
 
         return ControllerPreset.CreateClassic();
-    }
-
-    /// <summary>
-    /// Normalizes a saved preset ID against the catalog while preserving 'custom' for per-key overrides.
-    /// </summary>
-    public string ResolveActivePresetId(string presetId)
-    {
-        if (IsCustomPreset(presetId))
-            return CustomPresetId;
-
-        if (TryGetPreset(presetId, out ControllerPreset match))
-            return match.id;
-
-        return GetPresetOrFallback(DefaultPresetId).id;
-    }
-
-    /// <summary>
-    /// Resolves the effective binding path for an action, applying per-action custom overrides when
-    /// the active preset is 'custom'.
-    /// </summary>
-    public string ResolveBindingPath(
-        string presetId,
-        string actionName,
-        IReadOnlyList<ControllerActionBinding> customOverrides = null)
-    {
-        if (string.IsNullOrWhiteSpace(actionName))
-            return string.Empty;
-
-        if (IsCustomPreset(presetId) && customOverrides != null)
-        {
-            for (int i = customOverrides.Count - 1; i >= 0; i--)
-            {
-                ControllerActionBinding custom = customOverrides[i];
-                if (string.Equals(custom.actionName, actionName, StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(custom.bindingPath))
-                {
-                    return custom.bindingPath;
-                }
-            }
-        }
-
-        ControllerPreset basePreset = GetPresetOrFallback(IsCustomPreset(presetId) ? DefaultPresetId : presetId);
-        return basePreset.GetBindingPath(actionName);
     }
 
 #if UNITY_EDITOR

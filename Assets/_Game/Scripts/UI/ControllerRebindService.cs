@@ -4,11 +4,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Applies ControllerPreset layouts and interactive per-key gamepad rebindings to an
-/// InputActionAsset while keeping all keyboard and mouse bindings untouched. Persists active
-/// preset IDs and custom binding overrides JSON through SettingsService.
+/// Applies ControllerPreset layouts to the gamepad and per-key rebindings to keyboard and mouse.
+/// Single gamepad buttons cannot be rebound: the player picks a preset.
 /// </summary>
-public class ControllerRebindService : IDisposable
+public partial class ControllerRebindService : IDisposable
 {
     private readonly InputActionAsset actionAsset;
     private readonly ControllerPresetCatalog catalog;
@@ -22,9 +21,6 @@ public class ControllerRebindService : IDisposable
     public bool IsRebinding => rebindingOperation != null;
 
     public event Action<string> BindingsChanged;
-    public event Action<string> RebindStarted;
-    public event Action<string, string> RebindCompleted;
-    public event Action<string> RebindCanceled;
 
     public ControllerRebindService(
         InputActionAsset actionAsset,
@@ -41,7 +37,7 @@ public class ControllerRebindService : IDisposable
         CancelInteractiveRebind();
     }
 
-    /// <summary>Loads and applies the controller preset or custom overrides stored in SettingsService.</summary>
+    /// <summary>Loads and applies the controller preset and keyboard keys stored in SettingsService.</summary>
     public void LoadSavedBindings()
     {
         ApplyFromSettings(settingsService != null ? settingsService.Data : null);
@@ -54,42 +50,18 @@ public class ControllerRebindService : IDisposable
             return;
 
         CancelInteractiveRebind();
+        ApplyGamepadFromSettings(settings);
+        ApplyKeyboardFromJson(settings != null ? settings.keyboardOverridesJson : string.Empty);
+        BindingsChanged?.Invoke(ActivePresetId);
+    }
 
-        string requestedPresetId = settings != null
+    private void ApplyGamepadFromSettings(SettingsData settings)
+    {
+        ControllerPreset preset = ResolvePreset(settings != null
             ? SettingsData.NormalizePresetId(settings.controllerPresetId)
-            : ControllerPresetCatalog.DefaultPresetId;
-
-        if (ControllerPresetCatalog.IsCustomPreset(requestedPresetId))
-        {
-            ControllerPreset basePreset = ResolvePreset(ControllerPresetCatalog.DefaultPresetId);
-            ApplyPresetInternal(basePreset);
-
-            string overridesJson = settings != null ? settings.bindingOverridesJson : string.Empty;
-            if (!string.IsNullOrWhiteSpace(overridesJson))
-            {
-                try
-                {
-                    actionAsset.LoadBindingOverridesFromJson(overridesJson, removeExisting: false);
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning($"[ControllerRebindService] Invalid bindingOverridesJson, falling back to default preset: {e.Message}");
-                    ApplyPresetInternal(basePreset);
-                    ActivePresetId = basePreset.id;
-                    BindingsChanged?.Invoke(ActivePresetId);
-                    return;
-                }
-            }
-
-            ActivePresetId = ControllerPresetCatalog.CustomPresetId;
-            BindingsChanged?.Invoke(ActivePresetId);
-            return;
-        }
-
-        ControllerPreset preset = ResolvePreset(requestedPresetId);
+            : ControllerPresetCatalog.DefaultPresetId);
         ApplyPresetInternal(preset);
         ActivePresetId = preset.id;
-        BindingsChanged?.Invoke(ActivePresetId);
     }
 
     /// <summary>Applies a preset by ID (falling back to 'classic' if missing) and optionally updates SettingsService.</summary>
@@ -97,17 +69,6 @@ public class ControllerRebindService : IDisposable
     {
         if (actionAsset == null)
             return false;
-
-        if (ControllerPresetCatalog.IsCustomPreset(presetId))
-        {
-            ActivePresetId = ControllerPresetCatalog.CustomPresetId;
-            string overridesJson = actionAsset.SaveBindingOverridesAsJson();
-            if (persistToSettings)
-                settingsService?.SetControllerPreset(ControllerPresetCatalog.CustomPresetId, overridesJson);
-
-            BindingsChanged?.Invoke(ActivePresetId);
-            return true;
-        }
 
         ControllerPreset preset = ResolvePreset(presetId);
         return ApplyPreset(preset, persistToSettings);
@@ -124,117 +85,9 @@ public class ControllerRebindService : IDisposable
 
         ActivePresetId = SettingsData.NormalizePresetId(preset.id);
         if (persistToSettings)
-            settingsService?.SetControllerPreset(ActivePresetId, string.Empty);
+            settingsService?.SetControllerPreset(ActivePresetId);
 
         BindingsChanged?.Invoke(ActivePresetId);
-        return true;
-    }
-
-    /// <summary>
-    /// Overrides a single action's gamepad binding, automatically switches ActivePresetId to 'custom',
-    /// and persists SaveBindingOverridesAsJson() into SettingsService.
-    /// </summary>
-    public bool ApplyActionOverride(string actionName, string gamepadBindingPath, bool persistToSettings = true)
-    {
-        if (actionAsset == null
-            || string.IsNullOrWhiteSpace(actionName)
-            || string.IsNullOrWhiteSpace(gamepadBindingPath))
-        {
-            return false;
-        }
-
-        CancelInteractiveRebind();
-
-        InputAction action = FindAction(actionAsset, actionName);
-        if (action == null)
-            return false;
-
-        int bindingIndex = FindGamepadBindingIndex(action);
-        if (bindingIndex < 0)
-            return false;
-
-        action.ApplyBindingOverride(bindingIndex, gamepadBindingPath.Trim());
-        ActivePresetId = ControllerPresetCatalog.CustomPresetId;
-
-        string overridesJson = actionAsset.SaveBindingOverridesAsJson();
-        if (persistToSettings)
-            settingsService?.SetControllerPreset(ControllerPresetCatalog.CustomPresetId, overridesJson);
-
-        BindingsChanged?.Invoke(ActivePresetId);
-        return true;
-    }
-
-    /// <summary>
-    /// Starts an interactive key-by-key gamepad rebinding for a single action, filtering to &lt;Gamepad&gt;
-    /// controls, excluding sticks and cancel controls, and switching the active preset to 'custom' on completion.
-    /// </summary>
-    public bool StartInteractiveRebind(
-        string actionName,
-        Action<string> onCompleted = null,
-        Action onCanceled = null,
-        string cancelBindingPath = "<Keyboard>/escape")
-    {
-        if (actionAsset == null || string.IsNullOrWhiteSpace(actionName))
-            return false;
-
-        CancelInteractiveRebind();
-
-        InputAction action = FindAction(actionAsset, actionName);
-        if (action == null)
-            return false;
-
-        int bindingIndex = FindGamepadBindingIndex(action);
-        if (bindingIndex < 0)
-            return false;
-
-        bool wasEnabled = action.enabled;
-        if (wasEnabled)
-            action.Disable();
-
-        InputActionRebindingExtensions.RebindingOperation operation = action
-            .PerformInteractiveRebinding(bindingIndex)
-            .WithControlsHavingToMatchPath("<Gamepad>")
-            .WithControlsExcluding("<Gamepad>/leftStick")
-            .WithControlsExcluding("<Gamepad>/rightStick")
-            .WithControlsExcluding("<Gamepad>/select")
-            .OnMatchWaitForAnother(0.1f);
-
-        if (!string.IsNullOrWhiteSpace(cancelBindingPath))
-            operation.WithCancelingThrough(cancelBindingPath);
-
-        operation.OnComplete(op =>
-        {
-            string boundPath = action.bindings[bindingIndex].effectivePath;
-            op.Dispose();
-            rebindingOperation = null;
-
-            if (wasEnabled)
-                action.Enable();
-
-            ActivePresetId = ControllerPresetCatalog.CustomPresetId;
-            string overridesJson = actionAsset.SaveBindingOverridesAsJson();
-            settingsService?.SetControllerPreset(ControllerPresetCatalog.CustomPresetId, overridesJson);
-
-            RebindCompleted?.Invoke(actionName, boundPath);
-            BindingsChanged?.Invoke(ActivePresetId);
-            onCompleted?.Invoke(boundPath);
-        });
-
-        operation.OnCancel(op =>
-        {
-            op.Dispose();
-            rebindingOperation = null;
-
-            if (wasEnabled)
-                action.Enable();
-
-            RebindCanceled?.Invoke(actionName);
-            onCanceled?.Invoke();
-        });
-
-        rebindingOperation = operation;
-        RebindStarted?.Invoke(actionName);
-        rebindingOperation.Start();
         return true;
     }
 
@@ -247,11 +100,6 @@ public class ControllerRebindService : IDisposable
         rebindingOperation = null;
         active.Cancel();
         active.Dispose();
-    }
-
-    public bool ResetToDefaultPreset(bool persistToSettings = true)
-    {
-        return ApplyPreset(ControllerPresetCatalog.DefaultPresetId, persistToSettings);
     }
 
     public string GetEffectiveGamepadPath(string actionName)

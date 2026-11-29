@@ -72,14 +72,12 @@ public class ControllerVisualizerView : MonoBehaviour
     [SerializeField] private Color activeControlColor = new Color(0.95f, 0.72f, 0.2f, 1f);
     [SerializeField] private Color idleCalloutColor = new Color(0.227f, 0.165f, 0.118f, 1f);
     [SerializeField] private Color activeCalloutColor = new Color(0.627f, 0.188f, 0.165f, 1f);
-    [SerializeField] private Color listeningCalloutColor = new Color(0.76f, 0.45f, 0.08f, 1f);
 
     private readonly Dictionary<string, ControllerVisualControl> actionToControl =
         new Dictionary<string, ControllerVisualControl>(StringComparer.OrdinalIgnoreCase);
 
     private ControllerVisualInputState lastInputState;
     private GamepadFamily currentFamily = GamepadFamily.Xbox;
-    private string listeningActionName;
     private Vector2 leftStickOrigin;
     private bool originCaptured;
 
@@ -112,13 +110,9 @@ public class ControllerVisualizerView : MonoBehaviour
     }
 
     /// <summary>Updates button glyphs and dynamic action callouts from the current active bindings.</summary>
-    public void RefreshBindings(
-        ControllerRebindService rebindService,
-        GamepadFamily family,
-        string activeListeningAction = null)
+    public void RefreshBindings(ControllerRebindService rebindService, GamepadFamily family)
     {
         currentFamily = family;
-        listeningActionName = activeListeningAction;
         UpdateButtonFaceGlyphs(family);
 
         string movePath = ResolvePath(rebindService, MoveAction, "<Gamepad>/leftStick");
@@ -128,18 +122,18 @@ public class ControllerVisualizerView : MonoBehaviour
         string interactPath = ResolvePath(rebindService, InteractAction, "<Gamepad>/buttonWest");
         string pausePath = ResolvePath(rebindService, PauseAction, "<Gamepad>/start");
 
-        SetBinding(MoveAction, movePath, family, IsListening(MoveAction));
-        SetBinding(AttackAction, attackPath, family, IsListening(AttackAction));
-        SetBinding(SpecialAction, specialPath, family, IsListening(SpecialAction));
-        SetBinding(DashAction, dashPath, family, IsListening(DashAction));
-        SetBinding(InteractAction, interactPath, family, IsListening(InteractAction));
-        SetBinding(PauseAction, pausePath, family, IsListening(PauseAction));
+        SetBinding(MoveAction, movePath, family);
+        SetBinding(AttackAction, attackPath, family);
+        SetBinding(SpecialAction, specialPath, family);
+        SetBinding(DashAction, dashPath, family);
+        SetBinding(InteractAction, interactPath, family);
+        SetBinding(PauseAction, pausePath, family);
 
         ApplyInputState(lastInputState);
     }
 
     /// <summary>Binds a single action's callout label and active-highlight mapping directly.</summary>
-    public void SetBinding(string actionName, string bindingPath, GamepadFamily family, bool isListening = false)
+    public void SetBinding(string actionName, string bindingPath, GamepadFamily family)
     {
         if (string.IsNullOrWhiteSpace(actionName))
             return;
@@ -150,9 +144,7 @@ public class ControllerVisualizerView : MonoBehaviour
         TMP_Text label = GetCalloutLabel(actionName);
         if (label != null)
         {
-            string glyph = isListening
-                ? "..."
-                : FormatCalloutGlyph(bindingPath, mapped, family);
+            string glyph = FormatCalloutGlyph(bindingPath, mapped, family);
             label.text = $"{FormatActionDisplayName(actionName)}: {glyph}";
         }
     }
@@ -312,13 +304,6 @@ public class ControllerVisualizerView : MonoBehaviour
         if (label == null)
             return;
 
-        if (IsListening(actionName))
-        {
-            label.color = listeningCalloutColor;
-            label.rectTransform.localScale = new Vector3(activeCalloutScale, activeCalloutScale, 1f);
-            return;
-        }
-
         ControllerVisualControl mapped = GetMappedControlForAction(actionName);
         float strength = state.GetActivationStrength(mapped, stickDeadzone, triggerThreshold);
         label.color = Color.Lerp(idleCalloutColor, activeCalloutColor, strength);
@@ -343,12 +328,6 @@ public class ControllerVisualizerView : MonoBehaviour
 
         leftStickOrigin = leftStickNub.anchoredPosition;
         originCaptured = true;
-    }
-
-    private bool IsListening(string actionName)
-    {
-        return !string.IsNullOrEmpty(listeningActionName)
-               && string.Equals(listeningActionName, actionName, StringComparison.OrdinalIgnoreCase);
     }
 
     private TMP_Text GetCalloutLabel(string actionName)

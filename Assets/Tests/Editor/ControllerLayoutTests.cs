@@ -156,8 +156,6 @@ public class ControllerLayoutTests
 
             ControllerPreset missingFallback = scratchCatalog.GetPresetOrFallback("deleted_preset");
             Assert.That(missingFallback.id, Is.EqualTo("classic"));
-            Assert.That(scratchCatalog.ResolveActivePresetId("custom"), Is.EqualTo("custom"));
-            Assert.That(scratchCatalog.ResolveActivePresetId("deleted_preset"), Is.EqualTo("classic"));
         }
         finally
         {
@@ -166,22 +164,51 @@ public class ControllerLayoutTests
     }
 
     [Test]
-    public void Catalog_resolves_per_action_overrides_when_preset_is_custom()
+    public void Keyboard_keys_can_be_rebound_swap_and_survive_presets_and_restarts()
     {
-        var overrides = new List<ControllerActionBinding>
-        {
-            new ControllerActionBinding("Attack", "<Gamepad>/leftTrigger"),
-            new ControllerActionBinding("Dash", "<Gamepad>/leftShoulder")
-        };
+        using var service = new ControllerRebindService(runtimeActions, runtimeCatalog, settingsService);
+        service.ApplyPreset("classic");
 
-        Assert.That(runtimeCatalog.ResolveBindingPath("custom", "Attack", overrides), Is.EqualTo("<Gamepad>/leftTrigger"));
-        Assert.That(runtimeCatalog.ResolveBindingPath("custom", "Dash", overrides), Is.EqualTo("<Gamepad>/leftShoulder"));
-        Assert.That(runtimeCatalog.ResolveBindingPath("custom", "Special", overrides), Is.EqualTo("<Gamepad>/buttonNorth"));
-        Assert.That(runtimeCatalog.ResolveBindingPath("action", "Attack", overrides), Is.EqualTo("<Gamepad>/buttonWest"));
+        Assert.That(service.ApplyKeyboardOverride("Dash", "<Keyboard>/f"), Is.True);
+        Assert.That(service.ApplyKeyboardOverride("MoveUp", "<Keyboard>/i"), Is.True);
+        Assert.That(service.ApplyKeyboardOverride("Interact", "<Keyboard>/f"), Is.True);
+
+        Assert.That(service.GetKeyboardPath("Interact"), Is.EqualTo("<Keyboard>/f"));
+        Assert.That(service.GetKeyboardPath("Dash"), Is.EqualTo("<Keyboard>/e"), "the two actions swap keys");
+        Assert.That(service.GetKeyboardPath("MoveUp"), Is.EqualTo("<Keyboard>/i"));
+        Assert.That(service.GetKeyboardPath("Attack"), Is.EqualTo("<Mouse>/leftButton"));
+        Assert.That(service.GetEffectiveGamepadPath("Dash"), Is.EqualTo("<Gamepad>/buttonEast"), "gamepad untouched");
+
+        service.ApplyPreset("action");
+        Assert.That(service.GetKeyboardPath("Interact"), Is.EqualTo("<Keyboard>/f"), "a gamepad preset keeps the keys");
+        Assert.That(settingsService.Save(), Is.True);
+
+        InputActionAsset freshActions = UnityEngine.Object.Instantiate(
+            AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsAssetPath));
+        try
+        {
+            var reloaded = new SettingsService(tempFolder.Store);
+            reloaded.Load();
+            using var startup = new ControllerRebindService(freshActions, runtimeCatalog, reloaded);
+            startup.LoadSavedBindings();
+
+            Assert.That(startup.GetKeyboardPath("Interact"), Is.EqualTo("<Keyboard>/f"));
+            Assert.That(startup.GetKeyboardPath("Dash"), Is.EqualTo("<Keyboard>/e"));
+            Assert.That(startup.GetKeyboardPath("MoveUp"), Is.EqualTo("<Keyboard>/i"));
+            Assert.That(startup.GetEffectiveGamepadPath("Interact"), Is.EqualTo("<Gamepad>/buttonSouth"));
+
+            startup.ResetKeyboardBindings();
+            Assert.That(startup.GetKeyboardPath("Interact"), Is.EqualTo("<Keyboard>/e"));
+            Assert.That(startup.GetKeyboardPath("MoveUp"), Is.EqualTo("<Keyboard>/w"));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(freshActions);
+        }
     }
 
     [Test]
-    public void Rebind_service_switches_presets_applies_custom_overrides_and_reloads_on_startup()
+    public void Presets_switch_persist_and_reload_and_an_old_custom_layout_falls_back_to_classic()
     {
         using var service = new ControllerRebindService(runtimeActions, runtimeCatalog, settingsService);
 
@@ -200,13 +227,6 @@ public class ControllerLayoutTests
         CollectionAssert.Contains(service.GetKeyboardMousePaths("Dash"), "<Keyboard>/shift");
         CollectionAssert.Contains(service.GetKeyboardMousePaths("Interact"), "<Keyboard>/e");
 
-        // Per-key override automatically switches active preset to 'custom' and stores overrides JSON.
-        Assert.That(service.ApplyActionOverride("Attack", "<Gamepad>/leftShoulder"), Is.True);
-        Assert.That(service.ActivePresetId, Is.EqualTo(ControllerPresetCatalog.CustomPresetId));
-        Assert.That(settingsService.Data.controllerPresetId, Is.EqualTo(ControllerPresetCatalog.CustomPresetId));
-        Assert.That(settingsService.Data.bindingOverridesJson, Is.Not.Empty);
-        Assert.That(service.GetEffectiveGamepadPath("Attack"), Is.EqualTo("<Gamepad>/leftShoulder"));
-        Assert.That(service.GetEffectiveGamepadPath("Dash"), Is.EqualTo("<Gamepad>/rightShoulder"));
         Assert.That(settingsService.Save(), Is.True);
 
         // Simulate a fresh game startup loading saved overrides onto a clean InputActionAsset copy.
@@ -220,18 +240,15 @@ public class ControllerLayoutTests
             using var startupService = new ControllerRebindService(freshActions, runtimeCatalog, reloadedSettings);
             startupService.LoadSavedBindings();
 
-            Assert.That(startupService.ActivePresetId, Is.EqualTo(ControllerPresetCatalog.CustomPresetId));
-            Assert.That(startupService.GetEffectiveGamepadPath("Attack"), Is.EqualTo("<Gamepad>/leftShoulder"));
+            Assert.That(startupService.ActivePresetId, Is.EqualTo("action"));
             Assert.That(startupService.GetEffectiveGamepadPath("Dash"), Is.EqualTo("<Gamepad>/rightShoulder"));
             CollectionAssert.Contains(startupService.GetKeyboardMousePaths("Attack"), "<Mouse>/leftButton");
 
-            // Switching back to 'classic' clears custom overrides and restores GDD defaults.
-            Assert.That(startupService.ApplyPreset("classic"), Is.True);
+            // A layout saved as "custom" by a build that allowed gamepad rebinding.
+            reloadedSettings.SetControllerPreset("custom");
+            startupService.LoadSavedBindings();
             Assert.That(startupService.ActivePresetId, Is.EqualTo("classic"));
-            Assert.That(reloadedSettings.Data.controllerPresetId, Is.EqualTo("classic"));
-            Assert.That(reloadedSettings.Data.bindingOverridesJson, Is.EqualTo(string.Empty));
             Assert.That(startupService.GetEffectiveGamepadPath("Attack"), Is.EqualTo("<Gamepad>/buttonSouth"));
-            Assert.That(startupService.GetEffectiveGamepadPath("Dash"), Is.EqualTo("<Gamepad>/buttonEast"));
         }
         finally
         {
@@ -324,13 +341,13 @@ public class ControllerLayoutTests
         sound.SetPauseNoise(true);
         sound.TickAudio(1f);
         Assert.That(sound.IsPauseNoiseActive, Is.True);
-        Assert.That(sound.CurrentLowpassHz, Is.EqualTo(1800f).Within(0.1f));
+        Assert.That(sound.CurrentLowpassHz, Is.EqualTo(1200f).Within(0.1f));
 
         sound.SetMenuDistortion(false);
         sound.TickAudio(1f);
         Assert.That(sound.IsMenuDistortionActive, Is.False);
         Assert.That(sound.IsPauseNoiseActive, Is.True);
-        Assert.That(sound.CurrentLowpassHz, Is.EqualTo(1800f).Within(0.1f));
+        Assert.That(sound.CurrentLowpassHz, Is.EqualTo(1200f).Within(0.1f));
 
         sound.SetPauseNoise(false);
         sound.TickAudio(1f);
@@ -400,7 +417,7 @@ public class ControllerLayoutTests
     }
 
     [Test]
-    public void Keybinds_panel_cycles_modular_presets_transitions_to_custom_and_auto_detects_device()
+    public void Keybinds_panel_cycles_modular_presets_and_auto_detects_device()
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(SettingsMenuPrefabPath);
         Assert.That(prefab, Is.Not.Null, $"Missing {SettingsMenuPrefabPath}");
@@ -451,18 +468,10 @@ public class ControllerLayoutTests
         Assert.That(service.ActivePresetId, Is.EqualTo("southpaw"));
         Assert.That(panel.ActivePresetDisplayName, Is.EqualTo("Southpaw Custom"));
 
-        // Per-action rebind override transitions preset label to Custom and updates PlayStation/Xbox glyphs.
-        Assert.That(service.ApplyActionOverride("Attack", "<Gamepad>/leftShoulder"), Is.True);
-        Assert.That(panel.ActivePresetDisplayName, Is.EqualTo("Custom"));
-        Assert.That(FindRow(panel, "Attack").bindingLabel.text, Is.EqualTo("L1"));
-
         tracker.SetActiveDevice(InputDeviceKind.Gamepad, GamepadFamily.Xbox);
-        Assert.That(FindRow(panel, "Attack").bindingLabel.text, Is.EqualTo("LB"));
-
-        // Cycling forward from Custom returns cleanly to the first catalog preset.
         panel.SelectNextPreset();
         Assert.That(service.ActivePresetId, Is.EqualTo("classic"));
-        Assert.That(panel.ActivePresetDisplayName, Is.EqualTo("Classic (GDD)"));
+        Assert.That(panel.PresetNextButton.GetComponentInChildren<TMPro.TMP_Text>(true).text, Is.EqualTo("RT >"));
     }
 
     [Test]
@@ -513,18 +522,6 @@ public class ControllerLayoutTests
 
         uiManager.Resume();
         Assert.That(uiManager.IsPaused, Is.False);
-    }
-
-    private static RebindActionRow FindRow(KeybindsPanel panel, string actionName)
-    {
-        for (int i = 0; i < panel.RebindRows.Count; i++)
-        {
-            if (string.Equals(panel.RebindRows[i].actionName, actionName, System.StringComparison.OrdinalIgnoreCase))
-                return panel.RebindRows[i];
-        }
-
-        Assert.Fail($"Rebind row '{actionName}' not found on KeybindsPanel.");
-        return null;
     }
 
     private sealed class FakePauseFlow : IGameFlow

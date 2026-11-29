@@ -1,5 +1,4 @@
  using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class ShopLobbyInteractable : MonoBehaviour
 {
@@ -41,7 +40,7 @@ public class ShopLobbyInteractable : MonoBehaviour
 
     private void Update()
     {
-        if (playerNear && Keyboard.current.eKey.wasPressedThisFrame && !zoom.zoomed)
+        if (playerNear && InteractKey.WasPressedThisFrame() && !zoom.zoomed)
         {
             zoom.ZoomIn();
             if (EUI != null) EUI.SetActive(false);

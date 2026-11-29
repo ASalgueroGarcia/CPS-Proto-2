@@ -65,7 +65,7 @@ public class ActSelectScreen : MonoBehaviour
                     || (gamepad != null && (gamepad.dpad.left.wasPressedThisFrame || gamepad.leftStick.left.wasPressedThisFrame));
         bool right = (keyboard != null && (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame))
                      || (gamepad != null && (gamepad.dpad.right.wasPressedThisFrame || gamepad.leftStick.right.wasPressedThisFrame));
-        bool begin = (keyboard != null && (keyboard.eKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame))
+        bool begin = (keyboard != null && (InteractKey.WasPressedThisFrame() || keyboard.enterKey.wasPressedThisFrame))
                      || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
         bool back = (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
                     || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);

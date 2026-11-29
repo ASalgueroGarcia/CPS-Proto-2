@@ -181,8 +181,10 @@ public class SpecialRoomInteractable : MonoBehaviour
 
     private static bool WasInteractPressed()
     {
-        bool key = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
-        bool pad = Gamepad.current != null && Gamepad.current.buttonWest.wasPressedThisFrame;
-        return key || pad;
+        // The Interact action carries the player's preset and rebinds.
+        InputAction interact = InputSystem.actions != null ? InputSystem.actions.FindAction("Player/Interact") : null;
+        if (interact == null) return false;
+        if (!interact.enabled) interact.Enable();
+        return interact.WasPressedThisFrame();
     }
 }

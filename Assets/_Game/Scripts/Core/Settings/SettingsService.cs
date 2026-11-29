@@ -89,19 +89,22 @@ public class SettingsService
         DisplayChanged?.Invoke(Data);
     }
 
-    public void SetControllerPreset(string presetId, string overridesJson = "")
+    public void SetControllerPreset(string presetId)
     {
         string normalizedPreset = SettingsData.NormalizePresetId(presetId);
-        string normalizedOverrides = overridesJson ?? string.Empty;
-
-        if (string.Equals(Data.controllerPresetId, normalizedPreset, StringComparison.Ordinal)
-            && string.Equals(Data.bindingOverridesJson, normalizedOverrides, StringComparison.Ordinal))
-        {
-            return;
-        }
+        if (string.Equals(Data.controllerPresetId, normalizedPreset, StringComparison.Ordinal)) return;
 
         Data.controllerPresetId = normalizedPreset;
-        Data.bindingOverridesJson = normalizedOverrides;
+        _dirty = true;
+        ControlsChanged?.Invoke(Data);
+    }
+
+    public void SetKeyboardOverrides(string overridesJson)
+    {
+        string normalized = overridesJson ?? string.Empty;
+        if (string.Equals(Data.keyboardOverridesJson, normalized, StringComparison.Ordinal)) return;
+
+        Data.keyboardOverridesJson = normalized;
         _dirty = true;
         ControlsChanged?.Invoke(Data);
     }

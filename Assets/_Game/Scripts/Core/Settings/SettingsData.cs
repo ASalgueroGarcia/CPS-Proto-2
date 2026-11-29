@@ -26,11 +26,11 @@ public class SettingsData
     /// <summary>The slot the player played last, preselected on the slot screen (-1 = none yet).</summary>
     public int lastSlot = -1;
 
-    /// <summary>Selected controller layout preset id ('classic', 'action', 'custom', or catalog entry).</summary>
+    /// <summary>Selected controller layout preset id ('classic', 'action', or a catalog entry).</summary>
     public string controllerPresetId = ControllerPresetCatalog.DefaultPresetId;
 
-    /// <summary>Serialized controller binding overrides JSON used when controllerPresetId is 'custom'.</summary>
-    public string bindingOverridesJson = string.Empty;
+    /// <summary>Rebound keyboard and mouse keys, kept apart so a gamepad preset never resets them.</summary>
+    public string keyboardOverridesJson = string.Empty;
 
     public FullScreenMode FullscreenMode => (FullScreenMode)fullscreenMode;
 
@@ -69,10 +69,7 @@ public class SettingsData
         }
 
         controllerPresetId = NormalizePresetId(controllerPresetId);
-        if (bindingOverridesJson == null)
-        {
-            bindingOverridesJson = string.Empty;
-        }
+        keyboardOverridesJson ??= string.Empty;
     }
 
     public static string NormalizePresetId(string presetId)

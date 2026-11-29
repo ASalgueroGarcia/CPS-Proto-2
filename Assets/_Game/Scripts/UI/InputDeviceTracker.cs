@@ -4,7 +4,6 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.DualShock;
 using UnityEngine.InputSystem.Layouts;
-using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.Utilities;
 using UnityEngine.InputSystem.XInput;
 
@@ -16,16 +15,19 @@ using UnityEngine.InputSystem.XInput;
 public class InputDeviceTracker : MonoBehaviour
 {
     [Header("Detection Thresholds")]
-    [Range(0.05f, 0.8f)]
-    [SerializeField] private float stickDeadzone = 0.2f;
-    [Range(0.05f, 0.8f)]
-    [SerializeField] private float triggerThreshold = 0.2f;
+    [Tooltip("How far a stick or trigger must be pushed, from rest, to switch to the gamepad. High enough that a worn stick does not count.")]
+    [Range(0.3f, 0.95f)]
+    [SerializeField] private float analogSwitchThreshold = 0.6f;
+    [Tooltip("Stick travel ignored everywhere (menus and movement), so a worn stick does not drift the selection.")]
+    [Range(0.125f, 0.6f)]
+    [SerializeField] private float stickDeadzoneFloor = 0.35f;
     [Min(0.5f)]
     [SerializeField] private float mouseMoveThreshold = 4f;
 
-    private IDisposable eventSubscription;
     private IDisposable buttonPressSubscription;
-    private bool pendingDevicePoll;
+    // Whether a stick or trigger of this pad was already pushed on the last check.
+    private bool analogHeld;
+    private int analogPadId = -1;
     private bool subscribed;
 
     public static InputDeviceTracker Instance { get; private set; }
@@ -71,7 +73,11 @@ public class InputDeviceTracker : MonoBehaviour
 
         Instance = this;
         if (Application.isPlaying)
+        {
             DontDestroyOnLoad(gameObject);
+            // The menus use Unity's default UI actions, so the dead zone has to be global.
+            InputSystem.settings.defaultDeadzoneMin = Mathf.Max(InputSystem.settings.defaultDeadzoneMin, stickDeadzoneFloor);
+        }
 
         if (Gamepad.current != null)
             CurrentGamepadFamily = DetectGamepadFamily(Gamepad.current);
@@ -96,13 +102,6 @@ public class InputDeviceTracker : MonoBehaviour
 
     private void Update()
     {
-        if (!pendingDevicePoll)
-        {
-            PollContinuousControls();
-            return;
-        }
-
-        pendingDevicePoll = false;
         PollContinuousControls();
     }
 
@@ -112,7 +111,6 @@ public class InputDeviceTracker : MonoBehaviour
             return;
 
         subscribed = true;
-        eventSubscription = InputSystem.onEvent.Call(OnInputEvent);
         buttonPressSubscription = InputSystem.onAnyButtonPress.Call(OnAnyButtonPressed);
         InputSystem.onActionChange += OnActionChange;
         InputSystem.onDeviceChange += OnDeviceChange;
@@ -124,30 +122,15 @@ public class InputDeviceTracker : MonoBehaviour
             return;
 
         subscribed = false;
-        eventSubscription?.Dispose();
-        eventSubscription = null;
         buttonPressSubscription?.Dispose();
         buttonPressSubscription = null;
         InputSystem.onActionChange -= OnActionChange;
         InputSystem.onDeviceChange -= OnDeviceChange;
     }
 
-    private void OnInputEvent(InputEventPtr eventPtr)
-    {
-        if (!eventPtr.valid)
-            return;
-
-        if (!eventPtr.IsA<StateEvent>() && !eventPtr.IsA<DeltaStateEvent>())
-            return;
-
-        InputDevice device = InputSystem.GetDeviceById(eventPtr.deviceId);
-        if (device is Gamepad || device is Keyboard || device is Mouse)
-            pendingDevicePoll = true;
-    }
-
     private void OnAnyButtonPressed(InputControl control)
     {
-        if (control == null || control.device == null)
+        if (control == null || control.device == null || control.device is Gamepad)
             return;
 
         NotifyDeviceActivity(control.device);
@@ -163,14 +146,7 @@ public class InputDeviceTracker : MonoBehaviour
 
         InputControl control = action.activeControl;
         InputDevice device = control.device;
-        if (device is Gamepad)
-        {
-            if (control is StickControl stick && stick.ReadValue().sqrMagnitude < stickDeadzone * stickDeadzone)
-                return;
-
-            NotifyDeviceActivity(device);
-        }
-        else if (device is Keyboard || device is Mouse)
+        if (device is Keyboard || device is Mouse)
         {
             if (control is DeltaControl delta && delta.ReadValue().sqrMagnitude < mouseMoveThreshold * mouseMoveThreshold)
                 return;
@@ -225,27 +201,42 @@ public class InputDeviceTracker : MonoBehaviour
 
     private bool HasGamepadActuation(Gamepad gamepad)
     {
-        float deadzoneSq = stickDeadzone * stickDeadzone;
-        if (gamepad.leftStick.ReadValue().sqrMagnitude >= deadzoneSq)
-            return true;
+        // Called first so its state stays current even on frames with a button press.
+        bool pushed = AnalogJustPushed(gamepad);
 
-        if (gamepad.rightStick.ReadValue().sqrMagnitude >= deadzoneSq)
-            return true;
-
-        if (gamepad.dpad.ReadValue().sqrMagnitude >= 0.25f)
-            return true;
-
-        if (gamepad.leftTrigger.ReadValue() >= triggerThreshold || gamepad.rightTrigger.ReadValue() >= triggerThreshold)
-            return true;
-
-        return gamepad.buttonSouth.wasPressedThisFrame
+        return pushed
+               || gamepad.buttonSouth.wasPressedThisFrame
                || gamepad.buttonNorth.wasPressedThisFrame
                || gamepad.buttonEast.wasPressedThisFrame
                || gamepad.buttonWest.wasPressedThisFrame
+               || gamepad.dpad.up.wasPressedThisFrame
+               || gamepad.dpad.down.wasPressedThisFrame
+               || gamepad.dpad.left.wasPressedThisFrame
+               || gamepad.dpad.right.wasPressedThisFrame
                || gamepad.leftShoulder.wasPressedThisFrame
                || gamepad.rightShoulder.wasPressedThisFrame
+               || gamepad.leftStickButton.wasPressedThisFrame
+               || gamepad.rightStickButton.wasPressedThisFrame
                || gamepad.startButton.wasPressedThisFrame
                || gamepad.selectButton.wasPressedThisFrame;
+    }
+
+    // A stick or trigger counts only as it leaves rest, so one that is stuck or drifting past the
+    // threshold cannot keep taking over from the keyboard.
+    private bool AnalogJustPushed(Gamepad gamepad)
+    {
+        // Held on to until it drops well below the threshold, so jitter around it is one push.
+        float threshold = analogHeld ? analogSwitchThreshold * 0.5f : analogSwitchThreshold;
+        bool pushed = gamepad.leftStick.ReadValue().magnitude >= threshold
+                      || gamepad.rightStick.ReadValue().magnitude >= threshold
+                      || gamepad.leftTrigger.ReadValue() >= threshold
+                      || gamepad.rightTrigger.ReadValue() >= threshold;
+
+        // The first sample of a pad is its resting position, whatever it reads.
+        bool justPushed = pushed && !analogHeld && analogPadId == gamepad.deviceId;
+        analogHeld = pushed;
+        analogPadId = gamepad.deviceId;
+        return justPushed;
     }
 
     private bool HasMouseActuation(Mouse mouse)

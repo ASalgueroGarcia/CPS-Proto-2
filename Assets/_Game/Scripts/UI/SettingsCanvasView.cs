@@ -145,26 +145,18 @@ public class SettingsCanvasView : MonoBehaviour, ISettingsView
         AddIfInteractable(verticalOrder, displayModeDropdown);
 
         bool gamepadVisible = keybindsPanel != null && keybindsPanel.IsGamepadSchemeActive;
-        Selectable presetPrev = gamepadVisible ? keybindsPanel.PresetPreviousButton : null;
-        Selectable presetNext = gamepadVisible ? keybindsPanel.PresetNextButton : null;
-        var rebindButtons = new List<Selectable>();
 
-        if (gamepadVisible)
+        // The preset arrows are for the mouse; on a controller the triggers press them.
+        if (keybindsPanel != null)
         {
-            AddIfInteractable(verticalOrder, presetPrev);
+            DisableNavigation(keybindsPanel.PresetPreviousButton);
+            DisableNavigation(keybindsPanel.PresetNextButton);
+        }
 
-            IReadOnlyList<RebindActionRow> rows = keybindsPanel.RebindRows;
-            if (rows != null)
-            {
-                for (int i = 0; i < rows.Count; i++)
-                {
-                    if (rows[i] != null && rows[i].rebindButton != null && rows[i].rebindButton.IsInteractable())
-                    {
-                        rebindButtons.Add(rows[i].rebindButton);
-                        verticalOrder.Add(rows[i].rebindButton);
-                    }
-                }
-            }
+        if (!gamepadVisible && keybindsPanel != null)
+        {
+            foreach (RebindActionRow row in keybindsPanel.KeyboardRows)
+                AddIfInteractable(verticalOrder, row.rebindButton);
         }
 
         AddIfInteractable(verticalOrder, backButton);
@@ -186,44 +178,6 @@ public class SettingsCanvasView : MonoBehaviour, ISettingsView
             };
 
             current.navigation = nav;
-        }
-
-        if (gamepadVisible)
-        {
-            Selectable firstRebind = rebindButtons.Count > 0 ? rebindButtons[0] : backButton;
-            Selectable lastRebind = rebindButtons.Count > 0 ? rebindButtons[rebindButtons.Count - 1] : presetPrev;
-
-            if (resolutionDropdown != null && presetPrev != null)
-                SetHorizontal(resolutionDropdown, null, presetPrev);
-
-            if (displayModeDropdown != null && firstRebind != null)
-                SetHorizontal(displayModeDropdown, null, firstRebind);
-
-            if (presetPrev != null)
-            {
-                SetHorizontal(presetPrev, resolutionDropdown, presetNext);
-            }
-
-            if (presetNext != null)
-            {
-                Navigation nextNav = new Navigation
-                {
-                    mode = Navigation.Mode.Explicit,
-                    selectOnUp = displayModeDropdown != null ? displayModeDropdown : sfxSlider,
-                    selectOnDown = firstRebind,
-                    selectOnLeft = presetPrev,
-                    selectOnRight = null
-                };
-                presetNext.navigation = nextNav;
-            }
-
-            for (int i = 0; i < rebindButtons.Count; i++)
-            {
-                SetHorizontal(rebindButtons[i], displayModeDropdown, null);
-            }
-
-            if (backButton != null && lastRebind != null)
-                SetHorizontal(backButton, null, lastRebind);
         }
     }
 
@@ -281,21 +235,16 @@ public class SettingsCanvasView : MonoBehaviour, ISettingsView
         onDone?.Invoke();
     }
 
+    private static void DisableNavigation(Selectable selectable)
+    {
+        if (selectable != null)
+            selectable.navigation = new Navigation { mode = Navigation.Mode.None };
+    }
+
     private static void AddIfInteractable(List<Selectable> list, Selectable selectable)
     {
         if (selectable != null && selectable.IsInteractable())
             list.Add(selectable);
-    }
-
-    private static void SetHorizontal(Selectable target, Selectable left, Selectable right)
-    {
-        if (target == null)
-            return;
-
-        Navigation nav = target.navigation;
-        nav.selectOnLeft = left;
-        nav.selectOnRight = right;
-        target.navigation = nav;
     }
 
     private static void Fill(TMP_Dropdown dropdown, IReadOnlyList<string> options, int index)

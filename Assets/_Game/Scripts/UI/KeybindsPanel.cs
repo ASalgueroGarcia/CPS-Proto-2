@@ -8,12 +8,10 @@ using UnityEngine.UI;
 /// <summary>
 /// Keybinds page of the settings book (GDD > Menus > Settings Menu). Auto-detects Keyboard/Mouse
 /// vs Gamepad via InputDeviceTracker, switches between stylized non-1:1 diagrams, drives modular
-/// controller layout presets from ControllerPresetCatalog, and runs interactive per-action rebinds.
+/// controller layout presets from ControllerPresetCatalog (left and right trigger), and rebinds keys.
 /// </summary>
-public class KeybindsPanel : MonoBehaviour
+public partial class KeybindsPanel : MonoBehaviour
 {
-    private const string PauseActionName = "Pause";
-
     private static ControllerRebindService sharedRebindService;
     private static InputActionAsset sharedActionAsset;
 
@@ -23,25 +21,23 @@ public class KeybindsPanel : MonoBehaviour
     [SerializeField] private TMP_Text activeDeviceLabel;
 
     [Header("Visualizers")]
-    [SerializeField] private KeyboardMouseDiagramView keyboardDiagram;
     [SerializeField] private ControllerVisualizerView controllerVisualizer;
 
-    [Header("Controller Presets & Rebinding")]
+    [Header("Controller Presets & Key Rebinding")]
     [SerializeField] private InputActionAsset inputActions;
     [SerializeField] private ControllerPresetCatalog presetCatalog;
     [SerializeField] private Button presetPreviousButton;
     [SerializeField] private Button presetNextButton;
     [SerializeField] private TMP_Text presetNameLabel;
     [SerializeField] private TMP_Text rebindStatusLabel;
-    [SerializeField] private List<RebindActionRow> rebindRows = new List<RebindActionRow>();
+    [Tooltip("Inactive row that the keyboard rebinding rows are copied from.")]
+    [SerializeField] private RectTransform keyRowTemplate;
 
     private ControllerRebindService rebindService;
     private InputDeviceTracker deviceTracker;
-    private bool ownsRebindService;
     private bool listenersWired;
     private bool trackerSubscribed;
     private bool serviceSubscribed;
-    private string listeningActionName;
     private int lastRebindFinishFrame = -10;
 
     public bool IsGamepadSchemeActive { get; private set; }
@@ -52,7 +48,6 @@ public class KeybindsPanel : MonoBehaviour
     public ControllerPresetCatalog PresetCatalog => presetCatalog;
     public Button PresetPreviousButton => presetPreviousButton;
     public Button PresetNextButton => presetNextButton;
-    public IReadOnlyList<RebindActionRow> RebindRows => rebindRows;
 
     public event Action<bool> SchemeVisibilityChanged;
 
@@ -77,6 +72,17 @@ public class KeybindsPanel : MonoBehaviour
         RefreshAll();
     }
 
+    // This component stays active while the page is closed, so the triggers only count when it shows.
+    private void Update()
+    {
+        Gamepad pad = Gamepad.current;
+        if (pad == null || gamepadScheme == null || !gamepadScheme.activeInHierarchy)
+            return;
+
+        if (pad.leftTrigger.wasPressedThisFrame) SelectPreviousPreset();
+        else if (pad.rightTrigger.wasPressedThisFrame) SelectNextPreset();
+    }
+
     private void OnEnable()
     {
         WireButtonListeners();
@@ -98,11 +104,6 @@ public class KeybindsPanel : MonoBehaviour
         CancelRebindIfActive();
         UnsubscribeTracker();
         UnsubscribeRebindService();
-
-        if (ownsRebindService && rebindService != null && rebindService != sharedRebindService)
-        {
-            rebindService.Dispose();
-        }
     }
 
     /// <summary>Injects explicit service/tracker instances (used by EditMode tests or custom hosts).</summary>
@@ -114,11 +115,7 @@ public class KeybindsPanel : MonoBehaviour
         UnsubscribeTracker();
         UnsubscribeRebindService();
 
-        if (ownsRebindService && rebindService != null && rebindService != sharedRebindService)
-            rebindService.Dispose();
-
         rebindService = customService;
-        ownsRebindService = false;
 
         if (customCatalog != null)
             presetCatalog = customCatalog;
@@ -154,58 +151,11 @@ public class KeybindsPanel : MonoBehaviour
         CancelRebindIfActive();
 
         int step = direction > 0 ? 1 : -1;
-        int nextIndex;
-
-        if (ControllerPresetCatalog.IsCustomPreset(rebindService.ActivePresetId))
-        {
-            nextIndex = step > 0 ? 0 : presets.Count - 1;
-        }
-        else
-        {
-            int currentIndex = FindPresetIndex(presets, rebindService.ActivePresetId);
-            if (currentIndex < 0)
-                currentIndex = 0;
-
-            nextIndex = (currentIndex + step + presets.Count) % presets.Count;
-        }
+        int currentIndex = Mathf.Max(0, FindPresetIndex(presets, rebindService.ActivePresetId));
+        int nextIndex = (currentIndex + step + presets.Count) % presets.Count;
 
         rebindService.ApplyPreset(presets[nextIndex].id);
         RefreshAll();
-    }
-
-    /// <summary>Starts listening for a single gamepad control to rebind the requested action.</summary>
-    public bool BeginRebind(string actionName)
-    {
-        EnsureInitialized();
-        if (rebindService == null || string.IsNullOrWhiteSpace(actionName))
-            return false;
-
-        string resolvedAction = ResolveActionName(actionName);
-        if (string.IsNullOrWhiteSpace(resolvedAction))
-            return false;
-
-        bool started = rebindService.StartInteractiveRebind(
-            resolvedAction,
-            onCompleted: _ =>
-            {
-                listeningActionName = null;
-                lastRebindFinishFrame = Time.frameCount;
-                RefreshAll();
-            },
-            onCanceled: () =>
-            {
-                listeningActionName = null;
-                lastRebindFinishFrame = Time.frameCount;
-                RefreshAll();
-            },
-            cancelBindingPath: "<Keyboard>/escape");
-
-        if (!started)
-            return false;
-
-        listeningActionName = actionName;
-        RefreshBindingsUI();
-        return true;
     }
 
     /// <summary>Cancels any active interactive rebind cleanly without closing the settings menu.</summary>
@@ -214,7 +164,7 @@ public class KeybindsPanel : MonoBehaviour
         if (rebindService == null || !rebindService.IsRebinding)
             return;
 
-        listeningActionName = null;
+        listeningSlotId = null;
         lastRebindFinishFrame = Time.frameCount;
         rebindService.CancelInteractiveRebind();
         RefreshBindingsUI();
@@ -230,7 +180,8 @@ public class KeybindsPanel : MonoBehaviour
             : InputDeviceKind.KeyboardMouse;
         bool useGamepad = activeDevice == InputDeviceKind.Gamepad;
 
-        if (!useGamepad && IsRebinding)
+        // Only keys are rebound, so picking up the gamepad ends it.
+        if (useGamepad)
             CancelRebindIfActive();
 
         bool schemeChanged = IsGamepadSchemeActive != useGamepad;
@@ -243,6 +194,7 @@ public class KeybindsPanel : MonoBehaviour
             gamepadScheme.SetActive(useGamepad);
 
         UpdateActiveDeviceHeader(activeDevice, ResolveGamepadFamily());
+        BuildKeyboardRows();
         RefreshBindingsUI();
 
         if (schemeChanged)
@@ -266,7 +218,6 @@ public class KeybindsPanel : MonoBehaviour
                 if (sharedRebindService != null && sharedActionAsset == actions)
                 {
                     rebindService = sharedRebindService;
-                    ownsRebindService = false;
                 }
                 else
                 {
@@ -274,7 +225,6 @@ public class KeybindsPanel : MonoBehaviour
                     rebindService.LoadSavedBindings();
                     sharedRebindService = rebindService;
                     sharedActionAsset = actions;
-                    ownsRebindService = false;
                 }
             }
         }
@@ -292,16 +242,6 @@ public class KeybindsPanel : MonoBehaviour
 
         if (presetNextButton != null)
             presetNextButton.onClick.AddListener(SelectNextPreset);
-
-        for (int i = 0; i < rebindRows.Count; i++)
-        {
-            RebindActionRow row = rebindRows[i];
-            if (row == null || row.rebindButton == null || string.IsNullOrWhiteSpace(row.actionName))
-                continue;
-
-            string capturedAction = row.actionName;
-            row.rebindButton.onClick.AddListener(() => BeginRebind(capturedAction));
-        }
     }
 
     private void SubscribeTracker()
@@ -366,36 +306,29 @@ public class KeybindsPanel : MonoBehaviour
 
         if (rebindStatusLabel != null)
         {
-            rebindStatusLabel.text = !string.IsNullOrEmpty(listeningActionName)
-                ? $"PRESS GAMEPAD BUTTON FOR {listeningActionName.ToUpperInvariant()} (ESC CANCELS)"
-                : "SELECT AN ACTION TO REBIND  |  LIVE INPUT TESTER";
+            string previous = InputDeviceTracker.FormatGamepadBindingLabel("<Gamepad>/leftTrigger", family);
+            string next = InputDeviceTracker.FormatGamepadBindingLabel("<Gamepad>/rightTrigger", family);
+            rebindStatusLabel.text = $"{previous} / {next}: CHANGE PRESET  |  LIVE INPUT TESTER";
+            LabelPresetButton(presetPreviousButton, $"< {previous}");
+            LabelPresetButton(presetNextButton, $"{next} >");
         }
 
-        for (int i = 0; i < rebindRows.Count; i++)
-        {
-            RebindActionRow row = rebindRows[i];
-            if (row == null || row.bindingLabel == null)
-                continue;
-
-            bool isListeningRow = !string.IsNullOrEmpty(listeningActionName)
-                                  && string.Equals(listeningActionName, row.actionName, StringComparison.OrdinalIgnoreCase);
-
-            if (isListeningRow)
-            {
-                row.bindingLabel.text = "PRESS...";
-                continue;
-            }
-
-            string path = ResolveEffectivePath(row.actionName);
-            string formatted = InputDeviceTracker.FormatGamepadBindingLabel(path, family);
-            row.bindingLabel.text = string.IsNullOrWhiteSpace(formatted) ? "-" : formatted;
-        }
-
-        if (keyboardDiagram != null)
-            keyboardDiagram.RefreshBindings(rebindService);
+        RefreshKeyboardRows();
 
         if (controllerVisualizer != null)
-            controllerVisualizer.RefreshBindings(rebindService, family, listeningActionName);
+            controllerVisualizer.RefreshBindings(rebindService, family);
+    }
+
+    private static void LabelPresetButton(Button button, string text)
+    {
+        TMP_Text label = button != null ? button.GetComponentInChildren<TMP_Text>(true) : null;
+        if (label == null) return;
+
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 10f;
+        label.fontSizeMax = 22f;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.text = text;
     }
 
     private void UpdateActiveDeviceHeader(InputDeviceKind activeDevice, GamepadFamily family)
@@ -423,9 +356,6 @@ public class KeybindsPanel : MonoBehaviour
         string activeId = rebindService != null
             ? rebindService.ActivePresetId
             : ControllerPresetCatalog.DefaultPresetId;
-
-        if (ControllerPresetCatalog.IsCustomPreset(activeId))
-            return "Custom";
 
         ControllerPresetCatalog catalog = presetCatalog != null
             ? presetCatalog
@@ -455,9 +385,6 @@ public class KeybindsPanel : MonoBehaviour
                 if (candidate == null || string.IsNullOrWhiteSpace(candidate.id))
                     continue;
 
-                if (ControllerPresetCatalog.IsCustomPreset(candidate.id))
-                    continue;
-
                 result.Add(candidate);
             }
         }
@@ -483,35 +410,6 @@ public class KeybindsPanel : MonoBehaviour
         }
 
         return -1;
-    }
-
-    private string ResolveActionName(string requested)
-    {
-        if (rebindService == null || rebindService.ActionAsset == null)
-            return requested;
-
-        if (ControllerRebindService.FindAction(rebindService.ActionAsset, requested) != null)
-            return requested;
-
-        if (requested.Equals(PauseActionName, StringComparison.OrdinalIgnoreCase)
-            && ControllerRebindService.FindAction(rebindService.ActionAsset, "PAUSE") != null)
-        {
-            return "PAUSE";
-        }
-
-        return requested;
-    }
-
-    private string ResolveEffectivePath(string actionName)
-    {
-        if (rebindService == null)
-            return string.Empty;
-
-        string path = rebindService.GetEffectiveGamepadPath(actionName);
-        if (string.IsNullOrWhiteSpace(path) && actionName.Equals(PauseActionName, StringComparison.OrdinalIgnoreCase))
-            path = rebindService.GetEffectiveGamepadPath("PAUSE");
-
-        return path;
     }
 
     private GamepadFamily ResolveGamepadFamily()
