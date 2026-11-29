@@ -95,7 +95,10 @@ public class RangedAttack : MonoBehaviour, IEnemyAttackStrategy
         if (projectile != null)
         {
             Vector3 targetPosition = owner.PlayerTransform.position + Vector3.up * 1f;
-            projectile.Setup(targetPosition, owner.Settings.damage, launchAngle);
+            projectile.Setup(
+                targetPosition,
+                owner.Settings.damage * EnemyDamageModifier.m,
+                launchAngle);
         }
 
         if (shootSound != null && SoundManager.Instance != null)

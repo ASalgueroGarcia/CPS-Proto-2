@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(ScissorsWeaponGizmos))]
 public class ScissorsWeapon : MonoBehaviour, IWeapon
@@ -62,16 +63,32 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     };
 
     // Runtime state
+    public event System.Action<Health> OnComboFinishedKillEnemy;
+    public event System.Action<Health> OnHeavyAttackKillEnemy;
+    public event System.Action<Transform> OnComboFinisherPerformed;
+    public event System.Action<Transform> OnHeavyAttackPerformed;
+
     private Player _player;
     private WeaponComboSystem _combo;
     private WeaponHitboxRig _rig;
     private List<Health> _hitEnemies = new List<Health>();
     private List<IBreakable> _hitBreakables = new List<IBreakable>();
     private float _specialTimer = 0f;
+    private float _lastHeavyTime = 0f;
+    private float _specialCooldownItemMultiplier=1f;
+    private float _specialDamageItemMultiplier= 1f;
+    private float _specialRangeItemMultiplier=1f;
+    private float _normalAttackCooldownItemMultiplier=1f;
+    private float _normalDamageItemMultiplier=1f;
+    private float _comboStepDamageB = 0f;
+    private float _critChanceItemMultiplier = 1f;
+    private float _NormalKnockbackAttackB  = 0f;
     private bool _wasHit = false;
     private float _currentDamage;
     private float _currentCritChance;
     private float _currentKnockback;
+    private int _currentStepInd = 0;
+
     private Color _originalColor;
 
     /// <summary>Layer of the controller that plays the scissors clips (not the Base layer).</summary>
@@ -101,7 +118,7 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
 
         _combo = new WeaponComboSystem(
             _data.comboResetTime,
-            _data.attackCooldown,
+            _data.attackCooldown * _normalAttackCooldownItemMultiplier,
             _defaultComboSteps.Length);
         _rig = new WeaponHitboxRig(
             new[] { generalAttackHitbox, hitboxAttack12, hitboxAttack3 },
@@ -155,12 +172,21 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         }
 
         ComboStep step = _combo.AdvanceStep();
+        _currentStepInd = step.Index;
+
+        // Last step of the combo -> notify -> the disk item.
+        if (_currentStepInd >= _defaultComboSteps.Length)
+        {
+            OnComboFinisherPerformed?.Invoke(PlayerTransform);
+        }
+
         ScissorsComboResult result = GetStep(step.Index);
+        float cD = Mathf.Pow(1f + _comboStepDamageB, Mathf.Max(0, step.Index- 1));        
 
-        _currentDamage = _data.weaponBaseDamage * result.DamageMultiplier;
-        _currentCritChance = Mathf.Clamp01(_data.baseCritChance + result.CritBonus);
-        _currentKnockback = result.Knockback;
-
+        _currentDamage = _data.weaponBaseDamage * result.DamageMultiplier * _normalDamageItemMultiplier * cD;
+        _currentCritChance = Mathf.Clamp01((_data.baseCritChance + result.CritBonus) * _critChanceItemMultiplier);
+        _currentKnockback = result.Knockback + _NormalKnockbackAttackB * step.Index;
+        
         PlayStepSound(result);
 
         Animator anim = Animator;
@@ -192,7 +218,8 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
 
     public void OnHeavyAttackInput()
     {
-        _specialTimer = _data.specialCooldown;
+        _specialTimer = _data.specialCooldown * _specialCooldownItemMultiplier;
+        _lastHeavyTime = Time.time;
 
         Renderer br = BodyRenderer;
         if (br != null) br.material.color = Color.cyan;
@@ -212,6 +239,50 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         }
     }
 
+    public void SetSpecialCooldownMultiplier(float m)
+    {
+        _specialCooldownItemMultiplier =Mathf.Max(0f, m);
+    }
+
+    public void SetSpecialDamageMultiplier(float m)
+    {
+        _specialDamageItemMultiplier = Mathf.Max(0f, m);
+    }
+    public void SetSpecialRangeMultiplier(float m)
+    {
+        _specialRangeItemMultiplier = Mathf.Max(0.05f, m);
+    }
+    public void SetNormalAttackCooldownMultiplier(float m)
+    {
+        float n = Mathf.Max(0f, m);
+        if (Mathf.Approximately(n, _normalAttackCooldownItemMultiplier)){
+            return;
+        }
+        _normalAttackCooldownItemMultiplier = n;
+        if (_data == null ||_combo == null)return;
+
+        _combo = new WeaponComboSystem(_data.comboResetTime, _data.attackCooldown * _normalAttackCooldownItemMultiplier, _defaultComboSteps.Length);
+    }
+
+    public void SetNormalAttackDamageMultiplier(float m)
+    {
+        _normalDamageItemMultiplier = Mathf.Max(0f, m);
+    }
+    public void SetComboStepDamageBonus(float b)
+    {
+        _comboStepDamageB = Mathf.Max(0f, b);
+    }
+
+    public void SetCritChanceMultiplier(float m)
+    {
+        _critChanceItemMultiplier = Mathf.Max(0f, m);
+    }
+
+    public void SetLightAttackKnockback(float k)
+    {
+        _NormalKnockbackAttackB = Mathf.Max(0f, k);
+    }
+
     public void ExecuteHeavyDamage()
     {
         Debug.Log("Executing Special Attack (Sphere AOE)");
@@ -219,13 +290,27 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         Transform pt = PlayerTransform;
         Vector3 origin = pt != null ? pt.position : transform.position;
         LayerMask layer = EnemyLayer;
-        Collider[] hitEnemies = Physics.OverlapSphere(origin, _data.specialRange, layer);
-        foreach (Collider enemy in hitEnemies)
-        {
-            Health h = enemy.GetComponentInParent<Health>();
-            if (h != null) h.TakeDamage(_data.weaponBaseDamage * 2, origin, _data.specialKnockbackForce);
-        }
+        Collider[] hitEnemies = Physics.OverlapSphere(origin, _data.specialRange * _specialRangeItemMultiplier, layer);
+        List<Health> damagedE = new List<Health>();
 
+        for (int i = 0; i < hitEnemies.Length; i++)
+        {
+            Health h = hitEnemies[i].GetComponentInParent<Health>();
+            if (h == null || damagedE.Contains(h)){
+                continue;
+            }
+            damagedE.Add(h);
+
+            bool alive = h.currentHealth > 0f;
+            h.TakeDamage(_data.weaponBaseDamage * 2 * _specialDamageItemMultiplier, origin, _data.specialKnockbackForce);
+
+            //if killed with the heavy attack -> notifyy
+            if (alive && h.currentHealth <= 0f)
+            {
+                OnHeavyAttackKillEnemy?.Invoke(h);
+            }
+        }
+        OnHeavyAttackPerformed?.Invoke(pt);
         StartCoroutine(ShowSpecialAOEVisual());
     }
 
@@ -365,10 +450,17 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
             {
                 bool isCrit = Random.value < _currentCritChance;
                 float finalDamage = isCrit ? _currentDamage * 2 : _currentDamage;
+                bool alive = targetHealth.currentHealth > 0f;
 
                 targetHealth.TakeDamage(finalDamage, transform.root.position, _currentKnockback);
                 _hitEnemies.Add(targetHealth);
 
+                //if killed with the last step of the combo -> notify
+                bool isFinisher = _currentStepInd >= _defaultComboSteps.Length;
+                if (alive && isFinisher && targetHealth.currentHealth <= 0f)
+                {
+                    OnComboFinishedKillEnemy?.Invoke(targetHealth);
+                }
                 Debug.Log($"[Combat] {transform.root.name} hit {targetHealth.gameObject.name} for {finalDamage} damage");
             }
         }
