@@ -32,6 +32,7 @@ public class Enemy : MonoBehaviour
     public Color OriginalColor { get; private set; }
     public EnemyVisualFeedback VisualFeedback { get; private set; }
     public float AttackStateProgress => attackStateMachine?.StateProgress ?? 0f;
+    public EnemyAttackStateMachine.State AttackPhase => attackStateMachine.CurrentState;
 
     private float stateTimer;
     private bool isAware;
@@ -46,6 +47,9 @@ public class Enemy : MonoBehaviour
         VisualFeedback = GetComponent<EnemyVisualFeedback>();
         VisualFeedback.Initialize(MeshRenderer);
         OriginalColor = VisualFeedback.BaseColor;
+
+        // Skeletal animation if the prefab has an Animator with a controller; silently inert otherwise.
+        gameObject.GetOrAddComponent<EnemyAnimatorDriver>().Initialize(this);
 
         attackStateMachine = new EnemyAttackStateMachine();
         ResolveAttackStrategy();
