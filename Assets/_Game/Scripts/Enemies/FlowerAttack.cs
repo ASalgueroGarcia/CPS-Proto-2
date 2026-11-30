@@ -118,7 +118,9 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
         if (useBite)
         {
             if (distanceToPlayer <= biteRange)
-                owner.PlayerHealth?.TakeDamage(biteDamage, owner.transform.position);
+                owner.PlayerHealth?.TakeDamage(
+                    biteDamage * EnemyDamageModifier.m,
+                    owner.transform.position);
             visualFeedback.SetTelegraph(BiteColor);
         }
         else
@@ -248,7 +250,12 @@ public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackSta
         if (direction.sqrMagnitude < 0.001f)
             direction = owner.transform.forward;
 
-        EnemyStraightProjectile.Launch(origin, direction, owner, projectileDamage, projectileSpeed,
+        EnemyStraightProjectile.Launch(
+            origin,
+            direction,
+            owner,
+            projectileDamage * EnemyDamageModifier.m,
+            projectileSpeed,
             projectileRange, projectileSize, projectileMaterial);
     }
 
