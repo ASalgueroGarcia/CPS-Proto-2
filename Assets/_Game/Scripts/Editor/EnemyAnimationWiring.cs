@@ -6,13 +6,16 @@ using UnityEngine;
 
 /// <summary>
 /// Wires every enemy Animator controller from the clips Unity already imports out of the enemy
-/// FBX files (the controllers ship empty). Idempotent: re-running rebuilds the states.
+/// FBX files (some controllers ship with states, some empty). Idempotent: re-running only adds
+/// missing states and re-points the default, never wiping hand-authored transitions.
 ///
 /// - Locomotion clips (idle/walk/run/hop) get loopTime enabled on the importer.
 /// - Every imported clip becomes a state on the Base Layer; the idle-ish clip is the default.
 /// - State names equal the clip names, which is what EnemyAnimatorDriver matches against.
+/// - Model animators bound to one of our controllers get Apply Root Motion turned off, so the
+///   NavMeshAgent stays the single writer of the enemy transform.
 /// - Enemy prefabs whose model carries its own embedded Animator (the FBX auto-controller) get
-///   that child animator disabled, so the single root Animator is the only writer.
+///   that child animator disabled, so the wired animator is the only one playing.
 /// </summary>
 public static class EnemyAnimationWiring
 {
@@ -61,22 +64,31 @@ public static class EnemyAnimationWiring
 
         foreach (Spec spec in Specs)
         {
+            var foundLoops = new HashSet<string>();
             foreach (string fbx in spec.Fbx)
-                EnableLoopTime(fbx, spec.LoopClips);
+                foundLoops.UnionWith(EnableLoopTime(fbx, spec.LoopClips));
+            foreach (string requested in spec.LoopClips)
+            {
+                if (!foundLoops.Contains(requested))
+                    Debug.LogWarning($"[EnemyAnimWiring] requested loop clip '{requested}' was not found in any FBX of '{spec.Controller}'");
+            }
             WireController(spec);
         }
         DisableEmbeddedModelAnimators();
+        PinRootMotionOff();
         AssetDatabase.SaveAssets();
         Debug.Log("[EnemyAnimWiring] All enemy controllers wired.");
     }
 
-    private static void EnableLoopTime(string fbxPath, string[] loopClips)
+    /// <summary>Returns the subset of loopClips that exists in this FBX and is now looping.</summary>
+    private static HashSet<string> EnableLoopTime(string fbxPath, string[] loopClips)
     {
+        var found = new HashSet<string>();
         var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
         if (importer == null)
         {
             Debug.LogWarning($"[EnemyAnimWiring] no ModelImporter for {fbxPath}");
-            return;
+            return found;
         }
 
         bool changed = false;
@@ -85,7 +97,9 @@ public static class EnemyAnimationWiring
         if (clips.Length == 0) clips = importer.defaultClipAnimations;
         foreach (ModelImporterClipAnimation clip in clips)
         {
-            if (!loopClips.Contains(clip.name) || clip.loopTime) continue;
+            if (!loopClips.Contains(clip.name)) continue;
+            found.Add(clip.name);
+            if (clip.loopTime) continue;
             clip.loopTime = true;
             changed = true;
             Debug.Log($"[EnemyAnimWiring] loopTime on '{clip.name}' ({fbxPath})");
@@ -95,6 +109,7 @@ public static class EnemyAnimationWiring
             importer.clipAnimations = clips;
             importer.SaveAndReimport();
         }
+        return found;
     }
 
     private static void WireController(Spec spec)
@@ -110,32 +125,76 @@ public static class EnemyAnimationWiring
             .SelectMany(fbx => AssetDatabase.LoadAllAssetsAtPath(fbx))
             .OfType<AnimationClip>()
             .Where(c => !c.name.StartsWith("__preview"))
-            // The Flower FBX ships each take twice (bare and "Armature|"-prefixed); prefer the bare name.
+            // The Flower FBX ships each take twice (bare and "Armature|"-prefixed); within a group
+            // the bare take must win, otherwise the driver's candidate names never match.
             .GroupBy(c => c.name.StartsWith("Armature|") ? c.name.Substring("Armature|".Length) : c.name)
-            .Select(g => g.First())
+            .Select(g => g.OrderBy(c => c.name.StartsWith("Armature|") ? 1 : 0).First())
             .ToDictionary(c => c.name, c => c);
-
-        AnimatorStateMachine machine = controller.layers[0].stateMachine;
-        foreach (ChildAnimatorState existing in machine.states)
-            machine.RemoveState(existing.state);
-
-        AnimatorState defaultState = null;
-        foreach (KeyValuePair<string, AnimationClip> entry in clips)
+        if (clips.Count == 0)
         {
-            var state = machine.AddState(entry.Key);
-            state.motion = entry.Value;
-            if (entry.Key == spec.DefaultState) defaultState = state;
+            Debug.LogWarning($"[EnemyAnimWiring] no clips imported from {string.Join(", ", spec.Fbx)} - " +
+                             "controller left untouched, check the FBX import.");
+            return;
         }
 
-        if (defaultState == null)
+        // Upsert: only add states that are missing, never wipe. Controllers can carry hand-authored
+        // transitions (CardSoldier did on dev) and those must survive the wiring.
+        AnimatorStateMachine machine = controller.layers[0].stateMachine;
+        var existing = machine.states.Select(s => s.state.name).ToHashSet();
+        int added = 0;
+        foreach (KeyValuePair<string, AnimationClip> entry in clips)
         {
-            Debug.LogWarning($"[EnemyAnimWiring] default state '{spec.DefaultState}' not found for {spec.Controller}; " +
-                             $"available: {string.Join(", ", clips.Keys)}");
-            defaultState = machine.states.FirstOrDefault().state;
+            if (existing.Contains(entry.Key)) continue;
+
+            // A hand-authored state may already play this clip under a Unity-renamed name
+            // ("CARD open mouth 0"). Rename it to the canonical clip name so the driver matches
+            // it, keeping the authored transitions that point at it.
+            AnimatorState authored = machine.states.Select(s => s.state)
+                .FirstOrDefault(s => s != null && s.motion == entry.Value);
+            if (authored != null)
+            {
+                Debug.Log($"[EnemyAnimWiring] renamed authored state '{authored.name}' -> '{entry.Key}' in '{controller.name}'");
+                authored.name = entry.Key;
+                existing.Add(entry.Key);
+                continue;
+            }
+
+            var state = machine.AddState(entry.Key);
+            state.motion = entry.Value;
+            added++;
+        }
+
+        // Tidy: Flower bakes ship each take twice; the bare-name state is what the driver matches.
+        // Drop "Armature|"-prefixed states that no transition uses, so the graph stays readable.
+        foreach (ChildAnimatorState child in machine.states.ToArray())
+        {
+            AnimatorState duplicate = child.state;
+            if (duplicate == null || !duplicate.name.StartsWith("Armature|")) continue;
+            if (duplicate.transitions.Length > 0) continue;
+            bool referenced =
+                machine.anyStateTransitions.Any(t => t.destinationState == duplicate) ||
+                machine.entryTransitions.Any(t => t.destinationState == duplicate) ||
+                machine.states.Any(other => other.state != null &&
+                                            other.state.transitions.Any(t => t.destinationState == duplicate));
+            if (referenced) continue;
+            string duplicateName = duplicate.name;
+            machine.RemoveState(duplicate);
+            Debug.Log($"[EnemyAnimWiring] removed unused duplicate state '{duplicateName}' from '{controller.name}'");
+        }
+
+        AnimatorState defaultState = machine.states
+            .Select(s => s.state)
+            .FirstOrDefault(s => s != null && s.name == spec.DefaultState);        if (defaultState == null)
+        {
+            Debug.LogWarning($"[EnemyAnimWiring] default state '{spec.DefaultState}' not found in {spec.Controller}; " +
+                             $"available: {string.Join(", ", machine.states.Select(s => s.state.name))}");
+            if (machine.states.Length == 0) return;
+            defaultState = machine.states[0].state;
         }
         machine.defaultState = defaultState;
         EditorUtility.SetDirty(controller);
-        Debug.Log($"[EnemyAnimWiring] wired {clips.Count} states into '{controller.name}' (default: {defaultState.name})");
+        Debug.Log($"[EnemyAnimWiring] wired '{controller.name}': {added} states added, " +
+                  $"{machine.states.Length} total (default: {defaultState.name})");
     }
 
     /// <summary>An enemy model can end up duplicated: one instance still bound to the FBX
@@ -166,6 +225,34 @@ public static class EnemyAnimationWiring
                     // instance here corrupts its instance bookkeeping (MissingReferenceException).
                     stray.SetActive(false);
                     Debug.Log($"[EnemyAnimWiring] disabled stray model '{stray.name}' in {path}");
+                }
+            }
+        }
+    }
+
+    /// <summary>Agent-driven enemies must not have their transform written by animation root
+    /// motion: the NavMeshAgent (and code moves like the card's dash) own the transform. Mirrors
+    /// Enemy_Heavy, whose model animator already carries Apply Root Motion off.</summary>
+    private static void PinRootMotionOff()
+    {
+        foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs/Enemies" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null || prefab.GetComponent<Enemy>() == null) continue;
+
+            using (var scope = new PrefabUtility.EditPrefabContentsScope(path))
+            {
+                GameObject root = scope.prefabContentsRoot;
+                foreach (Animator animator in root.GetComponentsInChildren<Animator>(false))
+                {
+                    if (animator.gameObject == root) continue;
+                    if (animator.runtimeAnimatorController == null) continue;
+                    if (!animator.runtimeAnimatorController.name.StartsWith("AnimCtrl_")) continue;
+                    if (!animator.applyRootMotion) continue;
+
+                    animator.applyRootMotion = false;
+                    Debug.Log($"[EnemyAnimWiring] Apply Root Motion off on '{animator.gameObject.name}' in {path}");
                 }
             }
         }

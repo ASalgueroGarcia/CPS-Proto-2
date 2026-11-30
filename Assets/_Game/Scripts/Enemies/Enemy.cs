@@ -32,7 +32,7 @@ public class Enemy : MonoBehaviour
     public Color OriginalColor { get; private set; }
     public EnemyVisualFeedback VisualFeedback { get; private set; }
     public float AttackStateProgress => attackStateMachine?.StateProgress ?? 0f;
-    public EnemyAttackStateMachine.State AttackPhase => attackStateMachine.CurrentState;
+    public EnemyAttackStateMachine.State AttackPhase => attackStateMachine?.CurrentState ?? EnemyAttackStateMachine.State.Approaching;
 
     private float stateTimer;
     private bool isAware;

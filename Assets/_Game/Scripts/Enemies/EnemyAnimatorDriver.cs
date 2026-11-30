@@ -5,15 +5,18 @@ using UnityEngine;
 /// <summary>
 /// Drives an enemy's Animator from the shared Enemy behaviour so every animated enemy gets the
 /// same walk / attack / die vocabulary without per-enemy code. Added to every Enemy by
-/// <see cref="Enemy"/>; it disables itself when there is no Animator or no controller yet.
+/// <see cref="Enemy"/>; when there is no Animator or no controller it simply no-ops via
+/// <see cref="IsDriving"/> and costs one null check per frame.
 ///
-/// State lookup: the serialized name fields win, otherwise the states of the bound controller
-/// are matched by role (idle / walk / run / spot / windup / attack / damaged / die). State names
-/// equal the clip names, which is how the wiring tool builds the controllers. Cross-fades are
-/// only issued when the target state changes.
+/// State lookup: the serialized name fields win (they can be filled once a driver is added to a
+/// prefab in the Inspector), otherwise the states of the bound controller are probed by role
+/// (idle / walk / run / spot / windup / attack / damaged / die). State names equal the clip
+/// names, which is how the wiring tool builds the controllers. Cross-fades are only issued when
+/// the target state changes.
 ///
-/// Known gap: HandleDeath destroys the body 0.1s in, so the die clip barely shows. Letting the
-/// death animation linger is a gameplay-timing decision that is not made yet.
+/// Known gaps: HandleDeath destroys the body 0.1s in, so the die clip barely shows (lingering is
+/// a gameplay-timing decision that is not made yet). The Caterpillar has no idle clip, so while
+/// it stands still it walks in place until the artist bakes an idle.
 /// </summary>
 public class EnemyAnimatorDriver : MonoBehaviour
 {
@@ -39,19 +42,19 @@ public class EnemyAnimatorDriver : MonoBehaviour
     {
         // Roles that only some enemies have clips for; a role with no state is simply never played.
         // Probed with Animator.HasState against every state-name convention in the wired controllers.
-        ["idle"] = new[] { "idle", "CARD idle", "Idle" },
+        // The "Armature|" fallbacks cover Flower bakes that only carry prefixed takes.
+        ["idle"] = new[] { "idle", "CARD idle", "Idle", "Armature|idle" },
         ["walk"] = new[] { "Walk", "CARD walk", "walk", "Hop", "hop" },
         ["run"] = new[] { "CARD run", "Run", "run" },
         ["alert"] = new[] { "CARD spot", "Spot", "spot" },
-        ["windup"] = new[] { "CARD open mouth", "open mouth", "Into_Ground", "Take_Bomb" },
-        ["attack"] = new[] { "CARD attack", "attack", "Bite", "Throw_bomb", "Spawn enemy" },
-        ["damaged"] = new[] { "CARD Damaged", "Damaged", "Damage" },
-        ["die"] = new[] { "Die", "die", "CARD die" },
+        ["windup"] = new[] { "CARD open mouth", "open mouth", "Into_Ground", "Armature|Into_Ground", "Take_Bomb" },
+        ["attack"] = new[] { "CARD attack", "attack", "Bite", "Armature|Bite", "Throw_bomb", "Spawn enemy" },
+        ["damaged"] = new[] { "CARD Damaged", "Damaged", "damaged", "Damage", "Armature|damaged" },
+        ["die"] = new[] { "Die", "die", "CARD die", "Armature|die" },
     };
 
     private Enemy enemy;
     private Animator animator;
-    private readonly Dictionary<string, string> states = new Dictionary<string, string>();
     private float damagedUntil;
     private bool died;
     private int currentHash;
