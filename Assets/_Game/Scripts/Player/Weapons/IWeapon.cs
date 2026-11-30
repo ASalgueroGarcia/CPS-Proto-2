@@ -40,6 +40,13 @@ public interface IWeapon
     void OnEquip();
     void OnUnequip();
 
+    /// <summary>
+    /// Shows or hides the weapon's mesh in the character's rig. The rig keeps the mesh
+    /// of every weapon, so the ones that are not held have to be taken out of sight:
+    /// the AnimID picks the animation layer, the mesh is what the eye sees.
+    /// </summary>
+    void SetMeshVisible(bool visible);
+
     void OnAttackInput();
     void OnHeavyAttackInput();
 

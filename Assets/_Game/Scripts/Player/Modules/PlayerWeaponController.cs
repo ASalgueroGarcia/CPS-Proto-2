@@ -27,12 +27,24 @@ public class PlayerWeaponController : MonoBehaviour
             EquipWeapon(weapon);
     }
 
+    /// <summary>
+    /// Puts the body in the pose of the given weapon: the controller picks the layer
+    /// with the AnimID parameter (0 = unarmed, so the Base layer takes over) and the
+    /// weapon's mesh shows up in the character's rig. Passing null takes the weapons
+    /// away: the body goes back to the Base layer and the meshes go out of sight.
+    /// </summary>
     public void EquipWeapon(IWeapon weapon)
     {
+        // The weapon that was held leaves with its mesh: the rig keeps the mesh of
+        // every weapon, so two of them would be showing at the same time.
         CurrentWeapon?.OnUnequip();
+        CurrentWeapon?.SetMeshVisible(false);
+
         CurrentWeapon = weapon;
         weapon?.Initialize(_player);
+        weapon?.SetMeshVisible(true);
         CurrentWeapon?.OnEquip();
+
         ApplyAnimatorWeapon();
     }
 

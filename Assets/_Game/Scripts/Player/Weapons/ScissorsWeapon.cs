@@ -16,6 +16,13 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     /// <summary>Weapon id in the animator controller (0 = unarmed). It is the AnimID parameter.</summary>
     [SerializeField] private int _animatorId = 1;
 
+    [Header("Presentation")]
+    /// <summary>
+    /// Mesh of the scissors inside the character's rig. It is not a child of the weapon:
+    /// the rig comes from the character model, so the mesh is dragged in from there.
+    /// </summary>
+    [SerializeField] private GameObject _weaponMesh;
+
     [Header("Combo Steps (leave empty for defaults)")]
     [SerializeField] private ScissorsComboResult[] _comboSteps;
 
@@ -35,6 +42,10 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     private const int GeneralHitboxIndex = 0;
     private const int Hitbox12Index = 1;
     private const int Hitbox3Index = 2;
+
+    // Name of the scissors mesh inside the character rig (SARAH_Animations_V1 > Scissors_Geo).
+    // It is the fallback for when the mesh was not dragged into the Inspector.
+    private const string WeaponMeshName = "Scissors_Geo";
 
     // Defaults used when the Inspector _comboSteps array is empty.
     // Matches the original GetScissorsStepResult switch behavior.
@@ -93,6 +104,9 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
 
     /// <summary>Layer of the controller that plays the scissors clips (not the Base layer).</summary>
     private int _animatorLayerIndex = PlayerAnimator.BaseLayerIndex;
+
+    /// <summary>Mesh of the scissors found by name, for when the Inspector field was left empty.</summary>
+    private GameObject _resolvedWeaponMesh;
 
     // The heavy attack spins in place, so it travels less than a light attack.
     private const float SpecialLungeFactor = 0.4f;
@@ -425,6 +439,52 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         int hitboxIndex = GetStep(_combo.CurrentStep).HitboxIndex;
         if (_rig.GetHitbox(hitboxIndex) == null) hitboxIndex = GeneralHitboxIndex;
         _rig.Enable(hitboxIndex);
+    }
+
+#endregion
+#region Presentation
+
+    /// <summary>
+    /// Shows or hides the scissors in the character's rig. The rig keeps the mesh of
+    /// every weapon, so the one that is not held has to be taken out of sight.
+    /// </summary>
+    public void SetMeshVisible(bool visible)
+    {
+        GameObject mesh = ResolveWeaponMesh();
+        if (mesh == null) return;
+
+        mesh.SetActive(visible);
+    }
+
+    /// <summary>
+    /// The scissors live in the character rig, not under the weapon, so the mesh is
+    /// looked up by name when it was not dragged into the Inspector: the rig is a
+    /// vendor model and its contents change between Sarah revisions.
+    /// </summary>
+    private GameObject ResolveWeaponMesh()
+    {
+        if (_weaponMesh != null) return _weaponMesh;
+        if (_resolvedWeaponMesh != null) return _resolvedWeaponMesh;
+
+        Transform[] children = GetComponentsInChildren<Transform>(true);
+        GameObject inactive = null;
+
+        for (int i = 0; i < children.Length; i++)
+        {
+            if (children[i].name != WeaponMeshName) continue;
+
+            // The prefab carries more than one Sarah, so the one on screen wins.
+            if (children[i].gameObject.activeInHierarchy)
+            {
+                _resolvedWeaponMesh = children[i].gameObject;
+                return _resolvedWeaponMesh;
+            }
+
+            if (inactive == null) inactive = children[i].gameObject;
+        }
+
+        _resolvedWeaponMesh = inactive;
+        return _resolvedWeaponMesh;
     }
 
 #endregion
