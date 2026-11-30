@@ -38,6 +38,7 @@ public class Enemy : MonoBehaviour
     private bool isAware;
     private EnemyAttackStateMachine attackStateMachine;
     private IEnemyAttackStrategy attackStrategy;
+    private EnemySounds sounds;
 
     private void Awake()
     {
@@ -57,6 +58,13 @@ public class Enemy : MonoBehaviour
 
         Health.OnDeath.AddListener(HandleDeath);
         Health.OnDamageTaken.AddListener(HandleDamageTaken);
+
+        if (attackStrategy is IEnemySoundProfile profile)
+        {
+            sounds = profile.Sounds;
+            Health.HurtSound = sounds.Hurt;
+            Health.DeathSound = sounds.Death;
+        }
 
         gameObject.GetOrAddComponent<EnemyUIAutoSetup>();
         if (launchSettings != null)
@@ -112,8 +120,34 @@ public class Enemy : MonoBehaviour
         GetNewPatrolTarget();
     }
 
+    private void UpdateSoundLoops()
+    {
+        bool moving = Agent != null && Agent.enabled && Agent.velocity.sqrMagnitude > 0.05f;
+        bool walking = moving && currentState == EnemyState.Patrol;
+        bool chasing = moving && currentState == EnemyState.Attack;
+
+        // One clip may serve both (the Caterpillar's worming).
+        if (sounds.Walk == sounds.Chase) Sfx.Loop(this, sounds.Walk, walking || chasing);
+        else
+        {
+            Sfx.Loop(this, sounds.Walk, walking);
+            Sfx.Loop(this, sounds.Chase, chasing);
+        }
+
+        Sfx.Loop(this, sounds.Idle, true);
+    }
+
+    private void OnDisable()
+    {
+        Sfx.Loop(this, sounds.Walk, false);
+        Sfx.Loop(this, sounds.Chase, false);
+        Sfx.Loop(this, sounds.Idle, false);
+    }
+
     private void Update()
     {
+        UpdateSoundLoops();
+
         if (PlayerTransform == null || !PlayerTransform.gameObject.activeInHierarchy)
         {
             GameObject playerObject = GameObject.FindGameObjectWithTag("Player");

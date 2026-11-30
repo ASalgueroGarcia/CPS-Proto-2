@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 /// <summary>
 /// This class handles the player's dash ability, including movement, invulnerability, and visual/audio effects during the dash.
@@ -16,7 +15,6 @@ public class PlayerDashController : MonoBehaviour
 
     [Header("Audio")]
     [SerializeField] private AudioSource audioSource;
-    [SerializeField] private List<AudioClip> dashClips;
 
     private Vector3 _dashDirection = Vector3.zero;
     private float _dashTimer = 0f;
@@ -40,8 +38,7 @@ public class PlayerDashController : MonoBehaviour
         _dashTimer = _player.dashDuration;
         _dashDirection.y = 0;
 
-        if (SoundManager.Instance != null && dashClips != null && dashClips.Count > 0)
-            SoundManager.Instance.PlayRandomSound(dashClips);
+        Sfx.Play(SoundId.PlayerDash);
 
         if (dashTrail != null)
         {

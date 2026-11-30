@@ -23,10 +23,6 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     [SerializeField] private GameObject hitboxAttack12;
     [SerializeField] private GameObject hitboxAttack3;
 
-    [Header("Audio Clips (manual)")]
-    [SerializeField] private List<AudioClip> lightAttackClips;
-    [SerializeField] private AudioClip specialAttackClip;
-
     [Header("Debug")]
     [SerializeField] private bool showSpecialGizmo = false;
 
@@ -45,19 +41,19 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         {
             DamageMultiplier = 1f, CritBonus = 0f, Knockback = 0f,
             Color = Color.white, AnimState = PlayerAnimator.Attack01State,
-            HitboxIndex = Hitbox12Index, UseRandomLightClip = true, AudioClip = null,
+            HitboxIndex = Hitbox12Index, UseRandomLightClip = true,
         },
         new ScissorsComboResult
         {
             DamageMultiplier = 1.2f, CritBonus = 0f, Knockback = 0f,
             Color = Color.yellow, AnimState = PlayerAnimator.Attack02State,
-            HitboxIndex = Hitbox12Index, UseRandomLightClip = true, AudioClip = null,
+            HitboxIndex = Hitbox12Index, UseRandomLightClip = true,
         },
         new ScissorsComboResult
         {
             DamageMultiplier = 1.5f, CritBonus = 0.25f, Knockback = 0f,
             Color = Color.red, AnimState = PlayerAnimator.Attack03State,
-            HitboxIndex = Hitbox3Index, UseRandomLightClip = false, AudioClip = null,
+            HitboxIndex = Hitbox3Index, UseRandomLightClip = false,
         },
     };
 
@@ -192,6 +188,7 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
 
     public void OnHeavyAttackInput()
     {
+        Sfx.Play(SoundId.PlayerHeavy);
         _specialTimer = _data.specialCooldown;
 
         Renderer br = BodyRenderer;
@@ -247,21 +244,12 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         int clamped = Mathf.Clamp(index - 1, 0, source.Length - 1);
         ScissorsComboResult step = source[clamped];
 
-        // Step 3 (finisher) uses the special attack audio clip from the weapon instance.
-        if (!step.UseRandomLightClip)
-            step.AudioClip = specialAttackClip;
-
         return step;
     }
 
     private void PlayStepSound(ScissorsComboResult result)
     {
-        if (SoundManager.Instance == null) return;
-
-        if (result.UseRandomLightClip && lightAttackClips != null && lightAttackClips.Count > 0)
-            SoundManager.Instance.PlayRandomSound(lightAttackClips);
-        else if (result.AudioClip != null)
-            SoundManager.Instance.PlaySound(result.AudioClip);
+        Sfx.Play(result.UseRandomLightClip ? SoundId.PlayerSwing : SoundId.PlayerFinisher);
     }
 
     public void OnDamageReceived()
