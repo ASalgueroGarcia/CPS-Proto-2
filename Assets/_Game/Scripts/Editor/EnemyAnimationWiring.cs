@@ -27,12 +27,16 @@ public static class EnemyAnimationWiring
         public readonly string[] Fbx;
         public readonly string[] LoopClips;
         public readonly string DefaultState;
+        /// <summary>Prefab (without extension) whose placed FBX model instance gets this controller
+        /// bound, or null when the prefab has no model to bind yet.</summary>
+        public readonly string BindToPrefab;
 
-        public Spec(string controller, string defaultState, string[] loopClips, params string[] fbx)
+        public Spec(string controller, string defaultState, string[] loopClips, string bindToPrefab, params string[] fbx)
         {
             Controller = controller;
             DefaultState = defaultState;
             LoopClips = loopClips;
+            BindToPrefab = bindToPrefab;
             Fbx = fbx;
         }
     }
@@ -40,17 +44,17 @@ public static class EnemyAnimationWiring
     private static readonly Spec[] Specs =
     {
         new Spec($"{EnemyArt}/Caterpìllar/AnimCtrl_Caterpìllar.controller", "Walk",
-            new[] { "Walk" }, $"{EnemyArt}/Caterpìllar/CATERPILLAR_Anims_V1.fbx"),
+            new[] { "Walk" }, null, $"{EnemyArt}/Caterpìllar/CATERPILLAR_Anims_V1.fbx"),
         new Spec($"{EnemyArt}/Card_Soldier/AnimCtrl_CardSoldier.controller", "CARD idle",
-            new[] { "CARD idle", "CARD walk", "CARD run" }, $"{EnemyArt}/Card_Soldier/CARD_SOLDIER_Anims_V1.fbx"),
+            new[] { "CARD idle", "CARD walk", "CARD run" }, null, $"{EnemyArt}/Card_Soldier/CARD_SOLDIER_Anims_V1.fbx"),
         new Spec($"{EnemyArt}/White_Rabbit/AnimCtrl_WhiteRabbit.controller", "Hop",
-            new[] { "Hop" },
+            new[] { "Hop" }, "White_Rabbit",
             $"{EnemyArt}/White_Rabbit/BUNNY_animations_01_V1.fbx",
             $"{EnemyArt}/White_Rabbit/BUNNY_animations_02_V1.fbx"),
         new Spec($"{EnemyArt}/Flower/AnimCtrl_Flower.controller", "idle",
-            new[] { "idle" }, $"{EnemyArt}/Flower/FLOWER_FINAL_V3.fbx"),
+            new[] { "idle" }, null, $"{EnemyArt}/Flower/FLOWER_FINAL_V3.fbx"),
         new Spec($"{EnemyArt}/Card_Deck/AnimCtrl_CardDeck.controller", "Idle",
-            new[] { "Idle" }, $"{EnemyArt}/Card_Deck/CARD_DECK_Anims_V1.fbx"),
+            new[] { "Idle" }, "Deck_Of_Cards", $"{EnemyArt}/Card_Deck/CARD_DECK_Anims_V1.fbx"),
     };
 
     [MenuItem("Tools/Enemies/Wire Animation Controllers")]
@@ -75,9 +79,47 @@ public static class EnemyAnimationWiring
             WireController(spec);
         }
         DisableEmbeddedModelAnimators();
+        BindControllersToModels();
         PinRootMotionOff();
         AssetDatabase.SaveAssets();
         Debug.Log("[EnemyAnimWiring] All enemy controllers wired.");
+    }
+
+    /// <summary>Enemy prefabs that already have an FBX model instance placed but no Animator on it
+    /// (the artist dropped the model, the animator never followed): add the Animator, bind the
+    /// enemy's controller and turn root motion off. Idempotent - instances that already carry an
+    /// Animator are left alone.</summary>
+    private static void BindControllersToModels()
+    {
+        foreach (Spec spec in Specs.Where(s => !string.IsNullOrEmpty(s.BindToPrefab)))
+        {
+            string path = $"Assets/_Game/Prefabs/Enemies/{spec.BindToPrefab}.prefab";
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(spec.Controller);
+            if (controller == null)
+            {
+                Debug.LogWarning($"[EnemyAnimWiring] controller missing for {path}: {spec.Controller}");
+                continue;
+            }
+
+            using (var scope = new PrefabUtility.EditPrefabContentsScope(path))
+            {
+                GameObject root = scope.prefabContentsRoot;
+                foreach (Transform child in root.transform)
+                {
+                    if (child.GetComponent<Animator>() != null) continue;
+                    if (child.GetComponentInChildren<Renderer>(true) == null) continue;
+                    // Only FBX model instances, never the procedural primitives (body, ears,
+                    // clock head) that sit next to the model in these prefabs.
+                    if (PrefabUtility.GetCorrespondingObjectFromSource(child.gameObject) == null) continue;
+
+                    var animator = child.gameObject.AddComponent<Animator>();
+                    animator.runtimeAnimatorController = controller;
+                    animator.applyRootMotion = false;
+                    animator.avatar = null; // Generic rig: the controller's clips carry the paths.
+                    Debug.Log($"[EnemyAnimWiring] bound {controller.name} to '{child.gameObject.name}' in {path}");
+                }
+            }
+        }
     }
 
     /// <summary>Returns the subset of loopClips that exists in this FBX and is now looping.</summary>
