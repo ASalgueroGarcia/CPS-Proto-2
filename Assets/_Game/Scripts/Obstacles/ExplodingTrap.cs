@@ -97,7 +97,11 @@ public class ExplodingTrap : MonoBehaviour, IExplosive
                 // A little lift, so the blast reads as an explosion and not just a shove.
                 Vector3 pushDir = (dir + Vector3.up * LiftFactor).normalized;
 
-                hits[i].GetComponent<Health>()?.TakeDamage(damageToPlayer);
+                PlayerStatsManager s = PlayerStatsManager.Instance;
+                if (s == null || !s.TrapImmunity)
+                {
+                    hits[i].GetComponent<Health>()?.TakeDamage(damageToPlayer);
+                }
                 var playerController = hits[i].GetComponent<Player>();
                 if (playerController != null)
                 {
@@ -109,7 +113,13 @@ public class ExplodingTrap : MonoBehaviour, IExplosive
                 Vector3 dir = (hits[i].transform.position - transform.position).normalized;
                 Vector3 pushDir = (dir + Vector3.up * LiftFactor).normalized;
 
-                hits[i].GetComponent<Health>()?.TakeDamage(damageToEnemy);
+                float damageToDeal = damageToEnemy;
+                PlayerStatsManager stats = PlayerStatsManager.Instance;
+                if (stats != null)
+                {
+                    damageToDeal = damageToDeal * stats.EnemyTrapDamageMultiplier;
+                }
+                hits[i].GetComponent<Health>()?.TakeDamage(damageToDeal);
                 Rigidbody rb = hits[i].GetComponent<Rigidbody>();
                 if (rb != null)
                 {
