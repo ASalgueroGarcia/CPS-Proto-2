@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -283,7 +283,6 @@ public class EnemyAnimationPlayModeTests
     [UnityTest]
     public IEnumerator EnemyHeavy_AnimatorPlaysTheWiredClips()
     {
-        LogAssert.ignoreFailingMessages = true;
         yield return NewScene("AnimHeavyWired", new Vector3(0f, 0f, 8f));
 
         GameObject enemyGo = SpawnEnemy("Enemy_Heavy.prefab", Vector3.zero);
@@ -309,7 +308,6 @@ public class EnemyAnimationPlayModeTests
     [UnityTest]
     public IEnumerator EnemyHeavy_DriverSwitchesToDie_OnDeath()
     {
-        LogAssert.ignoreFailingMessages = true;
         yield return NewScene("AnimHeavyDie", new Vector3(0f, 0f, 8f));
 
         GameObject enemyGo = SpawnEnemy("Enemy_Heavy.prefab", Vector3.zero);
@@ -330,7 +328,6 @@ public class EnemyAnimationPlayModeTests
     [UnityTest]
     public IEnumerator EnemyHeavy_WalksAndDiesInLiveRoom_WithShots()
     {
-        LogAssert.ignoreFailingMessages = true;
         System.IO.Directory.CreateDirectory(ShotDir);
 
         var load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
@@ -371,6 +368,51 @@ public class EnemyAnimationPlayModeTests
 
         Assert.IsTrue(System.IO.File.Exists($"{ShotDir}/heavy-live-walk.png"), "walk screenshot was not written");
         Assert.IsTrue(System.IO.File.Exists($"{ShotDir}/heavy-live-die.png"), "die screenshot was not written");
+    }
+
+    [UnityTest]
+    public IEnumerator WhiteRabbit_ModelPlaysTheWiredClips_AndBonesMove()
+    {
+        // The NavMesh collector sweeps every mesh in the scene (bunny, roofs, windows) and batch
+        // mode logs unreadable ones intermittently; it is environment noise, not game behaviour.
+        LogAssert.ignoreFailingMessages = true;
+        yield return NewScene("AnimRabbitModel", new Vector3(0f, 0f, 5f));
+
+        GameObject enemyGo = SpawnEnemy("White_Rabbit.prefab", Vector3.zero);
+        var driver = enemyGo.GetComponent<EnemyAnimatorDriver>();
+        Assert.IsTrue(driver.IsDriving, "rabbit driver found no animator to bind");
+        Assert.AreEqual("AnimCtrl_WhiteRabbit", driver.Animator.runtimeAnimatorController.name,
+            "the rabbit's model animator did not get the wired controller");
+
+        // The player sits closer than idealDistance, so the rabbit kites away and Hop should play.
+        // Rig-match proof: a clip from BUNNY_animations_01 on a BUNNY_animations_02 model only
+        // counts if the bones actually move.
+        yield return new WaitForSeconds(0.5f);
+        Vector3 before = SumBoneLocalPositions(driver.Animator.transform);
+        yield return new WaitForSeconds(0.5f);
+        Vector3 after = SumBoneLocalPositions(driver.Animator.transform);
+        Assert.Greater(Vector3.Distance(before, after), 0.0005f,
+            "rabbit bones did not move - clip/rig mismatch or the Hop state never played");
+    }
+
+    [UnityTest]
+    public IEnumerator DeckOfCards_ModelPlaysTheWiredClips()
+    {
+        // Same NavMesh collector noise as the rabbit model test.
+        LogAssert.ignoreFailingMessages = true;
+        yield return NewScene("AnimDeck", new Vector3(0f, 0f, 8f));
+
+        GameObject enemyGo = SpawnEnemy("Deck_Of_Cards.prefab", Vector3.zero);
+        var driver = enemyGo.GetComponent<EnemyAnimatorDriver>();
+        Assert.IsTrue(driver.IsDriving, "deck driver found no animator to bind");
+        Assert.AreEqual("AnimCtrl_CardDeck", driver.Animator.runtimeAnimatorController.name,
+            "the deck's model animator did not get the wired controller");
+
+        yield return new WaitForSeconds(0.3f);
+        float firstSample = driver.Animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+        yield return new WaitForSeconds(0.3f);
+        float secondSample = driver.Animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+        Assert.Greater(secondSample, firstSample, "deck Idle state time is not advancing");
     }
 
     // ---- helpers ------------------------------------------------------------------------------
@@ -442,6 +484,16 @@ public class EnemyAnimationPlayModeTests
         for (float waited = 0f; enemy.currentState != Enemy.EnemyState.Attack && waited < 3f; waited += 0.05f)
             yield return new WaitForSeconds(0.05f);
         Assert.AreEqual(Enemy.EnemyState.Attack, enemy.currentState, "enemy never reached its attack state");
+    }
+
+    /// <summary>Sum of descendant local positions - cheap proof that an Animator is actually
+    /// deforming a rig (a clip bound to a mismatched rig advances time but moves no bones).</summary>
+    private static Vector3 SumBoneLocalPositions(Transform root)
+    {
+        Vector3 sum = Vector3.zero;
+        foreach (Transform child in root.GetComponentsInChildren<Transform>())
+            sum += child.localPosition;
+        return sum;
     }
 
     private static Color GetMpbColor(GameObject target)
