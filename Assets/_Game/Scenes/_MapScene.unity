@@ -471,6 +471,12 @@ MonoBehaviour:
   - {fileID: 3237719391012188412, guid: dee1274e4453fc242a60c0907f986452, type: 3}
   - {fileID: 3237719391012188412, guid: f1192e64087d8664783b57cb6c2b431e, type: 3}
   shopLevel: {fileID: 7895251268816406009, guid: 23ec3634fed4a2244a3599c25c25e7c5, type: 3}
+  bossLevel: {fileID: 0}
+  restRoomPrefab: {fileID: 0}
+  healthRoomPrefab: {fileID: 0}
+  treasureRoomPrefab: {fileID: 0}
+  dealRoomPrefab: {fileID: 0}
+  narrativeRoomPrefab: {fileID: 0}
   mapCanvas: {fileID: 874075483}
   mapCamera: {fileID: 330585543}
   mapEventSystem: {fileID: 1171553990}
@@ -501,11 +507,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e7988d7639d33de4c975a41da71d2edb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MapBehaviour
-  config: {fileID: 11400000, guid: 8c6d182c08c0422f9f4b587df106208a, type: 2}
   nodeArea: {fileID: 1182975999}
   lineHolder: {fileID: 94840740}
   nodePrefab: {fileID: 5564795284793723044, guid: 526aae9b62e842548a8cb79466d3670a, type: 3}
   linePrefab: {fileID: 8134535582150840356, guid: 918823697216a0148a971aca34034f9b, type: 3}
+  nodeSize: 64
+  areaPadding: {x: 0.15, y: 0.18}
+  config: {fileID: 11400000, guid: 8c6d182c08c0422f9f4b587df106208a, type: 2}
+  hudView: {fileID: 0}
+  gold: {r: 1, g: 0.78, b: 0.22, a: 1}
+  grey: {r: 0.55, g: 0.55, b: 0.55, a: 1}
+  dimmed: {r: 0.3, g: 0.3, b: 0.3, a: 0.35}
 --- !u!1 &746751649
 GameObject:
   m_ObjectHideFlags: 0
