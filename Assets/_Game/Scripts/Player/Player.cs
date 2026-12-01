@@ -100,6 +100,14 @@ public class Player : MonoBehaviour
                && Time.frameCount != _unpausedFrame;
     }
 
+    /// <summary>Move input with a null-safe read: the prefab ships the action references unwired
+    /// (each scene wires its player instance), so any context without that wiring must read zero
+    /// instead of throwing — an unguarded read here crashed the state machine every frame.</summary>
+    public Vector2 ReadMoveInput()
+    {
+        return moveAction != null && moveAction.action != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
+    }
+
     /// <summary>On a gamepad Interact and Special share the North button: next to something usable, it uses it.</summary>
     public static bool InteractableInRange = false;
 
@@ -111,6 +119,13 @@ public class Player : MonoBehaviour
 
     private void Awake()
     {
+        // The prefab wires this field to the Sarah model's own Animator through a prefab-instance
+        // stub. That stub resolves in the Editor but comes back null in player builds, which left
+        // OnAttackInput without an animator: attacks never crossed-faded, the hitbox never armed
+        // (its enable call is an animation event on the model), and every run stalled in room 1.
+        // The model is a child of this prefab, so resolving it here is safe in both targets.
+        if (animator == null) animator = GetComponentInChildren<Animator>(true);
+
         // Work on runtime copies so shop upgrades don't mutate the shared assets.
         if (config != null) config = Instantiate(config);
         if (data != null) data = Instantiate(data);
