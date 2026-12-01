@@ -17,7 +17,6 @@ public class PlayerDashController : MonoBehaviour
 
     [Header("Audio")]
     [SerializeField] private AudioSource audioSource;
-    [SerializeField] private List<AudioClip> dashClips;
 
     [Header("PowerUps Settings")]
     [SerializeField] private float dashHitRadius = 0.8f;
@@ -45,13 +44,14 @@ public class PlayerDashController : MonoBehaviour
 
     public void StartDash(Vector3 moveDirection)
     {
+        _player.PitFall?.RecordSafePositionBeforeDash();
+
         _dashDirection = moveDirection != Vector3.zero ? moveDirection : _player.transform.forward;
         _dashTimer = _player.dashDuration * dashDistanceMultiplier;
         _dashDirection.y = 0;
         dashHitTargets.Clear();
 
-        if (SoundManager.Instance != null && dashClips != null && dashClips.Count > 0)
-            SoundManager.Instance.PlayRandomSound(dashClips);
+        Sfx.Play(SoundId.PlayerDash);
 
         if (dashTrail != null)
         {
