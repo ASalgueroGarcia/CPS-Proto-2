@@ -272,8 +272,6 @@ MonoBehaviour:
   checkFall: 1
   fallThreshold: -5
   checkInterval: 0.5
-  hitImpactClip: {fileID: 8300000, guid: 3a7ea63d4a333e04db9353df6e076649, type: 3}
-  deathClip: {fileID: 0}
 --- !u!114 &1500000000000000000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -296,7 +294,6 @@ MonoBehaviour:
     AnimState: Scissor_Attack_01
     HitboxIndex: 1
     UseRandomLightClip: 1
-    AudioClip: {fileID: 0}
   - DamageMultiplier: 1.2
     CritBonus: 0
     Knockback: 0
@@ -304,7 +301,6 @@ MonoBehaviour:
     AnimState: Scissor_Attack_02
     HitboxIndex: 1
     UseRandomLightClip: 1
-    AudioClip: {fileID: 0}
   - DamageMultiplier: 1.5
     CritBonus: 0.25
     Knockback: 0
@@ -312,14 +308,9 @@ MonoBehaviour:
     AnimState: Scissor_Attack_03
     HitboxIndex: 2
     UseRandomLightClip: 0
-    AudioClip: {fileID: 0}
   generalAttackHitbox: {fileID: 974475659849659198}
   hitboxAttack12: {fileID: 974475659849659198}
   hitboxAttack3: {fileID: 1349782548685538138}
-  lightAttackClips:
-  - {fileID: 8300000, guid: 270b915a803d06c41b24817f2775a9d1, type: 3}
-  - {fileID: 8300000, guid: e63191143d3c0aa4a92b7b04d7ffa2da, type: 3}
-  specialAttackClip: {fileID: 8300000, guid: 8f6f21b4a139f5e4e82235cc767516ce, type: 3}
   showSpecialGizmo: 0
 --- !u!114 &2094165966615472359
 MonoBehaviour:
@@ -457,10 +448,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerDashController
   dashTrail: {fileID: 6235866373182003459}
   audioSource: {fileID: 0}
-  dashClips:
-  - {fileID: 8300000, guid: 5f64b99294fc60e4fa76c13c6d982543, type: 3}
-  - {fileID: 8300000, guid: 2a288a98942cd8b49913f460917f3e84, type: 3}
-  - {fileID: 8300000, guid: d9fdaab828bf17e4f8c7e6cafcc5d8ab, type: 3}
   dashHitRadius: 0.8
   dashAOERadius: 2
 --- !u!1001 &1153687288878795386
@@ -526,7 +513,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 4b7aaf7bc2b7d96438e7087a1c84f379, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 6a2179071e63b0c43a3a1dea36e09bd7, type: 2}
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -632,6 +619,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 40648aebcd2df4d4f9b6ffea889c8738, type: 3}
       propertyPath: m_Name
       value: SARAH_Animations_V1
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 40648aebcd2df4d4f9b6ffea889c8738, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
