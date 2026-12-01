@@ -100,6 +100,14 @@ public class Player : MonoBehaviour
                && Time.frameCount != _unpausedFrame;
     }
 
+    /// <summary>Move input with a null-safe read: the prefab ships the action references unwired
+    /// (each scene wires its player instance), so any context without that wiring must read zero
+    /// instead of throwing — an unguarded read here crashed the state machine every frame.</summary>
+    public Vector2 ReadMoveInput()
+    {
+        return moveAction != null && moveAction.action != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
+    }
+
     /// <summary>On a gamepad Interact and Special share the North button: next to something usable, it uses it.</summary>
     public static bool InteractableInRange = false;
 

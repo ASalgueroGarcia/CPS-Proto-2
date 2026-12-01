@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 public class PlayerMovingState : PlayerStateBase
 {
@@ -10,10 +10,11 @@ public class PlayerMovingState : PlayerStateBase
         if (player.CheckAttackInput()) return;
         if (player.CheckHeavyAttackInput()) return;
 
-        Vector2 input = player.moveAction.action.ReadValue<Vector2>();
+        Vector2 input = player.ReadMoveInput();
         Modules.Locomotion.UpdateFromInput(input);
 
         if (input == Vector2.zero)
             player.SwitchState(Player.PlayerState.Idle);
     }
 }
+
