@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 public class PlayerAttackingState : PlayerStateBase
 {
@@ -33,7 +33,7 @@ public class PlayerAttackingState : PlayerStateBase
         if (!stillInAttackClip)
             player.SwitchState(Player.PlayerState.Idle);
 
-        Vector2 input = player.moveAction.action.ReadValue<Vector2>();
+        Vector2 input = player.ReadMoveInput();
         Modules.Locomotion.UpdateFromInput(input);
     }
 
@@ -44,3 +44,4 @@ public class PlayerAttackingState : PlayerStateBase
         Modules.Locomotion?.StopLunge();
     }
 }
+
