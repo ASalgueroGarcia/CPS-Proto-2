@@ -1401,10 +1401,13 @@ MonoBehaviour:
     prefab: {fileID: 1007924606823391567, guid: 52dc244fb8a5bc047905dfa403db234f, type: 3}
     cost: 3
   spawnAreaSize: {x: 70, y: 30}
+  spawnPoints: {fileID: 0}
+  spawnPointScatter: 1.5
   doorPositionXZ: {x: 0, y: 13.1}
   enemySafeRadius: 6
   pickupClearance: 0.45
   pickupLandingHeight: 0.1
+  pickupAreaLimit: {x: 42, y: 22}
   raycastHeight: 20
   maxNavMeshDistance: 2
   currentRoomType: 2
@@ -1724,7 +1727,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!1001 &2232128449148435628
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1813,7 +1815,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!1001 &2455500325728294989
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1963,7 +1964,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!4 &7052461871973753619 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5128567224479983639, guid: cf2ec36384270bb45a78a568cf37d075, type: 3}
@@ -2052,7 +2052,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!4 &8585674811479514254 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5128567224479983639, guid: cf2ec36384270bb45a78a568cf37d075, type: 3}
@@ -2146,7 +2145,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!1001 &6595137345130773101
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2235,7 +2233,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!1001 &7016228732277152502
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2319,7 +2316,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!4 &2770543267120673505 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5128567224479983639, guid: cf2ec36384270bb45a78a568cf37d075, type: 3}
@@ -2408,7 +2404,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!4 &2440535494239492568 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5128567224479983639, guid: cf2ec36384270bb45a78a568cf37d075, type: 3}
@@ -2497,7 +2492,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!4 &3199901485879933585 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5128567224479983639, guid: cf2ec36384270bb45a78a568cf37d075, type: 3}
@@ -2586,7 +2580,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!4 &3206331771379233575 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5128567224479983639, guid: cf2ec36384270bb45a78a568cf37d075, type: 3}
@@ -2671,7 +2664,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!4 &4391399008889835487 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5128567224479983639, guid: cf2ec36384270bb45a78a568cf37d075, type: 3}
@@ -2760,7 +2752,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brekeable_Objects
   hp: 2
-  hitImpactClip: {fileID: 0}
 --- !u!4 &4127051916017049896 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5128567224479983639, guid: cf2ec36384270bb45a78a568cf37d075, type: 3}

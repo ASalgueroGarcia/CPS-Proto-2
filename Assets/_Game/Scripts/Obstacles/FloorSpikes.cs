@@ -14,9 +14,6 @@ public class FloorSpikes : MonoBehaviour
     //[SerializeField] private GameObject warningEffect;
     [SerializeField] private Renderer spikesRenderer; // Renderer para feedback visual
 
-    [Header("SFX Settings")]
-    [SerializeField] private AudioClip spikeClip;
-    
     // HashSet -> this function will verify if the player or the enemy has already been hit by the spikes THAT TIME, so it won't take damage again until it leaves and re-enters the spikes..
     private readonly HashSet<Health> characterAlreadyHit = new HashSet<Health>();
 
@@ -58,9 +55,7 @@ private IEnumerator SpikeC()
         if (spikesRenderer != null){
             spikesRenderer.material.color = Color.red;
         }
-        if (SoundManager.Instance != null && spikeClip != null){
-            SoundManager.Instance.PlaySound(spikeClip);
-        }
+        Sfx.Play(SoundId.SpikeTrap);
 
         yield return new WaitForSeconds(triggerTime);
 

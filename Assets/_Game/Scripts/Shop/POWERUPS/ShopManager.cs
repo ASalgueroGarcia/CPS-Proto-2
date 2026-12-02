@@ -23,9 +23,6 @@ public class ShopManager : MonoBehaviour
     [SerializeField] private Image[] powerUpImage = new Image[3];
     [SerializeField] private List<PowerUpData> powerUpsA = new List<PowerUpData>();
 
-    [Header("SFX Settings")]
-    [SerializeField] private AudioClip purchaseClip;
-    [SerializeField] private AudioClip deniedPurchaseClip;
     private PlayerStatsManager _playerStatsManager;
     private readonly PowerUpData[] _currentPowerUps = new PowerUpData[3];
     public UnityEvent OnNotEnoughCoins;
@@ -59,9 +56,6 @@ public class ShopManager : MonoBehaviour
         {
             int f = j;
             powerUpsButtons[j].onClick.AddListener(() => PowerUpSelect(f));
-            powerUpsButtons[j].onClick.AddListener(() => {
-                if (SoundManager.Instance != null && purchaseClip != null) SoundManager.Instance.PlaySound(purchaseClip);
-            });
         }
         exitButton.onClick.AddListener(() => HideShopLogic());
         // Its own listeners take the player back to the map; the shop must not freeze time again meanwhile.
@@ -197,13 +191,13 @@ public class ShopManager : MonoBehaviour
         // 1. PAY FIRST. Not enough coins -> nothing is applied and the shop stays open.
         if (!_playerStatsManager.tryToBuy(selectedPowerUp.price))
         {
-            if(deniedPurchaseClip != null) SoundManager.Instance.PlaySound(deniedPurchaseClip);
+            Sfx.Play(SoundId.ShopDenied);
             OnNotEnoughCoins?.Invoke();
             return;
         }
 
         // 2. Paid -> sound + effect + close.
-        SoundManager.Instance.PlaySound(purchaseClip);
+        Sfx.Play(SoundId.ShopPurchase);
         _playerStatsManager.ApplyPowerUpEffect(selectedPowerUp);
         newItemsRequired = true;
         GameEvents.RaisePowerUpPurchased();

@@ -17,7 +17,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &2111178617044917039
 Transform:
   m_ObjectHideFlags: 0
@@ -127,7 +127,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2111178617044917039}
-  - {fileID: 4396859374331494306}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &5152834813777303965
@@ -153,11 +152,8 @@ MonoBehaviour:
   OnDeath:
     m_PersistentCalls:
       m_Calls: []
-  OnKnockbackReceived:
-    m_PersistentCalls:
-      m_Calls: []
+  autoResetOnDeath: 0
   isInvulnerable: 0
-  useInternalKnockback: 1
   targetRenderer: {fileID: 5763372419018306526}
   checkFall: 1
   fallThreshold: -5
@@ -236,7 +232,7 @@ MonoBehaviour:
     attackCooldown: 1
     chaseLeashMultiplier: 1
   attackStrategyComponent: {fileID: 965786735568224445}
-  launchSettings: {fileID: 0}
+  launchSettings: {fileID: 11400000, guid: cc312d98a58a4a25b4c1f759b5c7d90c, type: 2}
   currentState: 0
 --- !u!114 &2343023521799067684
 MonoBehaviour:
@@ -281,97 +277,13 @@ MonoBehaviour:
   cardSoldierPref: {fileID: 3063489068592993335, guid: c51cf0c3c0904c60a6b6ba7782b0ef7e, type: 3}
   cardSpawnRadius: 2
   maxCardSoldiersAvile: 15
-  maxCardSoldiersAvileST: 4
   soldierStartAttacking: 1
   checkHeight: 1.5
   obstaclesMask:
     serializedVersion: 2
     m_Bits: 512
   maxPoints: 12
-  totalSoldiersSpawned: 0
   checkRad: 0.3
   showG: 1
   radiusV: {r: 1, g: 0.2, b: 0.3, a: 1}
   lastPointGizCol: {r: 0, g: 0, b: 0, a: 1}
---- !u!1001 &4219434366107031625
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 4954949270574638555}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -2319146580874614861, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: cf96d07b8a0a7534ba39772f77bbb72d, type: 2}
-    - target: {fileID: 919132149155446097, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-      propertyPath: m_Name
-      value: CARD_DECK_Anims_V1
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
---- !u!4 &4396859374331494306 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 2ad5044639d6e7b4db4c4938311e32d2, type: 3}
-  m_PrefabInstance: {fileID: 4219434366107031625}
-  m_PrefabAsset: {fileID: 0}

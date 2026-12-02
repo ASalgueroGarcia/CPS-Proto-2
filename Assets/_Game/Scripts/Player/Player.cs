@@ -14,12 +14,14 @@ public readonly struct PlayerModules
     public readonly PlayerLocomotion Locomotion;
     public readonly PlayerDashController Dash;
     public readonly PlayerWeaponController Weapon;
+    public readonly PlayerPitFallController PitFall;
 
-    public PlayerModules(PlayerLocomotion locomotion, PlayerDashController dash, PlayerWeaponController weapon)
+    public PlayerModules(PlayerLocomotion locomotion, PlayerDashController dash, PlayerWeaponController weapon, PlayerPitFallController pitFall = null)
     {
         Locomotion = locomotion;
         Dash = dash;
         Weapon = weapon;
+        PitFall = pitFall;
     }
 }
 
@@ -100,6 +102,14 @@ public class Player : MonoBehaviour
                && Time.frameCount != _unpausedFrame;
     }
 
+    /// <summary>Move input with a null-safe read: the prefab ships the action references unwired
+    /// (each scene wires its player instance), so any context without that wiring must read zero
+    /// instead of throwing — an unguarded read here crashed the state machine every frame.</summary>
+    public Vector2 ReadMoveInput()
+    {
+        return moveAction != null && moveAction.action != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
+    }
+
     /// <summary>On a gamepad Interact and Special share the North button: next to something usable, it uses it.</summary>
     public static bool InteractableInRange = false;
 
@@ -111,6 +121,13 @@ public class Player : MonoBehaviour
 
     private void Awake()
     {
+        // The prefab wires this field to the Sarah model's own Animator through a prefab-instance
+        // stub. That stub resolves in the Editor but comes back null in player builds, which left
+        // OnAttackInput without an animator: attacks never crossed-faded, the hitbox never armed
+        // (its enable call is an animation event on the model), and every run stalled in room 1.
+        // The model is a child of this prefab, so resolving it here is safe in both targets.
+        if (animator == null) animator = GetComponentInChildren<Animator>(true);
+
         // Work on runtime copies so shop upgrades don't mutate the shared assets.
         if (config != null) config = Instantiate(config);
         if (data != null) data = Instantiate(data);
@@ -118,13 +135,20 @@ public class Player : MonoBehaviour
         Locomotion = gameObject.GetOrAddComponent<PlayerLocomotion>();
         Dash = gameObject.GetOrAddComponent<PlayerDashController>();
         Weapon = gameObject.GetOrAddComponent<PlayerWeaponController>();
+        PitFall = gameObject.GetOrAddComponent<PlayerPitFallController>();
 
         Locomotion.Initialize(this);
         Dash.Initialize(this);
         Weapon.Initialize(this);
+        PitFall.Initialize(this);
 
         // Push stats from PlayerData ScriptableObject into Health.
         if (playerHealth == null) playerHealth = GetComponent<Health>();
+        if (playerHealth != null)
+        {
+            playerHealth.HurtSound = SoundId.PlayerHurt;
+            playerHealth.DeathSound = SoundId.PlayerDeath;
+        }
         if (playerHealth != null && data != null)
         {
             playerHealth.maxHealth = data.maxHealth;
@@ -160,6 +184,7 @@ public class Player : MonoBehaviour
         _currentStateInstance?.Tick();
 
         Locomotion.Tick();
+        PitFall?.Tick();
     }
 
     private void OnEnable()
@@ -189,6 +214,9 @@ public class Player : MonoBehaviour
 
     private void OnDisable()
     {
+        // Tick stops while disabled (shop zoom), so the footsteps have to be stopped here.
+        Sfx.Loop(Locomotion, SoundId.PlayerRun, false);
+
         if (moveAction != null && moveAction.action != null) moveAction.action.Disable();
         if (dashAction != null && dashAction.action != null) dashAction.action.Disable();
         if (attackAction != null && attackAction.action != null) attackAction.action.Disable();
@@ -416,8 +444,9 @@ public class Player : MonoBehaviour
     public PlayerLocomotion Locomotion { get; private set; }
     public PlayerDashController Dash { get; private set; }
     public PlayerWeaponController Weapon { get; private set; }
+    public PlayerPitFallController PitFall { get; private set; }
 
-    public PlayerModules Modules => new PlayerModules(Locomotion, Dash, Weapon);
+    public PlayerModules Modules => new PlayerModules(Locomotion, Dash, Weapon, PitFall);
 
     public float GetPlayerDamage() => Weapon != null ? Weapon.GetPlayerDamage() : 0f;
 
