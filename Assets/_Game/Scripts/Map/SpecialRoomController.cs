@@ -6,6 +6,14 @@ public class SpecialRoomController : MonoBehaviour
     [SerializeField] private Vector3 propPosition = new Vector3(0f, 0.75f, 0f);
     [Min(0.5f)] [SerializeField] private float interactionRadius = 2.6f;
     [SerializeField] private SpecialRoomInteractable interactable;
+    private static Material mb;
+    private static Material MaterialB()
+    {
+        if (mb == null)
+            mb = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+
+        return mb;
+    }
 
     public SpecialRoomInteractable Interactable => interactable;
 
@@ -59,6 +67,7 @@ public class SpecialRoomController : MonoBehaviour
         activeObj.transform.localScale = new Vector3(1.4f, 1.1f, 1.4f);
 
         Renderer activeRenderer = activeObj.GetComponent<Renderer>();
+        activeRenderer.sharedMaterial = MaterialB();
         if (activeRenderer != null && activeRenderer.sharedMaterial != null)
         {
             var block = new MaterialPropertyBlock();
@@ -76,6 +85,8 @@ public class SpecialRoomController : MonoBehaviour
         spentObj.SetActive(false);
 
         Renderer spentRenderer = spentObj.GetComponent<Renderer>();
+        activeRenderer.sharedMaterial = MaterialB();
+
         if (spentRenderer != null && spentRenderer.sharedMaterial != null)
         {
             var block = new MaterialPropertyBlock();

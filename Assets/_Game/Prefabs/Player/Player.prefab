@@ -213,7 +213,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Player
   currentState: 0
   controller: {fileID: 9110893211808302761}
-  bodyRenderer: {fileID: 0}
+  bodyRenderer: {fileID: 5847532632284540610}
   playerHealth: {fileID: 7513664657486097797}
   audioSource: {fileID: 0}
   animator: {fileID: 8714777952435940736}
@@ -286,6 +286,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ScissorsWeapon
   _data: {fileID: 11400000, guid: b2c3d4e5f6071829a3b4c5d6e7f80910, type: 2}
   _animatorId: 1
+  _weaponMesh: {fileID: 5239776274952804888}
   _comboSteps:
   - DamageMultiplier: 1
     CritBonus: 0
@@ -661,7 +662,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5239776274952804888}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bff4f5a8991d7fa47baed5c5ff25979f, type: 3}
   m_Name: 
@@ -682,7 +683,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5239776274952804888}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bff4f5a8991d7fa47baed5c5ff25979f, type: 3}
   m_Name: 
@@ -748,3 +749,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3c1ec75b015ad3548bf6cb6151e9293b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Player::AnimationEventForwarder
+--- !u!137 &5847532632284540610 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -8009156178167821675, guid: 40648aebcd2df4d4f9b6ffea889c8738, type: 3}
+  m_PrefabInstance: {fileID: 4755617662795359319}
+  m_PrefabAsset: {fileID: 0}

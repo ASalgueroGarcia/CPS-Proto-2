@@ -8,6 +8,7 @@ using UnityEngine;
 [RequireComponent(typeof(Collider))]
 public class Pit : MonoBehaviour, IPit
 {
+    [SerializeField] private float maxFloorThickness = 0.5f;
     private Collider pitCollider;
 
     public Collider PitCollider

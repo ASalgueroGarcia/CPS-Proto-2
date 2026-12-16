@@ -15,6 +15,9 @@ public class Node : MonoBehaviour, IPointerEnterHandler, ISelectHandler
     [SerializeField] private TMP_Text icon;
     [SerializeField] private TMP_Text label;
 
+    [Header("Room Art Settings")]
+    [SerializeField] private Sprite[] roomSprites = new Sprite[7];
+
     public int Row { get; private set; }
     public int Column { get; private set; }
     public NodeTypeEnum Type { get; private set; }
@@ -72,7 +75,7 @@ public class Node : MonoBehaviour, IPointerEnterHandler, ISelectHandler
         }
     }
 
-    public void Init(int row, int column, NodeTypeEnum type, Action<Node> clickCallback, Action<Node> inspectCallback)
+public void Init(int row, int column, NodeTypeEnum type, Action<Node> clickCallback, Action<Node> inspectCallback)
     {
         Row = row;
         Column = column;
@@ -99,6 +102,16 @@ public class Node : MonoBehaviour, IPointerEnterHandler, ISelectHandler
             icon.raycastTarget = false;
         }
 
+        Sprite art = (int)type < roomSprites.Length ? roomSprites[(int)type] : null;
+        if (art != null && fill != null)
+        {
+            fill.sprite = art;
+            fill.preserveAspect = true;
+            if (icon != null){
+                icon.enabled = false;
+            }
+        }
+
         if (label != null)
         {
             label.text = "YOU ARE HERE";
@@ -117,12 +130,23 @@ public class Node : MonoBehaviour, IPointerEnterHandler, ISelectHandler
 
     public void SetLook(Color fillColor, Color iconColor, Color ringColor, bool showRing, bool interactable, bool current)
     {
-        if (ring != null) ring.color = showRing ? ringColor : Color.clear;
-        if (fill != null) fill.color = fillColor;
-        if (icon != null) icon.color = iconColor;
+        bool hasArt = icon != null && !icon.enabled;
+
+        if (hasArt)
+        {
+            if (ring != null) ring.color = Color.clear;
+            if (fill != null) fill.color = Color.white;
+        }
+        else
+        {
+            if (ring != null) ring.color = showRing ? ringColor : Color.clear;
+            if (fill != null) fill.color = fillColor;
+            if (icon != null) icon.color = iconColor;
+        }
+
         if (label != null)
         {
-            label.color = ringColor;
+            label.color = hasArt ? Color.white : ringColor;
             label.gameObject.SetActive(current);
         }
 

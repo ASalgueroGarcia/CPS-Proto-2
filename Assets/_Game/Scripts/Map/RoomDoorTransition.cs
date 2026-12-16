@@ -86,6 +86,16 @@ public class RoomDoorTransition : MonoBehaviour
         if (waveManager != null) waveManager.Begin();
         else
         {
+            ShopManager shop = FindFirstObjectByType<ShopManager>();
+            if (shop != null)
+            {
+                while(!shop.IsShopOpen){
+                    yield return null;
+                }
+                while(shop.IsShopOpen){
+                    yield return null;
+                }
+            }
             // A room without waves (the shop): the intro leaves the player on the exit mark, so the exit
             // only opens once they've stepped off, or standing still would walk them straight out.
             while (player != null && !leaving && FlatDistance(player.transform.position, mark.transform.position) < markRadius * 2f) yield return null;
