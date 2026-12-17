@@ -32,6 +32,10 @@ AudioMixerController:
     name: MusicLowpass
   - guid: 19b5ad5bf3aa4d1b96a3fd7d612579ad
     name: MusicHighpass
+  - guid: 5bcd5ccca1c945de89f05e488e4ba56a
+    name: MusicLowpass2
+  - guid: 0ba24151d83d4c989be50586af7ac6e7
+    name: MusicHighpass2
   m_AudioMixerGroupViews:
   - guids:
     - a667a3c53627fc0438306ea79b41ff27
@@ -90,6 +94,8 @@ AudioMixerSnapshotController:
     685c87a8eba540eebe0c89456e9534eb: 16
     cb6530fc11c64910b4ae0e87baf46d4f: 22000
     19b5ad5bf3aa4d1b96a3fd7d612579ad: 10
+    5bcd5ccca1c945de89f05e488e4ba56a: 22000
+    0ba24151d83d4c989be50586af7ac6e7: 10
   m_TransitionOverrides: {}
 --- !u!243 &588540542686796347
 AudioMixerGroupController:
@@ -109,6 +115,8 @@ AudioMixerGroupController:
   - {fileID: 7313820495116207412}
   - {fileID: 5120733904615520011}
   - {fileID: 5120733904615520012}
+  - {fileID: 5120733904615520013}
+  - {fileID: 5120733904615520014}
   m_UserColorIndex: 0
   m_Mute: 0
   m_Solo: 0
@@ -215,6 +223,42 @@ AudioMixerEffectController:
   m_EffectName: Attenuation
   m_MixLevel: d48d75951a7e32349815917f5078e664
   m_Parameters: []
+  m_SendTarget: {fileID: 0}
+  m_EnableWetMix: 0
+  m_Bypass: 0
+--- !u!244 &5120733904615520013
+AudioMixerEffectController:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  m_EffectID: a720c98894234fec8aec76de4a076bc8
+  m_EffectName: Lowpass
+  m_MixLevel: da0af5e743414488bcda5ec260b7c12b
+  m_Parameters:
+  - m_ParameterName: Cutoff freq
+    m_GUID: 5bcd5ccca1c945de89f05e488e4ba56a
+  - m_ParameterName: Resonance
+    m_GUID: bd86780bf3d049699aaeb4d4d31afe63
+  m_SendTarget: {fileID: 0}
+  m_EnableWetMix: 0
+  m_Bypass: 0
+--- !u!244 &5120733904615520014
+AudioMixerEffectController:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  m_EffectID: 095bc4c7a8ce4f4eb9655c7ab39cea4e
+  m_EffectName: Highpass
+  m_MixLevel: b822fd35a9d844299661c1a57398f30b
+  m_Parameters:
+  - m_ParameterName: Cutoff freq
+    m_GUID: 0ba24151d83d4c989be50586af7ac6e7
+  - m_ParameterName: Resonance
+    m_GUID: 6b7502aab1754a159c57c648f86977da
   m_SendTarget: {fileID: 0}
   m_EnableWetMix: 0
   m_Bypass: 0

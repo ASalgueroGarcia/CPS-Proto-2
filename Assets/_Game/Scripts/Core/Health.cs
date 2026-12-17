@@ -35,10 +35,6 @@ public class Health : MonoBehaviour
     [SerializeField] private float fallThreshold = -5f;
     [SerializeField] private float checkInterval = 0.5f;
 
-    [Header("SFX")]
-    [SerializeField] private AudioClip hitImpactClip;
-    [SerializeField] private AudioClip deathClip;
-
     private bool isDying = false;
     // Set by RestoreHealth: this body carries HP over from an earlier room.
     private bool healthRestored;
@@ -48,6 +44,10 @@ public class Health : MonoBehaviour
     private float _invulnerableUntil = -1f;
     // State-driven invulnerability (dash, burrow): on for as long as the state lasts.
     private bool _isInvulnerableByState = false;
+
+    // The last hit that landed, for MergeSameFrameHits.
+    private int _lastHitFrame = -1;
+    private Vector3 _lastHitSource;
 
 #endregion
 #region Unity Lifecycle
@@ -90,6 +90,13 @@ public class Health : MonoBehaviour
     {
         if (IsInvulnerable || isDying) return;
 
+        if (MergeSameFrameHits)
+        {
+            if (_lastHitFrame == Time.frameCount && _lastHitSource == knockbackSource) return;
+            _lastHitFrame = Time.frameCount;
+            _lastHitSource = knockbackSource;
+        }
+
         SetHealth(_currentHealth - amount);
 
         OnDamageTaken?.Invoke(amount);
@@ -110,7 +117,7 @@ public class Health : MonoBehaviour
             Die();
         }
 
-        if (SoundManager.Instance != null && hitImpactClip != null) SoundManager.Instance.PlaySound(hitImpactClip);
+        Sfx.Play(HurtSound);
     }
 
     public void SetHealth(float amount)
@@ -210,6 +217,12 @@ public class Health : MonoBehaviour
     {
         _isInvulnerableByState = value;
     }
+
+    /// <summary>Ends the timed i-frames, for damage that a recent hit must not cancel (a pit fall).</summary>
+    public void ClearTimedInvulnerability()
+    {
+        _invulnerableUntil = -1f;
+    }
 #endregion
 #region Death
 
@@ -223,13 +236,23 @@ public class Health : MonoBehaviour
         OnDeath?.Invoke();
         Debug.Log($"{gameObject.name} has DIED!");
 
-        if (SoundManager.Instance != null && deathClip != null) SoundManager.Instance.PlaySound(deathClip);
+        Sfx.Play(DeathSound);
 
         Destroy(gameObject, 0.1f);
     }
 
 #endregion
 #region Properties
+
+    /// <summary>
+    /// For bodies made of several colliders (the Caterpillar): an area attack calls TakeDamage once per
+    /// collider, so only the first hit from one source in a frame counts.
+    /// </summary>
+    public bool MergeSameFrameHits { get; set; }
+
+    /// <summary>Sound library rows for this body, set by whoever owns it.</summary>
+    public SoundId HurtSound { get; set; }
+    public SoundId DeathSound { get; set; }
 
     public bool IsInvulnerable
     {

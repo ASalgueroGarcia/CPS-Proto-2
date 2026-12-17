@@ -1,0 +1,99 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 065a8964874fff348b717390efb21041, type: 3}
+  m_Name: Sarah
+  m_EditorClassIdentifier:
+  sounds:
+  - name: Sarah / Dash
+    clip: {fileID: 8300000, guid: 5f64b99294fc60e4fa76c13c6d982543, type: 3}
+    moreClips:
+    - {fileID: 8300000, guid: 2a288a98942cd8b49913f460917f3e84, type: 3}
+    - {fileID: 8300000, guid: d9fdaab828bf17e4f8c7e6cafcc5d8ab, type: 3}
+    id: 1
+    volume: 1
+    pitch: 1
+    loop: 0
+    randomizePitch: 1
+    pitchVariation: 0.1
+  - name: Sarah / Death
+    clip: {fileID: 0}
+    moreClips: []
+    id: 2
+    volume: 1
+    pitch: 1
+    loop: 0
+    randomizePitch: 0
+    pitchVariation: 0.1
+  - name: Sarah / Hurt
+    clip: {fileID: 8300000, guid: 3a7ea63d4a333e04db9353df6e076649, type: 3}
+    moreClips: []
+    id: 3
+    volume: 1
+    pitch: 1
+    loop: 0
+    randomizePitch: 0
+    pitchVariation: 0.1
+  - name: Sarah / Pick up item
+    clip: {fileID: 0}
+    moreClips: []
+    id: 4
+    volume: 1
+    pitch: 1
+    loop: 0
+    randomizePitch: 0
+    pitchVariation: 0.1
+  - name: Sarah / Run (loop)
+    clip: {fileID: 0}
+    moreClips: []
+    id: 5
+    volume: 1
+    pitch: 1
+    loop: 1
+    randomizePitch: 0
+    pitchVariation: 0.1
+  - name: Sarah / Scissors combo swing (hits 1 and 2)
+    clip: {fileID: 8300000, guid: 270b915a803d06c41b24817f2775a9d1, type: 3}
+    moreClips:
+    - {fileID: 8300000, guid: e63191143d3c0aa4a92b7b04d7ffa2da, type: 3}
+    id: 68
+    volume: 1
+    pitch: 1
+    loop: 0
+    randomizePitch: 1
+    pitchVariation: 0.1
+  - name: Sarah / Scissors combo finisher (hit 3)
+    clip: {fileID: 8300000, guid: 8f6f21b4a139f5e4e82235cc767516ce, type: 3}
+    moreClips: []
+    id: 69
+    volume: 1
+    pitch: 1
+    loop: 0
+    randomizePitch: 0
+    pitchVariation: 0.1
+  - name: Sarah / Scissors heavy (right click)
+    clip: {fileID: 0}
+    moreClips: []
+    id: 70
+    volume: 1
+    pitch: 1
+    loop: 0
+    randomizePitch: 0
+    pitchVariation: 0.1
+  - name: Sarah / Special ready
+    clip: {fileID: 0}
+    moreClips: []
+    id: 71
+    volume: 1
+    pitch: 1
+    loop: 0
+    randomizePitch: 0
+    pitchVariation: 0.1

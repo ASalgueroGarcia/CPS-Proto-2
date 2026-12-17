@@ -23,6 +23,11 @@ public class Enemy : MonoBehaviour
     [Header("State Tracker")]
     public EnemyState currentState = EnemyState.Patrol;
 
+    [Header("Coin Drop")]
+    [SerializeField] private GameObject coinPrefab;
+    [Min(1)] [SerializeField] private int baseCoinDropAmount = 1;
+    [Range(0f, 1f)] [SerializeField] private float baseCoinDropChance = 0.5f;
+
     public Health Health { get; private set; }
     public NavMeshAgent Agent { get; private set; }
     public Transform PlayerTransform { get; private set; }
@@ -32,11 +37,42 @@ public class Enemy : MonoBehaviour
     public Color OriginalColor { get; private set; }
     public EnemyVisualFeedback VisualFeedback { get; private set; }
     public float AttackStateProgress => attackStateMachine?.StateProgress ?? 0f;
+    public EnemyAttackStateMachine.State AttackPhase => attackStateMachine?.CurrentState ?? EnemyAttackStateMachine.State.Approaching;
 
     private float stateTimer;
     private bool isAware;
     private EnemyAttackStateMachine attackStateMachine;
     private IEnemyAttackStrategy attackStrategy;
+    private EnemySounds sounds;
+
+    private static float coinDropChanceBonus = 0f;
+    private static float ticketDropChance;
+    private static GameObject ticketDropPrefab;
+    private static bool hasTicketDropChanceOverride;
+
+    public static void SetEnemyCoinDropChance(float bonus)
+    {
+        coinDropChanceBonus += bonus;
+    }
+
+    public static void ResetEnemyCoinLoot()
+    {
+        coinDropChanceBonus = 0f;
+    }
+
+    public static void SetEnemyTicketDropChance(float dropChance, GameObject prefab)
+    {
+        ticketDropChance = Mathf.Clamp01(dropChance);
+        ticketDropPrefab = prefab;
+        hasTicketDropChanceOverride = true;
+    }
+
+    public static void ResetEnemyTicketLoot()
+    {
+        ticketDropChance = 0f;
+        ticketDropPrefab = null;
+        hasTicketDropChanceOverride = false;
+    }
 
     private void Awake()
     {
@@ -47,12 +83,22 @@ public class Enemy : MonoBehaviour
         VisualFeedback.Initialize(MeshRenderer);
         OriginalColor = VisualFeedback.BaseColor;
 
+        // Skeletal animation if the prefab has an Animator with a controller; silently inert otherwise.
+        gameObject.GetOrAddComponent<EnemyAnimatorDriver>().Initialize(this);
+
         attackStateMachine = new EnemyAttackStateMachine();
         ResolveAttackStrategy();
         ApplySettings();
 
         Health.OnDeath.AddListener(HandleDeath);
         Health.OnDamageTaken.AddListener(HandleDamageTaken);
+
+        if (attackStrategy is IEnemySoundProfile profile)
+        {
+            sounds = profile.Sounds;
+            Health.HurtSound = sounds.Hurt;
+            Health.DeathSound = sounds.Death;
+        }
 
         gameObject.GetOrAddComponent<EnemyUIAutoSetup>();
         if (launchSettings != null)
@@ -74,8 +120,9 @@ public class Enemy : MonoBehaviour
     }
     public void ApplySettings()
     {
-        Health.maxHealth = settings.maxHealth;
-        Health.currentHealth = settings.maxHealth;
+        float modifiedMaxHealth = settings.maxHealth * EnemyHealthModifier.m;
+        Health.maxHealth = modifiedMaxHealth;
+        Health.currentHealth = modifiedMaxHealth;
         Agent.speed = settings.speed;
 
         float executeDuration = attackStrategy?.ExecutingDuration ?? 0f;
@@ -108,8 +155,34 @@ public class Enemy : MonoBehaviour
         GetNewPatrolTarget();
     }
 
+    private void UpdateSoundLoops()
+    {
+        bool moving = Agent != null && Agent.enabled && Agent.velocity.sqrMagnitude > 0.05f;
+        bool walking = moving && currentState == EnemyState.Patrol;
+        bool chasing = moving && currentState == EnemyState.Attack;
+
+        // One clip may serve both (the Caterpillar's worming).
+        if (sounds.Walk == sounds.Chase) Sfx.Loop(this, sounds.Walk, walking || chasing);
+        else
+        {
+            Sfx.Loop(this, sounds.Walk, walking);
+            Sfx.Loop(this, sounds.Chase, chasing);
+        }
+
+        Sfx.Loop(this, sounds.Idle, true);
+    }
+
+    private void OnDisable()
+    {
+        Sfx.Loop(this, sounds.Walk, false);
+        Sfx.Loop(this, sounds.Chase, false);
+        Sfx.Loop(this, sounds.Idle, false);
+    }
+
     private void Update()
     {
+        UpdateSoundLoops();
+
         if (PlayerTransform == null || !PlayerTransform.gameObject.activeInHierarchy)
         {
             GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
@@ -278,8 +351,48 @@ public class Enemy : MonoBehaviour
 
     private void HandleDeath()
     {
+        DropCoins();
+        DropTickets();
         Debug.Log($"{gameObject.name} killed.");
         Destroy(gameObject, 0.1f);
+    }
+
+    private void DropCoins()
+    {
+        if (coinPrefab == null)return;
+
+        float dropChance = Mathf.Clamp01(baseCoinDropChance + coinDropChanceBonus);
+        if (Random.value > dropChance)
+        {
+            return;
+        }
+
+        int amount = baseCoinDropAmount;
+        for (int i = 0; i < amount; i++)
+        {
+            Vector3 offset = Random.insideUnitSphere * 0.5f;
+            offset.y = Mathf.Abs(offset.y);
+            Instantiate(coinPrefab, transform.position + offset, Quaternion.identity);
+        }
+    }
+
+    private void DropTickets()
+    {
+        if (!hasTicketDropChanceOverride)
+            return;
+
+        if (ticketDropPrefab == null)
+        {
+            Debug.LogWarning($"[{name}] Ticket drop is enabled, but no ticket prefab is assigned.", this);
+            return;
+        }
+
+        if (Random.value > ticketDropChance)
+            return;
+
+        Vector3 offset = Random.insideUnitSphere * 0.5f;
+        offset.y = Mathf.Abs(offset.y);
+        Instantiate(ticketDropPrefab, transform.position + offset, Quaternion.identity);
     }
 
     private void HandleDamageTaken(float damageAmount)

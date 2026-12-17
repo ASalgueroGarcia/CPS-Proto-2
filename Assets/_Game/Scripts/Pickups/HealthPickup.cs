@@ -18,6 +18,7 @@ public class HealthPickup : MonoBehaviour
         if (other.CompareTag("Player") && PlayerStatsManager.Instance != null)
         {
             PlayerStatsManager.Instance.Heal(healAmount);
+            Sfx.Play(SoundId.PlayerPickUp);
             OnCollected?.Invoke();
             Destroy(gameObject);
         }

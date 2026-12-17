@@ -65,9 +65,8 @@ public class ActPoster : MonoBehaviour
 
     private static bool InteractPressed()
     {
-        Keyboard keyboard = Keyboard.current;
         Gamepad gamepad = Gamepad.current;
-        return (keyboard != null && keyboard.eKey.wasPressedThisFrame)
+        return InteractKey.WasPressedThisFrame()
                || (gamepad != null && gamepad.buttonNorth.wasPressedThisFrame);
     }
 

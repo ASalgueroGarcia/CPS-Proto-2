@@ -1,8 +1,10 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-public class CardChargeAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler
+public class CardChargeAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySoundProfile
 {
+    public EnemySounds Sounds => new EnemySounds(SoundId.CardHit, SoundId.CardDeath, SoundId.CardWalk, SoundId.CardRun);
+
     private static readonly Color BiteColor = new Color(1f, 0.5f, 0f);
 
     [Header("Charge Settings")]
@@ -91,8 +93,11 @@ public class CardChargeAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttac
         if (distanceToPlayer <= biteRange)
         {
             biteStarted = true;
+            Sfx.Play(SoundId.CardChomp);
             owner.Agent.ResetPath();
-            owner.PlayerHealth?.TakeDamage(owner.Settings.damage, owner.transform.position);
+            owner.PlayerHealth?.TakeDamage(
+                owner.Settings.damage * EnemyDamageModifier.m,
+                owner.transform.position);
             SetBiteVisual();
             executionComplete = true;
             return;

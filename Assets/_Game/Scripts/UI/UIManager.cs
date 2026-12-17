@@ -13,7 +13,8 @@ public class UIManager : MonoBehaviour
     [SerializeField] private GameObject pausePanel;
     [SerializeField] private InputActionReference pauseAction;
     [SerializeField] private Button inGamePauseButton;
-    [SerializeField] private Button returnToMapBtn;
+    [Tooltip("ISettingsView opened by the pause menu's Options button.")]
+    [SerializeField] private MonoBehaviour settingsView;
 
     [Header("PLAYER UI")]
     [SerializeField] private TextMeshProUGUI healthText;
@@ -22,6 +23,7 @@ public class UIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI specialCDText;
     [SerializeField] private TextMeshProUGUI comboText;
     [SerializeField] private TextMeshProUGUI coinsText;
+    [SerializeField] private TextMeshProUGUI playerTicketsText;
     [SerializeField] private TextMeshProUGUI inventoryText;
     [SerializeField] private Slider playerHealthSlider;
     [SerializeField] private Image healthBar;
@@ -30,7 +32,6 @@ public class UIManager : MonoBehaviour
     [SerializeField] private GameObject attackPrompt;
     [SerializeField] private Color specialCoolingColor = new Color(0.86f, 0.86f, 0.86f);
     [SerializeField] private Color specialReadyColor = new Color(0.98f, 0.78f, 0.3f);
-    [SerializeField] private AudioClip specialReadyClip;
     
     [Header("CANVAS REFERENCES")]
     [SerializeField] private GameObject playerUICanvas;
@@ -39,6 +40,8 @@ public class UIManager : MonoBehaviour
     [SerializeField] private GameObject eolCanvas;
     
     private bool _isPaused = false;
+    private SettingsPresenter settingsPresenter;
+    private bool settingsOpen;
     private Health _playerHealth;
     private PlayerStatsManager _playerStats;
     private Player _playerFsm;
@@ -48,6 +51,8 @@ public class UIManager : MonoBehaviour
     private GameObject _lastPauseSelection;
 
     public static UIManager Instance => _instance;
+    public bool IsPaused => _isPaused;
+    public bool IsSettingsOpen => settingsOpen;
 
     private void Awake()
     {
@@ -198,7 +203,7 @@ public class UIManager : MonoBehaviour
 
         // Try to find missing references in children
         if (playerHealthSlider == null) playerHealthSlider = GetComponentInChildren<Slider>(true);
-        if (healthText == null || speedText == null || damageText == null || specialCDText == null || comboText == null || coinsText == null || inventoryText == null)
+        if (healthText == null || speedText == null || damageText == null || specialCDText == null || comboText == null || coinsText == null || playerTicketsText == null || inventoryText == null)
         {
             TextMeshProUGUI[] allTexts = GetComponentsInChildren<TextMeshProUGUI>(true);
             foreach (var txt in allTexts)
@@ -209,6 +214,12 @@ public class UIManager : MonoBehaviour
                 if (specialCDText == null && txt.name.Contains("Special", System.StringComparison.OrdinalIgnoreCase)) specialCDText = txt;
                 if (comboText == null && txt.name.Contains("Combo", System.StringComparison.OrdinalIgnoreCase)) comboText = txt;
                 if (coinsText == null && txt.name.Contains("Coin", System.StringComparison.OrdinalIgnoreCase)) coinsText = txt;
+                if (playerTicketsText == null &&
+                    (txt.name.Contains("PlayerTickets", System.StringComparison.OrdinalIgnoreCase) ||
+                     txt.name.Contains("PlayerTikets", System.StringComparison.OrdinalIgnoreCase)))
+                {
+                    playerTicketsText = txt;
+                }
                 if (inventoryText == null && (txt.name.Contains("Inventory", System.StringComparison.OrdinalIgnoreCase) || txt.name.Contains("Item", System.StringComparison.OrdinalIgnoreCase))) inventoryText = txt;
             }
         }
@@ -295,6 +306,9 @@ public class UIManager : MonoBehaviour
         {
             _playerHealth.OnHealthChanged.RemoveListener(OnPlayerHealthChanged);
         }
+
+        settingsPresenter?.Dispose();
+        settingsPresenter = null;
     }
 
     private void OnPausePressed(InputAction.CallbackContext context)
@@ -302,6 +316,9 @@ public class UIManager : MonoBehaviour
         // The title screen has nothing to pause - there Esc is the menus' "back" (Cancel). A lobby in
         // the same scene has a player, so pausing keeps working there.
         if (SceneManager.GetActiveScene().name == "MainMenu" && GameObject.FindWithTag("Player") == null) return;
+
+        // With the settings open, Esc is their Back (Cancel), not Resume.
+        if (settingsOpen) return;
 
         // Esc is also the UI Cancel: in the shop it closes the shop (as B does), it doesn't pause over it.
         if (!_isPaused && ShopManager.Open != null && context.control != null && context.control.device is Keyboard)
@@ -353,6 +370,11 @@ public class UIManager : MonoBehaviour
             _playerStats = FindFirstObjectByType<PlayerStatsManager>();
         }
 
+        if (_playerStats == null)
+        {
+            _playerStats = PlayerStatsManager.Instance;
+        }
+
         if (_playerFsm != null)
         {
             if (speedText != null)
@@ -399,12 +421,25 @@ public class UIManager : MonoBehaviour
                 inventoryText.text = itemNames;
             }
         }
+
+        if (playerTicketsText != null)
+        {
+            int savedTickets = Services.Save != null && Services.Save.HasActiveSlot
+                ? Services.Save.Data.tickets
+                : 0;
+            int pendingTickets = Services.Run != null && Services.Run.IsActive
+                ? Services.Run.PendingTickets
+                : 0;
+            playerTicketsText.text = $"Tickets: {savedTickets + pendingTickets}";
+        }
     }
 
     // The D-pad's automatic navigation also finds the buttons behind the pause menu (the shop, the map
     // nodes), and A on one of them would buy or enter a room while paused. Bring focus back to the menu.
     private void KeepPauseFocus()
     {
+        if (settingsOpen) return;
+
         EventSystem events = EventSystem.current;
         if (events == null || pausePanel == null || !pausePanel.activeInHierarchy) return;
 
@@ -445,10 +480,7 @@ public class UIManager : MonoBehaviour
             specialCDText.text = cooling ? $"{remaining:F1}s" : "READY";
         }
 
-        if (_specialWasCooling && !cooling && specialReadyClip != null && SoundManager.Instance != null)
-        {
-            SoundManager.Instance.PlaySound(specialReadyClip);
-        }
+        if (_specialWasCooling && !cooling) Sfx.Play(SoundId.PlayerSpecialReady);
 
         _specialWasCooling = cooling;
     }
@@ -491,8 +523,6 @@ public class UIManager : MonoBehaviour
 
     public void Pause()
     {
-        if (returnToMapBtn != null) returnToMapBtn.gameObject.SetActive(SceneManager.GetActiveScene().name != "MainMenu");
-
         if (pausePanel != null){
             pausePanel.SetActive(true);
         }
@@ -506,7 +536,14 @@ public class UIManager : MonoBehaviour
 
     private static void SetPauseNoise(bool on)
     {
-        if (AudioManager.Instance != null) AudioManager.Instance.SetPauseNoise(on);
+        if (SoundManager.Instance != null)
+        {
+            SoundManager.Instance.SetPauseNoise(on);
+        }
+        else if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SetPauseNoise(on);
+        }
     }
 
     public void Resume()
@@ -522,15 +559,47 @@ public class UIManager : MonoBehaviour
         _isPaused = false;
         Player.IsPaused = false;
         SetPauseNoise(false);
+
+        // Resumed from outside (a room load) with the settings still open: put them away.
+        if (settingsOpen && settingsView is ISettingsView view)
+        {
+            settingsOpen = false;
+            view.Hide();
+        }
     }
 
-    public void ReturnToMap()
+    /// <summary>Pause menu "Options": opens the settings menu over the pause menu. Back returns to it.</summary>
+    public void OpenSettings()
     {
+        if (settingsOpen || !(settingsView is ISettingsView view) || Services.Settings == null)
+            return;
+
+        settingsPresenter ??= new SettingsPresenter(view, Services.Settings);
+        settingsOpen = true;
+        EventSystem events = EventSystem.current;
+        GameObject pressed = events != null ? events.currentSelectedGameObject : null;
+        settingsPresenter.Open(() =>
+        {
+            settingsOpen = false;
+            if (events != null && pressed != null && pressed.activeInHierarchy)
+            {
+                events.SetSelectedGameObject(pressed);
+            }
+        });
+    }
+
+    /// <summary>Pause menu "Main Menu": abandons the active run and returns to the title screen.</summary>
+    public void ReturnToMainMenu()
+    {
+        if (Services.Flow != null)
+        {
+            Services.Flow.EnterMainMenu();
+            return;
+        }
+
+        Resume();
         Time.timeScale = 1f;
-        _isPaused = false;
-        Player.IsPaused = false;
-        SetPauseNoise(false);
-        if (SceneController.Instance != null) SceneController.Instance.UnloadLevel();
+        SceneManager.LoadScene("MainMenu");
     }
 
     public void ShowDeathScreen()
