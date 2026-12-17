@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 
-public class UIManager : MonoBehaviour
+public class UIManager : MonoBehaviour, ILateSpawnedManager
 {
     [Header("PAUSE MENU")]
     [SerializeField] private GameObject pausePanel;
@@ -84,6 +84,9 @@ public class UIManager : MonoBehaviour
     {
         RefreshHUDVisibility();
     }
+
+    // Spawned by ManagerBootstrapper after the first scene loaded: bind to that scene now.
+    public void OnSpawnedIntoLoadedScene(Scene scene) => OnSceneLoaded(scene, LoadSceneMode.Single);
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
