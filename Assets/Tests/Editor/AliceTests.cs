@@ -356,6 +356,7 @@ public class AliceTests
         Assert.AreEqual(100f, settings.maxHealth);
         Assert.AreEqual(0.5f, settings.stage2HealthRatio);
         Assert.AreEqual(5f, settings.bodySlamDamage);
+        Assert.Less(settings.stoppingDistance, settings.bodySlamRadius, "stoppingDistance must be strictly inside bodySlamRadius so Body Slam connects while moving.");
         Assert.AreEqual(10f, settings.scytheDamage);
         Assert.AreEqual(180f, settings.scytheArcDegrees);
         Assert.AreEqual(5f, settings.teaGunDamage);

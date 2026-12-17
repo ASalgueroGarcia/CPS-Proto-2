@@ -49,9 +49,9 @@ public sealed class AliceSettings : ScriptableObject
     public float stage1MoveSpeed = 14.5f;
     [Min(0.5f), Tooltip("Stage 2 chase speed.")]
     public float stage2MoveSpeed = 17f;
-    [Min(0.2f)] public float stoppingDistance = 1.6f;
+    [Min(0.2f)] public float stoppingDistance = 0.9f;
     [Min(0f)] public float bodySlamDamage = 5f;
-    [Min(0.2f)] public float bodySlamRadius = 1.25f;
+    [Min(0.2f)] public float bodySlamRadius = 1.5f;
     [Min(0.1f)] public float bodySlamHitCooldown = 0.65f;
 
     [Header("Scythe (Light Attack — Stage 1 & 2)")]

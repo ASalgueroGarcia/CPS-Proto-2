@@ -147,8 +147,16 @@ public sealed class AliceStateMachine
     public void NotifyDamageTaken(float amount)
     {
         if (amount <= 0f) return;
-        if (Phase == AlicePhase.SlammingAttack)
+        if (Phase == AlicePhase.SlammingAttack && SubPhase == AliceAttackSubPhase.Recovery)
             _slamWindowDamageTaken += amount;
+    }
+
+    public AliceEventFlags ForceKill()
+    {
+        if (Phase == AlicePhase.Dead) return AliceEventFlags.None;
+        Phase = AlicePhase.Dead;
+        SubPhase = AliceAttackSubPhase.None;
+        return AliceEventFlags.Died;
     }
 
     public void ForceEnterSummonCheckForTest()

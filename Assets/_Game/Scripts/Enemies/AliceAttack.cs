@@ -24,6 +24,7 @@ public sealed class AliceAttack : MonoBehaviour,
     private readonly List<Health> aliveSummons = new List<Health>();
     private readonly List<AliceSummonSpec> cachedPoolSpecs = new List<AliceSummonSpec>();
     private readonly Collider[] overlapBuffer = new Collider[32];
+    private readonly RaycastHit[] raycastBuffer = new RaycastHit[16];
 
     private AliceStateMachine stateMachine;
     private Health health;
@@ -31,6 +32,7 @@ public sealed class AliceAttack : MonoBehaviour,
     private Collider[] ownColliders;
 
     private bool initialized;
+    private bool createdRuntimeSettings;
     private bool isDead;
     private bool hasSlamImpactSoundPlayed;
     private float nextBodySlamTime;
@@ -62,9 +64,27 @@ public sealed class AliceAttack : MonoBehaviour,
 
     public void Configure(AliceSettings customSettings)
     {
+        if (createdRuntimeSettings && settings != null && settings != customSettings)
+        {
+            if (Application.isPlaying) Destroy(settings);
+            else DestroyImmediate(settings);
+            createdRuntimeSettings = false;
+        }
         settings = customSettings;
         initialized = false;
         Initialize();
+    }
+
+    private void OnDestroy()
+    {
+        SubscribeHealth(false);
+        if (createdRuntimeSettings && settings != null)
+        {
+            if (Application.isPlaying) Destroy(settings);
+            else DestroyImmediate(settings);
+            settings = null;
+            createdRuntimeSettings = false;
+        }
     }
 
     private void Awake()
@@ -89,7 +109,11 @@ public sealed class AliceAttack : MonoBehaviour,
         if (initialized) return;
         initialized = true;
 
-        if (settings == null) settings = ScriptableObject.CreateInstance<AliceSettings>();
+        if (settings == null)
+        {
+            settings = ScriptableObject.CreateInstance<AliceSettings>();
+            createdRuntimeSettings = true;
+        }
         if (visualTelegraphs == null) visualTelegraphs = GetComponent<AliceVisualTelegraphs>();
         if (navAgent == null) navAgent = GetComponent<NavMeshAgent>();
         if (health == null) health = GetComponent<Health>();
@@ -98,9 +122,16 @@ public sealed class AliceAttack : MonoBehaviour,
 
         stateMachine = new AliceStateMachine(settings.ToStateMachineConfig());
 
-        if (health != null && Mathf.Abs(health.maxHealth - settings.maxHealth) > 0.01f)
+        if (navAgent != null)
         {
-            health.SetMaxHealth(settings.maxHealth);
+            navAgent.stoppingDistance = settings.stoppingDistance;
+            navAgent.angularSpeed = settings.rotationSpeedDegPerSec;
+        }
+
+        float expectedMaxHp = settings.maxHealth * EnemyHealthModifier.m;
+        if (health != null && Mathf.Abs(health.maxHealth - expectedMaxHp) > 0.01f)
+        {
+            health.SetMaxHealth(expectedMaxHp);
             health.ResetHealth();
         }
 
@@ -156,7 +187,7 @@ public sealed class AliceAttack : MonoBehaviour,
         float flatDist = flatDelta.magnitude;
 
         bool inSight = flatDist <= settings.detectionRange;
-        bool hasLos = HasLineOfSightTo(playerPosition);
+        bool hasLos = stateMachine.Phase == AlicePhase.Seeking && HasLineOfSightTo(playerPosition);
 
         bool arrivedTeleport = false;
         if (stateMachine.Phase == AlicePhase.Teleporting && stateMachine.SubPhase == AliceAttackSubPhase.BurrowMoving)
@@ -260,6 +291,11 @@ public sealed class AliceAttack : MonoBehaviour,
         {
             if (health != null) health.SetStateInvulnerability(true);
             teleportDestination = FindBestTeleportDestination(playerPosition);
+            if (navAgent != null)
+            {
+                navAgent.stoppingDistance = 0f;
+                navAgent.autoBraking = false;
+            }
             SetAgentDestination(teleportDestination, settings.teleportMoveSpeed);
             Sfx.Play(SoundId.AliceFloorboards);
         }
@@ -267,6 +303,11 @@ public sealed class AliceAttack : MonoBehaviour,
         if ((events & AliceEventFlags.StartedTeleportEmerge) != 0)
         {
             if (health != null) health.SetStateInvulnerability(false);
+            if (navAgent != null)
+            {
+                navAgent.stoppingDistance = settings.stoppingDistance;
+                navAgent.autoBraking = true;
+            }
             StopAgent();
             Sfx.Play(SoundId.AliceFloorboards);
         }
@@ -309,7 +350,8 @@ public sealed class AliceAttack : MonoBehaviour,
                     StopAgent();
                     FaceDirection(toPlayer, deltaTime);
                 }
-                TryBodySlamContact(playerPosition, playerHealth, isMovingLoop);
+                bool isMovingBody = isMovingLoop || (navAgent != null && navAgent.velocity.sqrMagnitude > 0.25f);
+                TryBodySlamContact(playerPosition, playerHealth, isMovingBody);
                 break;
 
             case AlicePhase.ScytheAttack:
@@ -323,7 +365,7 @@ public sealed class AliceAttack : MonoBehaviour,
                 break;
 
             case AlicePhase.SlammingAttack:
-                UpdateSlamBehavior(playerPosition, deltaTime, playerHealth);
+                UpdateSlamBehavior(playerPosition, deltaTime);
                 break;
 
             case AlicePhase.StageTransition:
@@ -370,7 +412,7 @@ public sealed class AliceAttack : MonoBehaviour,
         else if (sub == AliceAttackSubPhase.Active)
         {
             if (settings.scytheLungeSpeed > 0f)
-                MoveStepRaw(scytheAimForward * (settings.scytheLungeSpeed * deltaTime));
+                MoveStepSafe(scytheAimForward * (settings.scytheLungeSpeed * deltaTime));
             FaceDirection(scytheAimForward, deltaTime, 18f);
             if (visualTelegraphs != null)
                 visualTelegraphs.ShowScytheTelegraph(scytheAimForward, settings.scytheRange, settings.scytheArcDegrees, 1f, true);
@@ -409,13 +451,12 @@ public sealed class AliceAttack : MonoBehaviour,
         }
     }
 
-    private void UpdateSlamBehavior(Vector3 playerPosition, float deltaTime, Health playerHealth)
+    private void UpdateSlamBehavior(Vector3 playerPosition, float deltaTime)
     {
         if (stateMachine.SubPhase == AliceAttackSubPhase.Anticipation)
         {
             MoveToward(playerPosition, settings.slamChargeSpeed, deltaTime);
             FaceDirection(playerPosition - transform.position, deltaTime, 10f);
-            TryBodySlamContact(playerPosition, playerHealth, true);
             if (visualTelegraphs != null)
                 visualTelegraphs.ShowSlamTelegraph(transform.position, settings.slamAoERadius, stateMachine.SubPhaseNormalized);
         }
@@ -500,17 +541,17 @@ public sealed class AliceAttack : MonoBehaviour,
         flatAim.Normalize();
 
         distance = settings.teaGunReach;
-        RaycastHit[] hits = Physics.RaycastAll(origin, flatAim, settings.teaGunReach, ~0, QueryTriggerInteraction.Ignore);
+        int hitCount = Physics.RaycastNonAlloc(origin, flatAim, raycastBuffer, settings.teaGunReach, ~0, QueryTriggerInteraction.Ignore);
         float closestWall = settings.teaGunReach;
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < hitCount; i++)
         {
-            Collider c = hits[i].collider;
+            Collider c = raycastBuffer[i].collider;
             if (c == null || IsOwnCollider(c)) continue;
             if (c.GetComponentInParent<Player>() != null) continue;
             if (c.GetComponentInParent<Enemy>() != null) continue;
 
-            if (hits[i].distance < closestWall)
-                closestWall = hits[i].distance;
+            if (raycastBuffer[i].distance < closestWall)
+                closestWall = raycastBuffer[i].distance;
         }
 
         distance = closestWall;
@@ -579,6 +620,8 @@ public sealed class AliceAttack : MonoBehaviour,
 
             Vector3 spawnPos = FindSafeSpawnNear(transform.position, settings.summonSpawnMinRadius, settings.summonSpawnMaxRadius);
             GameObject spawned = Instantiate(prefab, spawnPos, Quaternion.identity, transform.parent);
+            NavMeshAgent minionAgent = spawned.GetComponent<NavMeshAgent>();
+            if (minionAgent != null && minionAgent.isOnNavMesh) minionAgent.Warp(spawnPos);
             Health h = spawned.GetComponent<Health>();
             if (h != null) aliveSummons.Add(h);
             OnEnemySpawned?.Invoke(spawned);
@@ -591,9 +634,9 @@ public sealed class AliceAttack : MonoBehaviour,
         float bestDistSq = -1f;
         float radius = settings.teleportSearchRadius;
 
-        for (int ring = 0; ring < 2; ring++)
+        for (int ring = 0; ring < 3; ring++)
         {
-            float r = ring == 0 ? radius * 0.95f : radius * 0.65f;
+            float r = ring == 0 ? radius * 0.95f : ring == 1 ? radius * 0.65f : radius * 0.35f;
             for (int i = 0; i < 16; i++)
             {
                 float angle = (i / 16f) * Mathf.PI * 2f;
@@ -640,7 +683,7 @@ public sealed class AliceAttack : MonoBehaviour,
             if (c.GetComponentInParent<Player>() != null) continue;
             if (c.GetComponentInParent<Enemy>() != null) continue;
             if (c.gameObject.layer == groundLayer || c.CompareTag("Ground")) continue;
-            if (c.GetComponentInParent<IPit>() != null) return false;
+            if (c.GetComponentInParent<IPit>() != null || c.GetComponentInParent<IExplosive>() != null) return false;
 
             if (!c.isTrigger)
             {
@@ -649,8 +692,13 @@ public sealed class AliceAttack : MonoBehaviour,
             }
             else
             {
-                string n = c.name.ToLowerInvariant();
-                if (n.Contains("spike") || n.Contains("trap") || n.Contains("pit") || n.Contains("fire") || n.Contains("hazard") || n.Contains("bomb"))
+                string n = c.name;
+                if (n.IndexOf("spike", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("trap", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("pit", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("fire", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("hazard", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("bomb", StringComparison.OrdinalIgnoreCase) >= 0)
                     return false;
             }
         }
@@ -686,10 +734,10 @@ public sealed class AliceAttack : MonoBehaviour,
         float dist = dir.magnitude;
         if (dist < 0.05f) return true;
 
-        RaycastHit[] hits = Physics.RaycastAll(origin, dir / dist, dist, ~0, QueryTriggerInteraction.Ignore);
-        for (int i = 0; i < hits.Length; i++)
+        int hitCount = Physics.RaycastNonAlloc(origin, dir / dist, raycastBuffer, dist, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hitCount; i++)
         {
-            Collider c = hits[i].collider;
+            Collider c = raycastBuffer[i].collider;
             if (c == null || IsOwnCollider(c)) continue;
             if (c.GetComponentInParent<Player>() != null) continue;
             if (c.GetComponentInParent<Enemy>() != null) continue;
@@ -719,7 +767,7 @@ public sealed class AliceAttack : MonoBehaviour,
         else
         {
             Vector3 dir = FlatDirection(transform.position, destination);
-            MoveStepRaw(dir * (speed * deltaTime));
+            MoveStepSafe(dir * (speed * deltaTime));
             FaceDirection(dir, deltaTime);
         }
     }
@@ -743,9 +791,29 @@ public sealed class AliceAttack : MonoBehaviour,
         }
     }
 
-    private void MoveStepRaw(Vector3 delta)
+    private void MoveStepSafe(Vector3 delta)
     {
         delta.y = 0f;
+        float stepDist = delta.magnitude;
+        if (stepDist < 0.0001f) return;
+
+        if (navAgent != null && navAgent.enabled && navAgent.isOnNavMesh)
+        {
+            if (NavMesh.Raycast(transform.position, transform.position + delta, out NavMeshHit navHit, NavMesh.AllAreas))
+                delta = delta.normalized * Mathf.Max(0f, navHit.distance - 0.1f);
+            navAgent.Move(delta);
+            return;
+        }
+
+        int hitCount = Physics.RaycastNonAlloc(transform.position + Vector3.up * 0.8f, delta / stepDist, raycastBuffer, stepDist + 0.35f, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hitCount; i++)
+        {
+            Collider c = raycastBuffer[i].collider;
+            if (c == null || IsOwnCollider(c)) continue;
+            if (c.GetComponentInParent<Player>() != null || c.GetComponentInParent<Enemy>() != null) continue;
+            return;
+        }
+
         transform.position += delta;
     }
 
@@ -810,6 +878,7 @@ public sealed class AliceAttack : MonoBehaviour,
     {
         if (isDead) return;
         isDead = true;
+        if (stateMachine != null) stateMachine.ForceKill();
         StopAgent();
         Sfx.Loop(this, SoundId.AliceRun, false);
         if (visualTelegraphs != null) visualTelegraphs.HideAllCombatTelegraphs();

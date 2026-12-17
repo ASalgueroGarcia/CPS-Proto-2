@@ -28,6 +28,7 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int ColorId = Shader.PropertyToID("_Color");
 
+    private readonly System.Collections.Generic.List<Mesh> createdMeshes = new System.Collections.Generic.List<Mesh>();
     private GameObject scytheTelegraphGo;
     private Material scytheMat;
     private GameObject slamOuterGo;
@@ -100,6 +101,27 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
 
         CreateTeaGunVisuals();
         HideAllCombatTelegraphs();
+    }
+
+    private void OnDestroy()
+    {
+        DestroyRuntimeObject(scytheMat);
+        DestroyRuntimeObject(slamOuterMat);
+        DestroyRuntimeObject(slamFillMat);
+        DestroyRuntimeObject(bodySlamMat);
+        DestroyRuntimeObject(shockwaveMat);
+        DestroyRuntimeObject(burrowMat);
+        DestroyRuntimeObject(teaGunMat);
+        for (int i = 0; i < createdMeshes.Count; i++)
+            DestroyRuntimeObject(createdMeshes[i]);
+        createdMeshes.Clear();
+    }
+
+    private static void DestroyRuntimeObject(Object obj)
+    {
+        if (obj == null) return;
+        if (Application.isPlaying) Destroy(obj);
+        else DestroyImmediate(obj);
     }
 
     public Vector3 GetMuzzleWorldPosition()
@@ -439,6 +461,7 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
 
     private GameObject CreateFlatMeshObject(string name, Mesh mesh, Color color, out Material mat)
     {
+        if (mesh != null) createdMeshes.Add(mesh);
         GameObject go = new GameObject(name);
         go.transform.SetParent(transform, false);
         MeshFilter mf = go.AddComponent<MeshFilter>();
