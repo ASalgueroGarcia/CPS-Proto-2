@@ -118,6 +118,28 @@ public class AliceTests
         Assert.IsTrue((eFar & AliceEventFlags.StartedTeaGunAnticipation) != 0);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TeaGun_CloseTargetStartsFullScytheWarning(bool firing)
+    {
+        var cfg = MakeConfig();
+        var sm = AdvanceToStage1Seeking(cfg);
+        sm.Tick(Input(0.05f, distance: 7f));
+        if (firing) sm.Tick(Input(cfg.teaGunAnticipation, distance: 7f));
+        sm.Tick(Input(0.05f, distance: 2f, hasLos: false));
+        Assert.AreEqual(AlicePhase.TeaGunAttack, sm.Phase);
+        Assert.AreEqual(AliceEventFlags.StartedScytheAnticipation, sm.Tick(Input(0.05f, distance: 2f)));
+        Assert.AreEqual(AliceAttackSubPhase.Anticipation, sm.SubPhase);
+        Assert.AreEqual(AliceEventFlags.None, sm.Tick(Input(cfg.scytheAnticipation - 0.05f, distance: 2f)));
+        Assert.AreEqual(AliceEventFlags.ExecutedScytheSwing, sm.Tick(Input(0.06f, distance: 2f)));
+        sm.Tick(Input(cfg.scytheSwingDuration));
+        sm.Tick(Input(cfg.scytheRecovery));
+        sm.Tick(Input(0.05f, distance: 2f));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase, "Do not start a beam at melee range during scythe cooldown.");
+        sm.Tick(Input(0.05f, distance: 7f));
+        Assert.AreEqual(firing ? AlicePhase.Seeking : AlicePhase.TeaGunAttack, sm.Phase);
+    }
+
     [Test]
     public void TeaGun_FiresFor5SecondsWith2SecondTicks_ThenRechargesFor5Seconds()
     {
@@ -349,11 +371,11 @@ public class AliceTests
     }
 
     [Test]
-    public void AliceSettingsAsset_MatchesGddDefaultsAndExcludesMiniBosses()
+    public void AliceSettingsAsset_MatchesPlaytestTuningAndExcludesMiniBosses()
     {
         var settings = AssetDatabase.LoadAssetAtPath<AliceSettings>("Assets/_Game/Data/Enemies/AliceSettings.asset");
         Assert.IsNotNull(settings, "AliceSettings.asset must exist.");
-        Assert.AreEqual(100f, settings.maxHealth);
+        Assert.AreEqual(150f, settings.maxHealth);
         Assert.AreEqual(0.5f, settings.stage2HealthRatio);
         Assert.AreEqual(5f, settings.bodySlamDamage);
         Assert.Less(settings.stoppingDistance, settings.bodySlamRadius, "stoppingDistance must be strictly inside bodySlamRadius so Body Slam connects while moving.");

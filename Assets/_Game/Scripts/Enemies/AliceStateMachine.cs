@@ -213,7 +213,7 @@ public sealed class AliceStateMachine
             case AlicePhase.ScytheAttack:
                 return TickScytheAttack(dt);
             case AlicePhase.TeaGunAttack:
-                return TickTeaGunAttack(dt);
+                return TickTeaGunAttack(dt, input);
             case AlicePhase.SlammingAttack:
                 return TickSlammingAttack(dt);
             case AlicePhase.Teleporting:
@@ -405,16 +405,11 @@ public sealed class AliceStateMachine
             return AliceEventFlags.None;
 
         if (input.distanceToPlayer <= _config.scytheRange && _scytheCooldownRemaining <= 0f)
-        {
-            Phase = AlicePhase.ScytheAttack;
-            SubPhase = AliceAttackSubPhase.Anticipation;
-            _subPhaseTimer = 0f;
-            return AliceEventFlags.StartedScytheAnticipation;
-        }
+            return BeginScythe();
 
         if (Stage == AliceStage.Stage1)
         {
-            if (input.distanceToPlayer <= _config.teaGunReach && _teaGunCooldownRemaining <= 0f)
+            if (input.distanceToPlayer > _config.scytheRange && input.distanceToPlayer <= _config.teaGunReach && _teaGunCooldownRemaining <= 0f)
             {
                 Phase = AlicePhase.TeaGunAttack;
                 SubPhase = AliceAttackSubPhase.Anticipation;
@@ -469,8 +464,23 @@ public sealed class AliceStateMachine
         return AliceEventFlags.None;
     }
 
-    private AliceEventFlags TickTeaGunAttack(float dt)
+    private AliceEventFlags BeginScythe()
     {
+        Phase = AlicePhase.ScytheAttack;
+        SubPhase = AliceAttackSubPhase.Anticipation;
+        _subPhaseTimer = 0f;
+        return AliceEventFlags.StartedScytheAnticipation;
+    }
+
+    private AliceEventFlags TickTeaGunAttack(float dt, in AliceTickInput input)
+    {
+        // A close target interrupts the beam, never the scythe warning.
+        if (input.hasLineOfSight && input.distanceToPlayer <= _config.scytheRange && _scytheCooldownRemaining <= 0f)
+        {
+            if (SubPhase == AliceAttackSubPhase.Active)
+                _teaGunCooldownRemaining = _config.teaGunRecharge;
+            return BeginScythe();
+        }
         _subPhaseTimer += dt;
         switch (SubPhase)
         {

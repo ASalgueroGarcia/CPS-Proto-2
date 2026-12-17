@@ -77,6 +77,7 @@ public sealed class AliceSettings : ScriptableObject
     [Min(0.05f)] public float teaGunBeamRadius = 0.35f;
 
     [Header("Slamming (Stage 2 Heavy Attack)")]
+    [Min(0f)] public float slamLeadTime;
     [Min(0f)] public float slamDamage = 20f;
     [Min(1f), Tooltip("Charge speed during the 1s Slam anticipation.")]
     public float slamChargeSpeed = 8f;

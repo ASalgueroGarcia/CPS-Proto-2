@@ -40,6 +40,9 @@ public sealed class AliceAttack : MonoBehaviour,
     private Vector3 scytheAimForward = Vector3.forward;
     private Vector3 teleportDestination;
     private Vector3 lastPlayerPosition;
+    private Vector3 playerVelocity;
+    private bool sampledPlayer;
+    private bool scytheConnected;
 
     public AliceStateMachine StateMachine => stateMachine;
     public AliceSettings Settings => settings;
@@ -108,6 +111,7 @@ public sealed class AliceAttack : MonoBehaviour,
     {
         if (initialized) return;
         initialized = true;
+        sampledPlayer = false;
 
         if (settings == null)
         {
@@ -128,6 +132,8 @@ public sealed class AliceAttack : MonoBehaviour,
             navAgent.angularSpeed = settings.rotationSpeedDegPerSec;
         }
 
+        // Enemy.Awake may run after this strategy. Both must use the same base HP.
+        if (enemyOwner != null) enemyOwner.Settings.maxHealth = settings.maxHealth;
         float expectedMaxHp = settings.maxHealth * EnemyHealthModifier.m;
         if (health != null && Mathf.Abs(health.maxHealth - expectedMaxHp) > 0.01f)
         {
@@ -177,6 +183,10 @@ public sealed class AliceAttack : MonoBehaviour,
         if (isDead || stateMachine == null || stateMachine.Phase == AlicePhase.Dead) return;
 
         if (owner != null) enemyOwner = owner;
+        playerVelocity = sampledPlayer && deltaTime > 0f
+            ? Vector3.ProjectOnPlane(playerPosition - lastPlayerPosition, Vector3.up) / deltaTime
+            : Vector3.zero;
+        sampledPlayer = true;
         lastPlayerPosition = playerPosition;
 
         float currentHp = health != null ? health.currentHealth : settings.maxHealth;
@@ -187,7 +197,9 @@ public sealed class AliceAttack : MonoBehaviour,
         float flatDist = flatDelta.magnitude;
 
         bool inSight = flatDist <= settings.detectionRange;
-        bool hasLos = stateMachine.Phase == AlicePhase.Seeking && HasLineOfSightTo(playerPosition);
+        bool needsSight = stateMachine.Phase == AlicePhase.Seeking ||
+            (stateMachine.Phase == AlicePhase.TeaGunAttack && flatDist <= settings.scytheRange);
+        bool hasLos = needsSight && HasLineOfSightTo(playerPosition);
 
         bool arrivedTeleport = false;
         if (stateMachine.Phase == AlicePhase.Teleporting && stateMachine.SubPhase == AliceAttackSubPhase.BurrowMoving)
@@ -247,7 +259,7 @@ public sealed class AliceAttack : MonoBehaviour,
         {
             Sfx.Play(SoundId.AliceAttack);
             TriggerAnimator("attack");
-            PerformScytheHitCheck(playerPosition, playerHealth);
+            scytheConnected = false;
         }
 
         if ((events & AliceEventFlags.StartedTeaGunAnticipation) != 0)
@@ -334,6 +346,14 @@ public sealed class AliceAttack : MonoBehaviour,
         if (visualTelegraphs != null && phase != AlicePhase.Teleporting)
             visualTelegraphs.ApplyBurrowVisual(AliceAttackSubPhase.None, 0f);
 
+        if (phase != AlicePhase.Teleporting && phase != AlicePhase.StageTransition)
+        {
+            Vector3 away = Vector3.ProjectOnPlane(transform.position - playerPosition, Vector3.up);
+            float gap = settings.stoppingDistance - away.magnitude;
+            if (gap > 0f)
+                MoveStepSafe((away.sqrMagnitude > 0.0001f ? away.normalized : -transform.forward) * gap);
+        }
+
         switch (phase)
         {
             case AlicePhase.Seeking:
@@ -357,6 +377,8 @@ public sealed class AliceAttack : MonoBehaviour,
             case AlicePhase.ScytheAttack:
                 if (visualTelegraphs != null) visualTelegraphs.HideTeaGunBeam();
                 UpdateScytheBehavior(playerPosition, deltaTime);
+                if (!scytheConnected && stateMachine.SubPhase == AliceAttackSubPhase.Active)
+                    PerformScytheHitCheck(playerPosition, playerHealth);
                 break;
 
             case AlicePhase.TeaGunAttack:
@@ -365,7 +387,15 @@ public sealed class AliceAttack : MonoBehaviour,
                 break;
 
             case AlicePhase.SlammingAttack:
+                Vector3 beforeCharge = transform.position;
                 UpdateSlamBehavior(playerPosition, deltaTime);
+                // Do not consume the impact with contact invulnerability during the final approach.
+                if (stateMachine.SubPhase == AliceAttackSubPhase.Anticipation &&
+                    (1f - stateMachine.SubPhaseNormalized) * settings.slamAnticipation > settings.bodySlamHitCooldown)
+                {
+                    isMovingLoop = (transform.position - beforeCharge).sqrMagnitude > 0.0001f;
+                    TryBodySlamContact(playerPosition, playerHealth, isMovingLoop);
+                }
                 break;
 
             case AlicePhase.StageTransition:
@@ -389,6 +419,7 @@ public sealed class AliceAttack : MonoBehaviour,
 
         if (visualTelegraphs != null)
         {
+            visualTelegraphs.Pose(phase, stateMachine.SubPhase, stateMachine.SubPhaseNormalized, isMovingLoop);
             bool showBodySlam = isMovingLoop && settings.bodySlamDamage > 0f;
             visualTelegraphs.ShowBodySlamRing(showBodySlam, settings.bodySlamRadius);
         }
@@ -403,6 +434,8 @@ public sealed class AliceAttack : MonoBehaviour,
         {
             StopAgent();
             Vector3 desired = FlatDirection(transform.position, playerPosition);
+            // Close the gap during the windup, then commit to the displayed direction.
+            ApproachForStrike(playerPosition, desired, settings.scytheLungeSpeed * deltaTime);
             if (desired.sqrMagnitude > 0.001f) scytheAimForward = Vector3.Slerp(scytheAimForward, desired, deltaTime * 8f).normalized;
             FaceDirection(scytheAimForward, deltaTime, 12f);
 
@@ -412,7 +445,7 @@ public sealed class AliceAttack : MonoBehaviour,
         else if (sub == AliceAttackSubPhase.Active)
         {
             if (settings.scytheLungeSpeed > 0f)
-                MoveStepSafe(scytheAimForward * (settings.scytheLungeSpeed * deltaTime));
+                ApproachForStrike(playerPosition, scytheAimForward, settings.scytheLungeSpeed * deltaTime);
             FaceDirection(scytheAimForward, deltaTime, 18f);
             if (visualTelegraphs != null)
                 visualTelegraphs.ShowScytheTelegraph(scytheAimForward, settings.scytheRange, settings.scytheArcDegrees, 1f, true);
@@ -451,11 +484,26 @@ public sealed class AliceAttack : MonoBehaviour,
         }
     }
 
+    private void ApproachForStrike(Vector3 player, Vector3 direction, float step)
+    {
+        float gap = Vector3.ProjectOnPlane(player - transform.position, Vector3.up).magnitude;
+        MoveStepSafe(direction * Mathf.Min(step, Mathf.Max(0f, gap - settings.stoppingDistance)));
+    }
+
     private void UpdateSlamBehavior(Vector3 playerPosition, float deltaTime)
     {
         if (stateMachine.SubPhase == AliceAttackSubPhase.Anticipation)
         {
-            MoveToward(playerPosition, settings.slamChargeSpeed, deltaTime);
+            // Lead only within the remaining charge time. The ring follows the actual impact center.
+            float remaining = settings.slamAnticipation * (1f - stateMachine.SubPhaseNormalized);
+            Vector3 lead = Vector3.ClampMagnitude(playerVelocity * Mathf.Min(settings.slamLeadTime, remaining),
+                settings.slamChargeSpeed * remaining);
+            Vector3 intercept = Vector3.ProjectOnPlane(playerPosition + lead - transform.position, Vector3.up);
+            // A committed charge uses the same NavMesh-clipped step as a lunge. Agent path
+            // acceleration otherwise keeps Alice travelling past an opponent crossing her path.
+            StopAgent();
+            ApproachForStrike(playerPosition, intercept.normalized,
+                Mathf.Min(intercept.magnitude, settings.slamChargeSpeed * deltaTime));
             FaceDirection(playerPosition - transform.position, deltaTime, 10f);
             if (visualTelegraphs != null)
                 visualTelegraphs.ShowSlamTelegraph(transform.position, settings.slamAoERadius, stateMachine.SubPhaseNormalized);
@@ -503,6 +551,7 @@ public sealed class AliceAttack : MonoBehaviour,
         float dot = dist > 0.001f ? Vector3.Dot(scytheAimForward, flatToPlayer / dist) : 1f;
         if (dot >= cosThreshold)
         {
+            scytheConnected = true;
             playerHealth.TakeDamage(settings.scytheDamage * EnemyDamageModifier.m, transform.position, 5f);
         }
     }
@@ -511,7 +560,7 @@ public sealed class AliceAttack : MonoBehaviour,
     {
         if (playerHealth == null) return;
         Vector3 aimDir = Quaternion.Euler(0f, teaGunAimYaw, 0f) * Vector3.forward;
-        ComputeTeaGunSegment(aimDir, out Vector3 origin, out Vector3 endPoint, out float reach);
+        ComputeTeaGunSegment(aimDir, out Vector3 origin, out Vector3 endPoint, out _);
 
         Vector2 a = new Vector2(origin.x, origin.z);
         Vector2 b = new Vector2(endPoint.x, endPoint.z);
@@ -521,10 +570,12 @@ public sealed class AliceAttack : MonoBehaviour,
         float lenSq = ab.sqrMagnitude;
         if (lenSq < 0.0001f) return;
 
-        float proj = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+        float proj = Vector2.Dot(p - a, ab) / lenSq;
+        // A clipped endpoint must not leak the beam radius through a thin wall.
+        if (proj < 0f || proj > 1f) return;
         Vector2 closest = a + ab * proj;
         float hitRadius = settings.teaGunBeamRadius + 0.45f;
-        if ((p - closest).sqrMagnitude <= hitRadius * hitRadius && Vector2.Distance(a, closest) <= reach + 0.5f)
+        if ((p - closest).sqrMagnitude <= hitRadius * hitRadius)
         {
             playerHealth.TakeDamage(settings.teaGunDamage * EnemyDamageModifier.m, origin, 2.5f);
         }
@@ -767,7 +818,10 @@ public sealed class AliceAttack : MonoBehaviour,
         else
         {
             Vector3 dir = FlatDirection(transform.position, destination);
-            MoveStepSafe(dir * (speed * deltaTime));
+            if (stateMachine.Phase == AlicePhase.Teleporting)
+                MoveStepSafe(dir * (speed * deltaTime));
+            else
+                ApproachForStrike(lastPlayerPosition, dir, speed * deltaTime);
             FaceDirection(dir, deltaTime);
         }
     }

@@ -129,6 +129,35 @@ public class AlicePlayModeTests
     }
 
     [UnityTest]
+    public IEnumerator TeaGun_ClosingDistanceHidesBeamAndShowsScytheBeforeDamage()
+    {
+        yield return CreateArenaScene("AliceArena_Closing", Vector3.forward * 7f);
+        var boss = SpawnAlice(Vector3.zero);
+        var alice = boss.GetComponent<AliceAttack>();
+        var cfg = ConfigureFastTestSettings(alice, out _);
+        cfg.summonBudgetStage1 = 0;
+        alice.Configure(cfg);
+        for (int i = 0; i < 50; i++)
+        {
+            alice.Step(_playerTf.position, 0.05f, _playerHealth);
+            if (alice.StateMachine.Phase == AlicePhase.TeaGunAttack &&
+                alice.StateMachine.SubPhase == AliceAttackSubPhase.Active) break;
+        }
+        var beam = boss.GetComponentsInChildren<LineRenderer>(true).Single(line => line.enabled);
+        Assert.AreEqual(AlicePhase.TeaGunAttack, alice.StateMachine.Phase);
+        _playerHealth.ClearTimedInvulnerability();
+        float hp = _playerHealth.currentHealth;
+        _playerTf.position = boss.transform.position + Vector3.forward * 2f;
+        Physics.SyncTransforms();
+        alice.Step(_playerTf.position, 0.016f, _playerHealth);
+        Assert.AreEqual(AlicePhase.ScytheAttack, alice.StateMachine.Phase);
+        Assert.AreEqual(AliceAttackSubPhase.Anticipation, alice.StateMachine.SubPhase);
+        Assert.IsFalse(beam.enabled);
+        Assert.IsTrue(boss.transform.Find("VFX_ScytheArc").gameObject.activeSelf);
+        Assert.AreEqual(hp, _playerHealth.currentHealth);
+    }
+
+    [UnityTest]
     public IEnumerator TeaGun_HitsAtRange_AndIsOccludedByObstacle()
     {
         yield return CreateArenaScene("AliceArena_TeaGun", new Vector3(0f, 0f, 7f));
@@ -141,6 +170,7 @@ public class AlicePlayModeTests
         cfg.summonAnimDuration = 0.05f;
         cfg.stage1SummonInterval = 99f;
         cfg.teaGunAnticipation = 0.1f;
+        cfg.teaGunTickInterval = 0.25f;
         cfg.teaGunDuration = 0.6f;
         cfg.teaGunRecharge = 0.1f;
         cfg.teaGunRecovery = 0.05f;
@@ -159,6 +189,19 @@ public class AlicePlayModeTests
 
         Shot("02_tea_gun_beam");
         Assert.AreEqual(hpBeforeHit - 5f * EnemyDamageModifier.m, playerHealth.currentHealth, 0.05f, "Unobstructed Tea Gun beam must damage player.");
+
+        // Move thin cover into a live beam, closer to the player than the beam hit radius.
+        GameObject screen = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        _created.Add(screen);
+        screen.transform.position = playerTf.position + Vector3.up - Vector3.forward * 0.4f;
+        screen.transform.localScale = new Vector3(4f, 3f, 0.1f);
+        Physics.SyncTransforms();
+        playerHealth.ClearTimedInvulnerability();
+        float hpInCover = playerHealth.currentHealth;
+        for (int i = 0; i < 7; i++)
+            alice.Step(playerTf.position, 0.05f, playerHealth);
+        Assert.AreEqual(hpInCover, playerHealth.currentHealth, 0.05f, "Thin cover must stop an active beam.");
+        screen.SetActive(false);
 
         // Finish beam + recovery cleanly, then place an opaque wall obstacle between Alice and Player.
         for (int i = 0; i < 40 && alice.StateMachine.Phase != AlicePhase.Seeking; i++)
@@ -235,6 +278,36 @@ public class AlicePlayModeTests
     }
 
     [UnityTest]
+    public IEnumerator Slam_InterceptsCrossingTarget_WithoutExtendingRadius()
+    {
+        Vector3 start = new Vector3(-5f, 0f, 4f);
+        yield return CreateArenaScene("AliceArena_Intercept", start);
+        GameObject boss = SpawnAlice(Vector3.zero);
+        boss.GetComponent<Enemy>().enabled = false; // Step the strategy once per simulated frame.
+        AliceAttack alice = boss.GetComponent<AliceAttack>();
+        var cfg = ConfigureFastTestSettings(alice, out _);
+        cfg.summonBudgetStage2 = 0;
+        alice.Configure(cfg);
+        boss.GetComponent<Health>().TakeDamage(cfg.maxHealth * 0.6f);
+        for (int i = 0; i < 30 && alice.StateMachine.Phase != AlicePhase.SlammingAttack; i++)
+            alice.Step(start, 0.05f, _playerHealth);
+        Assert.AreEqual(AlicePhase.SlammingAttack, alice.StateMachine.Phase);
+        float hp = _playerHealth.currentHealth;
+        for (int i = 1; i <= 20; i++)
+        {
+            Vector3 target = start + Vector3.right * (i * 0.5f);
+            _playerTf.position = target;
+            Physics.SyncTransforms();
+            alice.Step(target, 0.05f, _playerHealth);
+            if (i == 20) break; // Check impact before knockback is integrated.
+            yield return null; // NavMeshAgent.Move updates the transform on the next frame.
+        }
+        Assert.AreEqual(AliceAttackSubPhase.Recovery, alice.StateMachine.SubPhase);
+        Assert.LessOrEqual(Vector3.Distance(boss.transform.position, _playerTf.position), 3f);
+        Assert.AreEqual(hp - 20f * EnemyDamageModifier.m, _playerHealth.currentHealth, 0.05f);
+    }
+
+    [UnityTest]
     public IEnumerator Stage1_SurvivesOverkillBurst_AndSwapsToStage2BigAlice()
     {
         yield return CreateArenaScene("AliceArena_Stage2Swap", new Vector3(0f, 0f, 8f));
@@ -264,7 +337,7 @@ public class AlicePlayModeTests
         }
 
         // Overkill burst from 100 -> 0 in Stage 1 must trigger Stage 2 instead of dying.
-        aliceHealth.TakeDamage(150f);
+        aliceHealth.TakeDamage(aliceHealth.maxHealth * 1.5f);
         yield return null;
 
         Assert.IsFalse(diedInStage1, "Stage 1 lethal burst must trigger Stage 2 transition instead of dying.");
@@ -312,6 +385,8 @@ public class AlicePlayModeTests
         cfg.summonAnimDuration = 0.05f;
         cfg.stage1SummonInterval = 99f;
         cfg.stage2SummonInterval = 99f;
+        // Leave space for the post-burrow summon even when the opener rolls all 1-cost soldiers.
+        cfg.summonBudgetStage2 = 2;
         cfg.slamAnticipation = 0.25f;
         cfg.slamRecovery = 0.4f;
         cfg.slamDamage = 20f;
@@ -322,7 +397,7 @@ public class AlicePlayModeTests
         alice.Configure(cfg);
 
         Health aliceHealth = aliceGo.GetComponent<Health>();
-        aliceHealth.TakeDamage(60f); // enters Stage 2
+        aliceHealth.TakeDamage(aliceHealth.maxHealth * 0.6f); // enters Stage 2
         for (int i = 0; i < 20 && alice.StateMachine.Phase != AlicePhase.Seeking; i++)
         {
             alice.Step(playerTf.position, 0.05f, playerHealth);
@@ -364,7 +439,8 @@ public class AlicePlayModeTests
         bool captured = false;
         while (totalWait < 6.0f && alice.StateMachine.Phase == AlicePhase.Teleporting)
         {
-            float stepDt = Mathf.Max(Time.deltaTime, 0.016f);
+            // Advance the burrow clock at the same rate as the live NavMeshAgent.
+            float stepDt = Time.deltaTime;
             if (alice.StateMachine.SubPhase == AliceAttackSubPhase.BurrowMoving) moveTime += stepDt;
             alice.Step(playerTf.position, stepDt, playerHealth);
             if (!captured && moveTime > 0f)
@@ -392,10 +468,11 @@ public class AlicePlayModeTests
         ConfigureFastTestSettings(alice, out _);
 
         Health aliceHealth = aliceGo.GetComponent<Health>();
+        yield return null; // Health.Start fills the initial HP before combat.
         bool dead = false;
         aliceHealth.OnDeath.AddListener(() => dead = true);
 
-        aliceHealth.TakeDamage(60f);
+        aliceHealth.TakeDamage(aliceHealth.maxHealth * 0.6f);
         for (int i = 0; i < 30 && alice.StateMachine.Phase == AlicePhase.StageTransition; i++)
         {
             alice.Step(playerTf.position, 0.1f);
@@ -403,7 +480,7 @@ public class AlicePlayModeTests
         }
 
         Shot("06_before_death");
-        aliceHealth.TakeDamage(100f);
+        aliceHealth.TakeDamage(aliceHealth.maxHealth);
         yield return null;
 
         Assert.IsTrue(dead, "Killing Stage 2 Alice must fire Health.OnDeath.");
@@ -457,6 +534,8 @@ public class AlicePlayModeTests
             Shot("07_boss_room");
             yield return null;
             var health = boss.GetComponent<Health>();
+            Assert.AreEqual(boss.Settings.maxHealth * EnemyHealthModifier.m, health.maxHealth, 0.01f);
+            Assert.AreEqual(health.maxHealth, health.currentHealth, 0.01f);
             health.TakeDamage(health.maxHealth * 0.6f);
             yield return new WaitForSeconds(boss.Settings.stageTransitionDuration + 0.3f);
             Assert.IsNotEmpty(summons);

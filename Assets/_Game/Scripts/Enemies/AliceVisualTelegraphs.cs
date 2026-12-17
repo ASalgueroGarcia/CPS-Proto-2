@@ -54,6 +54,61 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
     private float shockwaveMaxRadius = 3f;
     private Vector3 pastryBaseLocalPos = new Vector3(0.45f, 1.15f, 0.45f);
     private bool initialized;
+    private GameObject aura;
+    private Material auraMaterial;
+    private Transform posedRoot;
+    private Quaternion rootRest;
+    private Transform leftArm, rightArm;
+    private Quaternion leftRest, rightRest;
+
+    // The exported rigs have no clips. Pose relative to bind rotations so motion never accumulates.
+    public void Pose(AlicePhase phase, AliceAttackSubPhase sub, float t, bool moving)
+    {
+        bool big = bigVisualRoot != null && bigVisualRoot.gameObject.activeSelf;
+        Transform root = big ? bigVisualRoot : smallVisualRoot;
+        if (root == null) return;
+        if (root != posedRoot)
+        {
+            posedRoot = root;
+            rootRest = root.localRotation;
+            leftArm = rightArm = null;
+            foreach (Transform bone in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (bone.name == "Arm_Start_L") leftArm = bone;
+                if (bone.name == "Arm_Start_R") rightArm = bone;
+            }
+            if (leftArm) leftRest = leftArm.localRotation;
+            if (rightArm) rightRest = rightArm.localRotation;
+        }
+
+        bool transition = phase == AlicePhase.StageTransition;
+        bool slam = phase == AlicePhase.SlammingAttack;
+        bool swing = phase == AlicePhase.ScytheAttack;
+        bool windup = sub == AliceAttackSubPhase.Anticipation;
+        float stride = moving ? Mathf.Sin(Time.time * 14f) : 0f;
+        float lift = slam ? (windup ? t : 0f) : transition ? Mathf.Sin(t * Mathf.PI) : 0f;
+        float yaw = swing ? (windup ? -55f * t : sub == AliceAttackSubPhase.Active
+            ? Mathf.Lerp(-55f, 65f, t) : 65f * (1f - t)) : stride * 7f;
+        float pitch = slam ? (windup ? -22f * t : 32f * (1f - t)) : moving ? 12f : 0f;
+        root.localRotation = Quaternion.Euler(pitch, yaw, 0f) * rootRest;
+        if (phase != AlicePhase.Teleporting)
+            root.localPosition = Vector3.up * (lift * 0.55f + Mathf.Abs(stride) * 0.11f);
+
+        if (leftArm && rightArm && (ActiveAnimator == null || ActiveAnimator.runtimeAnimatorController == null))
+        {
+            float lower = swing || phase == AlicePhase.TeaGunAttack ? 5f : 52f - lift * 105f;
+            leftArm.localRotation = leftRest;
+            rightArm.localRotation = rightRest;
+            leftArm.Rotate(transform.forward, lower, Space.World);
+            rightArm.Rotate(transform.forward, -lower, Space.World);
+            leftArm.Rotate(transform.right, stride * 28f, Space.World);
+            rightArm.Rotate(transform.right, -stride * 28f, Space.World);
+        }
+
+        aura.SetActive((transition || big) && phase != AlicePhase.Teleporting && phase != AlicePhase.Dead);
+        float radius = transition ? 0.6f + 2.8f * Mathf.Sin(t * Mathf.PI) : 1.24f + 0.09f * Mathf.Sin(Time.time * 6f);
+        aura.transform.localScale = new Vector3(radius, 1f, radius);
+    }
 
     public Animator SmallAnimator { get; private set; }
     public Animator BigAnimator { get; private set; }
@@ -99,12 +154,16 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
         shockwaveGo = CreateFlatMeshObject("VFX_SlamShockwave", BuildRingMesh(0.76f, 1.0f, 40), slamRingColor, out shockwaveMat);
         burrowMarkerGo = CreateFlatMeshObject("VFX_BurrowCrack", BuildDiscMesh(20), burrowDustColor, out burrowMat);
 
+        aura = CreateFlatMeshObject("VFX_StageAura", BuildRingMesh(0.87f, 1f, 48),
+            new Color(1f, 0.46f, 0.04f, 0.8f), out auraMaterial);
+        aura.transform.localPosition = Vector3.up * 0.5f;
         CreateTeaGunVisuals();
         HideAllCombatTelegraphs();
     }
 
     private void OnDestroy()
     {
+        DestroyRuntimeObject(auraMaterial);
         DestroyRuntimeObject(scytheMat);
         DestroyRuntimeObject(slamOuterMat);
         DestroyRuntimeObject(slamFillMat);
@@ -178,7 +237,7 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
         bodySlamRingGo.SetActive(visible);
         if (visible)
         {
-            bodySlamRingGo.transform.position = new Vector3(transform.position.x, transform.position.y + 0.04f, transform.position.z);
+            bodySlamRingGo.transform.position = new Vector3(transform.position.x, transform.position.y + 0.54f, transform.position.z);
             bodySlamRingGo.transform.localScale = new Vector3(radius, 1f, radius);
         }
     }
@@ -189,13 +248,14 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
         if (scytheTelegraphGo == null) return;
 
         scytheTelegraphGo.SetActive(true);
-        scytheTelegraphGo.transform.position = new Vector3(transform.position.x, transform.position.y + 0.06f, transform.position.z);
+        scytheTelegraphGo.transform.position = new Vector3(transform.position.x, transform.position.y + 0.56f, transform.position.z);
         if (forwardFlat.sqrMagnitude > 0.0001f)
             scytheTelegraphGo.transform.rotation = Quaternion.LookRotation(forwardFlat, Vector3.up);
 
-        float scale = isActiveFlash ? range : Mathf.Lerp(range * 0.35f, range, Mathf.Clamp01(fillProgress));
+        float scale = range;
         scytheTelegraphGo.transform.localScale = new Vector3(scale, 1f, scale);
         Color c = isActiveFlash ? scytheFlashColor : scytheWarnColor;
+        if (!isActiveFlash) c.a = Mathf.Lerp(0.32f, 0.75f, fillProgress);
         SetMaterialColor(scytheMat, c);
     }
 
@@ -239,7 +299,7 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
     public void ShowSlamTelegraph(Vector3 center, float radius, float fillProgress)
     {
         EnsureInitialized();
-        Vector3 ground = new Vector3(center.x, center.y + 0.05f, center.z);
+        Vector3 ground = new Vector3(center.x, center.y + 0.55f, center.z);
         if (slamOuterGo != null)
         {
             slamOuterGo.SetActive(true);
@@ -270,7 +330,7 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
         shockwaveMaxRadius = radius;
         shockwaveTimer = 0f;
         shockwaveGo.SetActive(true);
-        shockwaveGo.transform.position = new Vector3(center.x, center.y + 0.07f, center.z);
+        shockwaveGo.transform.position = new Vector3(center.x, center.y + 0.57f, center.z);
         shockwaveGo.transform.localScale = Vector3.one * 0.4f;
     }
 
@@ -286,8 +346,8 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
             if (showPastry)
             {
                 float eatT = Mathf.Clamp01(t / 0.5f);
-                pastryProp.localPosition = Vector3.Lerp(pastryBaseLocalPos, new Vector3(0f, 1.55f, 0.25f), eatT);
-                pastryProp.localScale = Vector3.one * Mathf.Lerp(0.35f, 0.08f, eatT);
+                pastryProp.localPosition = Vector3.Lerp(pastryBaseLocalPos, new Vector3(0f, 2.1f, 0.35f), eatT);
+                pastryProp.localScale = Vector3.one * Mathf.Lerp(0.8f, 0.08f, eatT * eatT);
             }
         }
 
@@ -383,6 +443,7 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
         HideScytheTelegraph();
         HideTeaGunBeam();
         HideSlamTelegraph();
+        if (aura != null) aura.SetActive(false);
         if (bodySlamRingGo != null) bodySlamRingGo.SetActive(false);
         if (burrowMarkerGo != null) burrowMarkerGo.SetActive(false);
         if (shockwaveGo != null) shockwaveGo.SetActive(false);
@@ -394,7 +455,7 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
     {
         if (burrowMarkerGo == null) return;
         burrowMarkerGo.SetActive(true);
-        burrowMarkerGo.transform.position = new Vector3(transform.position.x, transform.position.y + 0.05f, transform.position.z);
+        burrowMarkerGo.transform.position = new Vector3(transform.position.x, transform.position.y + 0.55f, transform.position.z);
         burrowMarkerGo.transform.localScale = new Vector3(radius, 1f, radius);
     }
 
@@ -469,7 +530,10 @@ public sealed class AliceVisualTelegraphs : MonoBehaviour
         MeshRenderer mr = go.AddComponent<MeshRenderer>();
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
-        mat = CreateUnlitMaterial(color);
+        // Transparent, double-sided overlays on the raised floor of the boss room.
+        Shader overlay = Shader.Find("Sprites/Default");
+        mat = overlay != null ? new Material(overlay) : CreateUnlitMaterial(color);
+        SetMaterialColor(mat, color);
         mr.sharedMaterial = mat;
         go.SetActive(false);
         return go;
