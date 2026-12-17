@@ -1,11 +1,16 @@
+using UnityEngine;
+
 public class PlayerAttackingState : PlayerStateBase
 {
 
-#region Constants
+#region Properties
 
-    private const string Attack01State = "Attack_01";
-    private const string Attack02State = "Attack_02";
-    private const string Attack03State = "Attack_03";
+    /// <summary>
+    /// The attack states live on the weapon's layer of the controller, not on the Base
+    /// layer: reading layer 0 would always report "not attacking" and cancel the attack
+    /// on the very next frame.
+    /// </summary>
+    private int AttackLayer => player.Weapon?.CurrentWeapon?.AnimatorLayerIndex ?? PlayerAnimator.BaseLayerIndex;
 
 #endregion
 
@@ -18,16 +23,24 @@ public class PlayerAttackingState : PlayerStateBase
 
         // Fallback: If the player is no longer in an attack animation, switch to idle state
         UnityEngine.Animator anim = player.animator;
-        if (anim == null || anim.IsInTransition(0)) return;
+        int layer = AttackLayer;
+        if (anim == null || anim.IsInTransition(layer)) return;
 
-        UnityEngine.AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(0);
-        bool stillInAttackClip = info.IsName(Attack01State) ||
-                                 info.IsName(Attack02State) ||
-                                 info.IsName(Attack03State);
+        UnityEngine.AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(layer);
+        bool stillInAttackClip = info.IsName(PlayerAnimator.Attack01State) ||
+                                 info.IsName(PlayerAnimator.Attack02State) ||
+                                 info.IsName(PlayerAnimator.Attack03State);
         if (!stillInAttackClip)
             player.SwitchState(Player.PlayerState.Idle);
+
+        Vector2 input = player.moveAction.action.ReadValue<Vector2>();
+        Modules.Locomotion.UpdateFromInput(input);
     }
 
     // Ensure the hitbox is killed on any exit path (combo end, heavy attack interrupt, etc.)
-    public override void Exit() => Modules.Weapon.OnAnimationEvent("DisableHitbox");
+    public override void Exit()
+    {
+        Modules.Weapon.OnAnimationEvent("DisableHitbox");
+        Modules.Locomotion?.StopLunge();
+    }
 }

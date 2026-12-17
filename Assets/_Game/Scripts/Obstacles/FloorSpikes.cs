@@ -78,13 +78,33 @@ private IEnumerator SpikeC()
     {
         if(!_isA)return;
         
-        if (!other.CompareTag("Enemy") && !other.CompareTag("Player")) return;
+        Player player = other.GetComponentInParent<Player>();
+        bool isPlayer = player != null;
+        bool isEnemy = other.CompareTag("Enemy") ||
+            (other.transform.root != null &&
+             other.transform.root.CompareTag("Enemy"));
+
+        if (!isPlayer && !isEnemy) return;
+
         var health = other.GetComponentInParent<Health>();
         
         if(health==null)return;
-        // OnTriggerStay runs every physics step: without this, 15 damage becomes about 750 HP per second.
-        if (_nextHit.TryGetValue(health, out float next) && Time.time < next) return;
-        _nextHit[health] = Time.time + hitInterval;
-        health.TakeDamage(damage);
+
+        PlayerStatsManager stats = PlayerStatsManager.Instance;
+            if (isPlayer && stats != null && stats.TrapImmunity)
+            {
+                return;
+            }
+
+            //OnTriggerStay runs every physics step: without this, 15 damage becomes about 750 HP per second
+            if (_nextHit.TryGetValue(health, out float next) && Time.time < next) return;
+            _nextHit[health] = Time.time + hitInterval;
+
+            float damageToDeal = damage;
+            if (isEnemy && stats != null)
+            {
+                damageToDeal *= stats.EnemyTrapDamageMultiplier;
+            }
+            health.TakeDamage(damageToDeal);
     }
 }

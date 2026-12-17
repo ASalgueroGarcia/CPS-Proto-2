@@ -16,8 +16,17 @@ public class Enemy : MonoBehaviour
     [Tooltip("The attack behaviour component. Drag any MonoBehaviour that implements IEnemyAttackStrategy.")]
     [SerializeField] private MonoBehaviour attackStrategyComponent;
 
+    [Header("Knockback")]
+    [Tooltip("Leave empty to keep the plain Health knockback with no wall launch.")]
+    [SerializeField] private EnemyLaunchSettings launchSettings;
+
     [Header("State Tracker")]
     public EnemyState currentState = EnemyState.Patrol;
+
+    [Header("Coin Drop")]
+    [SerializeField] private GameObject coinPrefab;
+    [Min(1)] [SerializeField] private int baseCoinDropAmount = 1;
+    [Range(0f, 1f)] [SerializeField] private float baseCoinDropChance = 0.5f;
 
     public Health Health { get; private set; }
     public NavMeshAgent Agent { get; private set; }
@@ -33,6 +42,34 @@ public class Enemy : MonoBehaviour
     private bool isAware;
     private EnemyAttackStateMachine attackStateMachine;
     private IEnemyAttackStrategy attackStrategy;
+    private static float coinDropChanceBonus = 0f;
+    private static float ticketDropChance;
+    private static GameObject ticketDropPrefab;
+    private static bool hasTicketDropChanceOverride;
+
+    public static void SetEnemyCoinDropChance(float bonus)
+    {
+        coinDropChanceBonus += bonus;
+    }
+
+    public static void ResetEnemyCoinLoot()
+    {
+        coinDropChanceBonus = 0f;
+    }
+
+    public static void SetEnemyTicketDropChance(float dropChance, GameObject prefab)
+    {
+        ticketDropChance = Mathf.Clamp01(dropChance);
+        ticketDropPrefab = prefab;
+        hasTicketDropChanceOverride = true;
+    }
+
+    public static void ResetEnemyTicketLoot()
+    {
+        ticketDropChance = 0f;
+        ticketDropPrefab = null;
+        hasTicketDropChanceOverride = false;
+    }
 
     private void Awake()
     {
@@ -51,6 +88,8 @@ public class Enemy : MonoBehaviour
         Health.OnDamageTaken.AddListener(HandleDamageTaken);
 
         gameObject.GetOrAddComponent<EnemyUIAutoSetup>();
+        if (launchSettings != null)
+            gameObject.GetOrAddComponent<EnemyKnockback>().Initialize(this, launchSettings);
     }
     private void ResolveAttackStrategy()
     {
@@ -68,8 +107,9 @@ public class Enemy : MonoBehaviour
     }
     public void ApplySettings()
     {
-        Health.maxHealth = settings.maxHealth;
-        Health.currentHealth = settings.maxHealth;
+        float modifiedMaxHealth = settings.maxHealth * EnemyHealthModifier.m;
+        Health.maxHealth = modifiedMaxHealth;
+        Health.currentHealth = modifiedMaxHealth;
         Agent.speed = settings.speed;
 
         float executeDuration = attackStrategy?.ExecutingDuration ?? 0f;
@@ -272,8 +312,48 @@ public class Enemy : MonoBehaviour
 
     private void HandleDeath()
     {
+        DropCoins();
+        DropTickets();
         Debug.Log($"{gameObject.name} killed.");
         Destroy(gameObject, 0.1f);
+    }
+
+    private void DropCoins()
+    {
+        if (coinPrefab == null)return;
+
+        float dropChance = Mathf.Clamp01(baseCoinDropChance + coinDropChanceBonus);
+        if (Random.value > dropChance)
+        {
+            return;
+        }
+
+        int amount = baseCoinDropAmount;
+        for (int i = 0; i < amount; i++)
+        {
+            Vector3 offset = Random.insideUnitSphere * 0.5f;
+            offset.y = Mathf.Abs(offset.y);
+            Instantiate(coinPrefab, transform.position + offset, Quaternion.identity);
+        }
+    }
+
+    private void DropTickets()
+    {
+        if (!hasTicketDropChanceOverride)
+            return;
+
+        if (ticketDropPrefab == null)
+        {
+            Debug.LogWarning($"[{name}] Ticket drop is enabled, but no ticket prefab is assigned.", this);
+            return;
+        }
+
+        if (Random.value > ticketDropChance)
+            return;
+
+        Vector3 offset = Random.insideUnitSphere * 0.5f;
+        offset.y = Mathf.Abs(offset.y);
+        Instantiate(ticketDropPrefab, transform.position + offset, Quaternion.identity);
     }
 
     private void HandleDamageTaken(float damageAmount)

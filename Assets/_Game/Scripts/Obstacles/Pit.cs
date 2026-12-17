@@ -10,7 +10,26 @@ public class Pit : MonoBehaviour
             Health h = other.GetComponent<Health>();
             if(h != null)
             {
-                h.TakeDamage(100);//instakill.
+                PlayerStatsManager stats = PlayerStatsManager.Instance;
+                if (other.CompareTag("Player"))
+                {
+                    if (stats != null && stats.TrapImmunity)
+                    {
+                        return;
+                    }
+
+                    h.TakeDamage(100);//instakill.
+                }
+                else if (other.CompareTag("Enemy"))
+                {
+                    float damageToDeal = 100f;
+                    if (stats != null)
+                    {
+                        damageToDeal *= stats.EnemyTrapDamageMultiplier;
+                    }
+
+                    h.TakeDamage(damageToDeal);
+                }
             }
         }
     }

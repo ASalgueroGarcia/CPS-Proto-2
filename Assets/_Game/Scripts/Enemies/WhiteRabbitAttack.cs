@@ -160,7 +160,14 @@ public class WhiteRabbitAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
         if (NavMesh.SamplePosition(target, out NavMeshHit hit, 2f, NavMesh.AllAreas))
             target = hit.position;
 
-        ClockBomb.Launch(origin, target, owner, bombDamage, bombFuseTime, bombRadius, bombFlightTime,
+        ClockBomb.Launch(
+            origin,
+            target,
+            owner,
+            bombDamage * EnemyDamageModifier.m,
+            bombFuseTime,
+            bombRadius,
+            bombFlightTime,
             bombArcHeight, bombKnockback, bombScale, bombMaterial, bombIndicatorMaterial, bombBeepColor);
     }
 
@@ -215,7 +222,9 @@ public class WhiteRabbitAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAtta
             if (owner.PlayerTransform == null || !hit.transform.IsChildOf(owner.PlayerTransform))
                 continue;
 
-            owner.PlayerHealth?.TakeDamage(clockDamage, clockHead.position);
+            owner.PlayerHealth?.TakeDamage(
+                clockDamage * EnemyDamageModifier.m,
+                clockHead.position);
             return true;
         }
 

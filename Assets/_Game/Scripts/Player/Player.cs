@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using Core.Utils;
 
+
 /// <summary>
 /// Structure to hold references to the player's modules (locomotion, dash, weapon).
 /// (Just a convenient way to pass around the modules as a single object. :) )
@@ -63,6 +64,10 @@ public class Player : MonoBehaviour
     [SerializeField] private PlayerConfig config;
     [SerializeField] private PlayerData data;
 
+    [Header("Invulnerability Settings")]
+    [SerializeField] private float hitInvulnerabilityTime = 0.5f;
+    private float hitInvulnerabilityM = 1f;
+
     [Header("Damage Bus")]
 #pragma warning disable CS0414 // Field assigned but never used (dummy field kept for [Header] decoration)
     [SerializeField] private bool _damageBusHeader = false;
@@ -72,6 +77,9 @@ public class Player : MonoBehaviour
 
     private Dictionary<PlayerState, PlayerStateBase> _states;
     private PlayerStateBase _currentStateInstance;
+
+    /// <summary>When the current attack state was entered, used by the attack failsafe.</summary>
+    private float _attackStateEnteredTime = 0f;
 
     private static bool _isPaused;
     private static int _unpausedFrame = -1;
@@ -143,7 +151,9 @@ public class Player : MonoBehaviour
         if (Weapon != null) Weapon.TickWeapon();
 
         if (currentState == PlayerState.Attacking || currentState == PlayerState.SpecialAttacking) {
-            if (Weapon != null && Time.time - Weapon.GetPlayerLastAttackTime() > attackFailsafeSeconds)
+            // Measured against the time the state was entered, not the last attack: a combo
+            // reset clears the weapon's attack timestamp, which would trip this instantly.
+            if (Weapon != null && Time.time - _attackStateEnteredTime > attackFailsafeSeconds)
             {
                 Debug.LogWarning($"[FAILSAFE] Stuck in attack for >{attackFailsafeSeconds:F1}s. Forcing reset.");
                 Weapon.ResetCombo();
@@ -172,9 +182,13 @@ public class Player : MonoBehaviour
             playerHealth.OnKnockbackReceived.AddListener(HandleHealthKnockback);
         }
 
+        
         if (Locomotion != null) OnDamageReceived += Locomotion.HandleDamageReceived;
         if (Weapon != null) OnDamageReceived += Weapon.OnDamageReceived;
         OnDamageReceived += HandleHitInterrupted;
+
+        GameEvents.ShopOpened += HandleShopOpened;
+        GameEvents.PowerUpPurchased += HandlePowerUpPurchased;
     }
 
     private void OnDisable()
@@ -194,6 +208,9 @@ public class Player : MonoBehaviour
         if (Locomotion != null) OnDamageReceived -= Locomotion.HandleDamageReceived;
         if (Weapon != null) OnDamageReceived -= Weapon.OnDamageReceived;
         OnDamageReceived -= HandleHitInterrupted;
+
+        GameEvents.ShopOpened -= HandleShopOpened;
+        GameEvents.PowerUpPurchased -= HandlePowerUpPurchased;
     }
 
     private void OnDestroy()
@@ -235,6 +252,7 @@ public class Player : MonoBehaviour
         currentState = newState;
         _currentStateInstance = _states[newState];
         ApplyAnimatorSpeed(newState);
+        _attackStateEnteredTime = Time.time;
         _currentStateInstance.Enter();
     }
 
@@ -244,6 +262,13 @@ public class Player : MonoBehaviour
     private void HandleHealthDamage(float dmg)
     {
         OnDamageReceived?.Invoke(dmg);
+        animator?.SetTrigger(PlayerAnimator.DamagedHash);
+        playerHealth.GrantInvulnerability(hitInvulnerabilityTime * hitInvulnerabilityM);
+    }
+
+    public void MultiplyHitInvulnerability(float m)
+    {
+        hitInvulnerabilityM *= Mathf.Max(0f, m);
     }
 
     // Named handler so we can unsubscribe symmetrically in OnDisable.
@@ -260,9 +285,33 @@ public class Player : MonoBehaviour
         Locomotion?.ApplyKnockback(transform.position - source, force * 0.1f, 0.2f, force); // source is a position, not a direction
     }
 
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        IBreakable breakable = hit.collider.GetComponentInParent<IBreakable>();
+        breakable?.TryBreakOnPlayerContact();
+    }
+
+    /// <summary>
+    /// The shop opened and took over the screen. The world is frozen, so nothing of the fight
+    /// may carry into it: the hitbox of an attack in flight is killed and the combo chain is
+    /// dropped, the same way taking damage drops it.
+    /// </summary>
+    private void HandleShopOpened()
+    {
+        Weapon?.ResetCombo();
+        SwitchState(PlayerState.Idle);
+        animator?.SetTrigger(PlayerAnimator.PickupHash);
+    }
+
+    private void HandlePowerUpPurchased()
+    {
+        animator?.SetTrigger(PlayerAnimator.PickupHash);
+    }
+
     public bool CheckDashInput()
     {
         if (!PressedThisFrame(dashAction)) return false;
+        if (!Dash.CanDash())return false;
 
         Vector2 input = moveAction != null && moveAction.action != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
         Dash.StartDash(new Vector3(input.x, 0, input.y).normalized);
@@ -326,11 +375,13 @@ public class Player : MonoBehaviour
     {
         Weapon?.OnAnimationEvent(evt);
 
+        // ReturnToIdle only returns the player to Idle; it must NOT clear the combo.
+        // The combo chain is ended by the weapon's own grace period (comboResetTime) or by
+        // taking damage. Resetting here used to drop every chain back to step 1 as soon as
+        // the attack animation finished, which made the grace period unreadable from the Inspector.
         if (evt == "ReturnToIdle"
-            && (currentState == PlayerState.Attacking || currentState == PlayerState.SpecialAttacking)
-            && Time.time - Weapon.GetPlayerLastAttackTime() > 0.15f)
+            && (currentState == PlayerState.Attacking || currentState == PlayerState.SpecialAttacking))
         {
-            Weapon.ResetCombo();
             SwitchState(PlayerState.Idle);
         }
     }
@@ -365,6 +416,12 @@ public class Player : MonoBehaviour
     }
 
     public float gravity => config != null ? config.gravity : 0f;
+
+    public float acceleration => config != null ? config.acceleration : 40f;
+
+    public float deceleration => config != null ? config.deceleration : 80f;
+
+    public float lungeSpeed => config != null ? config.lungeSpeed : 8f;
 
     public float runAnimationSpeed => config != null ? config.runAnimationSpeed : 1.5f;
 

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.ComponentModel.Design.Serialization;
 using UnityEngine;
 
 // the enemy spawner of the cards.
@@ -111,7 +110,8 @@ public class DeckOfCardsAttack : MonoBehaviour, IEnemyAttackStrategy
     private void SpawnSoldier(Enemy owner, Vector3 point)
     {
         GameObject soldier = Instantiate(cardSoldierPref, point, Quaternion.identity, owner.transform.parent);
-
+        GetComponentInParent<IEnemyRegistry>()?.RegisterEnemy(soldier);
+        
         spawnedEnemys.Add(soldier);    // alive soldier
         totalSoldiersSpawned++;
         lastSpawnPoint = point;

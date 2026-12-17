@@ -92,7 +92,9 @@ public class CardChargeAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttac
         {
             biteStarted = true;
             owner.Agent.ResetPath();
-            owner.PlayerHealth?.TakeDamage(owner.Settings.damage, owner.transform.position);
+            owner.PlayerHealth?.TakeDamage(
+                owner.Settings.damage * EnemyDamageModifier.m,
+                owner.transform.position);
             SetBiteVisual();
             executionComplete = true;
             return;

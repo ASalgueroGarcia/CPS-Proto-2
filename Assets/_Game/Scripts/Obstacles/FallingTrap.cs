@@ -22,7 +22,7 @@ public class FallingTrap : MonoBehaviour
     {
         tCollider = GetComponent<Collider>();
         trapStartPosition = trapObjectFalling.transform.position;
-        trapObjectFalling.SetActive(true);
+        trapObjectFalling.SetActive(false);
     }
 
     private void OnTriggerEnter(Collider other)
@@ -69,14 +69,33 @@ public class FallingTrap : MonoBehaviour
         
         for (int k = 0; k < h.Length; k++)
         {
-            if (!h[k].CompareTag("Player") &&
-                !h[k].CompareTag("Enemy"))
+            if (!h[k].CompareTag("Player") && !h[k].CompareTag("Enemy")){
                 continue;
-
+            }
             Health health = h[k].GetComponentInParent<Health>();
 
-            if (health != null)
+            if (health == null){
+                continue;
+            }
+
+            PlayerStatsManager stats = PlayerStatsManager.Instance;
+            if (h[k].CompareTag("Player"))
+            {
+                if (stats != null && stats.TrapImmunity)
+                    continue;
+
                 health.TakeDamage(damage);
+            }
+            else if (h[k].CompareTag("Enemy"))
+            {
+                float damageToDeal = damage;
+                if (stats != null)
+                {
+                    damageToDeal = damageToDeal * stats.EnemyTrapDamageMultiplier;
+                }
+
+                health.TakeDamage(damageToDeal);
+            }
         }
     }
 }
