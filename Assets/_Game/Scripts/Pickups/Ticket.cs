@@ -6,7 +6,6 @@ public class Ticket : MonoBehaviour
     public event Action OnCollected;
 
     [SerializeField] private int amount = 1;
-    [SerializeField] private AudioClip pickUpClip;
 
     private void OnTriggerEnter(Collider other)
     {
@@ -18,10 +17,7 @@ public class Ticket : MonoBehaviour
             return;
         }
 
-        if (SoundManager.Instance != null && pickUpClip != null)
-        {
-            SoundManager.Instance.PlaySound(pickUpClip);
-        }
+        Sfx.Play(SoundId.CoinPickUp);
 
         Services.Run.AddTickets(amount);
         OnCollected?.Invoke();

@@ -1,125 +1,111 @@
+using System.Linq;
+using UnityEditor;
 using UnityEngine;
 
-#if UNITY_EDITOR
-using UnityEditor;
-
+// TEMPORARY: this will be gone when all the sounds are ready.
+// It is only here so designers can fill sounds in as they try things.
+/// <summary>One line per sound: its name and a box that is either filled or waiting for a file.</summary>
 [CustomEditor(typeof(SoundLibrary))]
 public class SoundLibraryEditor : Editor
 {
-    private SerializedProperty soundsProperty;
-    private bool showSounds = true;
-
-    private void OnEnable()
-    {
-        soundsProperty = serializedObject.FindProperty("sounds");
-    }
-
     public override void OnInspectorGUI()
     {
-        serializedObject.Update();
+        EditorGUILayout.HelpBox(
+            "Drag an audio file from the Project window onto a blank box. A blank sound is silent. " +
+            "Press Ctrl+S to save.", MessageType.Info);
 
-        SoundLibrary library = (SoundLibrary)target;
+        DrawRows(serializedObject);
 
-        EditorGUILayout.Space(10);
-        EditorGUILayout.LabelField("Sound Library", EditorStyles.boldLabel);
-        EditorGUILayout.HelpBox("Librería de sonidos reutilizable. Puedes crear múltiples librerías para organizar sonidos por categorías (UI, Player, Enemies, etc.)", MessageType.Info);
-
-        EditorGUILayout.Space(5);
-
-        // Botón para añadir sonido rápido
-        if (GUILayout.Button("➕ Añadir Nuevo Sonido", GUILayout.Height(30)))
+        EditorGUILayout.Space();
+        if (GUILayout.Button("Add a new sound"))
         {
-            soundsProperty.arraySize++;
+            serializedObject.Update();
+            SerializedProperty sounds = serializedObject.FindProperty("sounds");
+            sounds.arraySize++;
+            SerializedProperty added = sounds.GetArrayElementAtIndex(sounds.arraySize - 1);
+            added.FindPropertyRelative("name").stringValue = "New sound";
+            added.FindPropertyRelative("id").intValue = (int)SoundId.None;
+            added.FindPropertyRelative("clip").objectReferenceValue = null;
+            added.FindPropertyRelative("moreClips").ClearArray();
             serializedObject.ApplyModifiedProperties();
         }
+    }
 
-        EditorGUILayout.Space(5);
+    /// <summary>Draws a library's sounds; the AudioManager's inspector shows the same rows.</summary>
+    public static void DrawRows(SerializedObject library)
+    {
+        library.Update();
+        SerializedProperty sounds = library.FindProperty("sounds");
 
-        // Mostrar cantidad de sonidos
-        showSounds = EditorGUILayout.Foldout(showSounds, $"Sonidos ({soundsProperty.arraySize})", true, EditorStyles.foldoutHeader);
-
-        if (showSounds)
+        for (int i = 0; i < sounds.arraySize; i++)
         {
+            SerializedProperty sound = sounds.GetArrayElementAtIndex(i);
+            SerializedProperty name = sound.FindPropertyRelative("name");
+            SerializedProperty clip = sound.FindPropertyRelative("clip");
+
+            Rect line = EditorGUILayout.GetControlRect();
+            Rect arrow = new Rect(line.x, line.y, 14f, line.height);
+            Rect label = new Rect(arrow.xMax + 2f, line.y, Mathf.Max(100f, line.width * 0.5f - 16f), line.height);
+            Rect field = new Rect(label.xMax + 4f, line.y, line.xMax - label.xMax - 4f, line.height);
+
+            sound.isExpanded = EditorGUI.Foldout(arrow, sound.isExpanded, GUIContent.none);
+            EditorGUI.LabelField(label, new GUIContent(ShortName(name.stringValue), name.stringValue));
+            AcceptSeveral(line, sound);
+            clip.objectReferenceValue = EditorGUI.ObjectField(field, clip.objectReferenceValue, typeof(AudioClip), false);
+
+            if (!sound.isExpanded) continue;
+
             EditorGUI.indentLevel++;
-
-            for (int i = 0; i < soundsProperty.arraySize; i++)
+            if (sound.FindPropertyRelative("id").intValue == (int)SoundId.None)
             {
-                SerializedProperty soundProp = soundsProperty.GetArrayElementAtIndex(i);
-
-                EditorGUILayout.BeginVertical("box");
-
-                EditorGUILayout.BeginHorizontal();
-                SerializedProperty nameProp = soundProp.FindPropertyRelative("name");
-                string displayName = string.IsNullOrEmpty(nameProp.stringValue) ? $"Sound {i}" : nameProp.stringValue;
-
-                bool foldout = EditorGUILayout.Foldout(
-                    EditorPrefs.GetBool($"SoundLibrary_{target.GetEntityId()}_Sound_{i}", false),
-                    displayName,
-                    true
-                );
-                EditorPrefs.SetBool($"SoundLibrary_{target.GetEntityId()}_Sound_{i}", foldout);
-
-                // Botón de eliminar
-                GUI.backgroundColor = new Color(1f, 0.5f, 0.5f);
-                if (GUILayout.Button("✖", GUILayout.Width(25), GUILayout.Height(18)))
+                // Only hand-added sounds can be removed: the game plays the others.
+                EditorGUILayout.PropertyField(name);
+                if (GUILayout.Button("Remove this sound"))
                 {
-                    soundsProperty.DeleteArrayElementAtIndex(i);
-                    serializedObject.ApplyModifiedProperties();
+                    sounds.DeleteArrayElementAtIndex(i);
+                    EditorGUI.indentLevel--;
                     break;
                 }
-                GUI.backgroundColor = Color.white;
-
-                EditorGUILayout.EndHorizontal();
-
-                if (foldout)
-                {
-                    EditorGUI.indentLevel++;
-                    EditorGUILayout.PropertyField(soundProp.FindPropertyRelative("name"));
-
-                    // Detectar cambios en el AudioClip
-                    SerializedProperty clipProp = soundProp.FindPropertyRelative("clip");
-                    AudioClip previousClip = clipProp.objectReferenceValue as AudioClip;
-                    EditorGUILayout.PropertyField(clipProp);
-                    AudioClip newClip = clipProp.objectReferenceValue as AudioClip;
-
-                    // Si se asignó un nuevo clip y el nombre está vacío, usar el nombre del archivo
-                    if (newClip != null && newClip != previousClip)
-                    {
-                        SerializedProperty nameProperty = soundProp.FindPropertyRelative("name");
-                        if (string.IsNullOrWhiteSpace(nameProperty.stringValue))
-                        {
-                            nameProperty.stringValue = newClip.name;
-                        }
-                    }
-
-                    EditorGUILayout.PropertyField(soundProp.FindPropertyRelative("volume"));
-                    EditorGUILayout.PropertyField(soundProp.FindPropertyRelative("pitch"));
-                    EditorGUILayout.PropertyField(soundProp.FindPropertyRelative("loop"));
-                    EditorGUILayout.PropertyField(soundProp.FindPropertyRelative("randomizePitch"));
-
-                    SerializedProperty randomizePitchProp = soundProp.FindPropertyRelative("randomizePitch");
-                    if (randomizePitchProp.boolValue)
-                    {
-                        EditorGUI.indentLevel++;
-                        EditorGUILayout.PropertyField(soundProp.FindPropertyRelative("pitchVariation"));
-                        EditorGUI.indentLevel--;
-                    }
-
-                    EditorGUI.indentLevel--;
-                }
-
-                EditorGUILayout.EndVertical();
-                EditorGUILayout.Space(3);
             }
-
+            EditorGUILayout.PropertyField(sound.FindPropertyRelative("moreClips"), new GUIContent("More variations"), true);
+            EditorGUILayout.PropertyField(sound.FindPropertyRelative("volume"));
+            EditorGUILayout.PropertyField(sound.FindPropertyRelative("pitch"));
+            SerializedProperty random = sound.FindPropertyRelative("randomizePitch");
+            EditorGUILayout.PropertyField(random, new GUIContent("Vary pitch"));
+            if (random.boolValue) EditorGUILayout.PropertyField(sound.FindPropertyRelative("pitchVariation"));
             EditorGUI.indentLevel--;
         }
 
-        serializedObject.ApplyModifiedProperties();
+        library.ApplyModifiedProperties();
+    }
 
-        // Información útil al final
-        EditorGUILayout.Space(10);
-        EditorGUILayout.HelpBox("💡 Tip: Asigna esta librería al AudioManager en el campo 'Sound Libraries' para que los sonidos estén disponibles en el juego.", MessageType.None);
+    // Dropping several files on a line fills the box and adds the rest as variations.
+    private static void AcceptSeveral(Rect line, SerializedProperty sound)
+    {
+        Event current = Event.current;
+        if ((current.type != EventType.DragUpdated && current.type != EventType.DragPerform) || !line.Contains(current.mousePosition))
+            return;
+
+        AudioClip[] dropped = DragAndDrop.objectReferences.OfType<AudioClip>().ToArray();
+        if (dropped.Length < 2) return; // a single file is handled by the box itself
+
+        DragAndDrop.visualMode = DragAndDropVisualMode.Copy;
+        if (current.type == EventType.DragPerform)
+        {
+            DragAndDrop.AcceptDrag();
+            sound.FindPropertyRelative("clip").objectReferenceValue = dropped[0];
+            SerializedProperty more = sound.FindPropertyRelative("moreClips");
+            more.arraySize = dropped.Length - 1;
+            for (int i = 1; i < dropped.Length; i++)
+                more.GetArrayElementAtIndex(i - 1).objectReferenceValue = dropped[i];
+        }
+        current.Use();
+    }
+
+    // Row names are "Who / What"; the library already says who.
+    private static string ShortName(string name)
+    {
+        int slash = name.IndexOf('/');
+        return slash > 0 ? name.Substring(slash + 1).Trim() : name;
     }
 }
-#endif

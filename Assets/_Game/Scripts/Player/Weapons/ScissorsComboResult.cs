@@ -19,5 +19,4 @@ public struct ScissorsComboResult
     public string AnimState;
     public int HitboxIndex;
     public bool UseRandomLightClip;
-    public AudioClip AudioClip;
 }

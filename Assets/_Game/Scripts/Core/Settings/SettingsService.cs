@@ -3,9 +3,9 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>
-/// Loads, changes and writes settings.json. Changes apply live through the events (sound and
-/// screen listen to them); the file is written when the player leaves the menu, not on every
-/// slider tick.
+/// Loads, changes and writes settings.json. Changes apply live through the events (sound,
+/// screen and controls listen to them); the file is written when the player leaves the menu,
+/// not on every slider tick.
 /// </summary>
 public class SettingsService
 {
@@ -20,6 +20,9 @@ public class SettingsService
 
     /// <summary>Resolution or window mode changed - the screen gets resized.</summary>
     public event Action<SettingsData> DisplayChanged;
+
+    /// <summary>Controller preset or custom binding overrides changed.</summary>
+    public event Action<SettingsData> ControlsChanged;
 
     public SettingsData Data { get; private set; } = new SettingsData();
 
@@ -84,6 +87,26 @@ public class SettingsService
         Data.fullscreenMode = (int)mode;
         _dirty = true;
         DisplayChanged?.Invoke(Data);
+    }
+
+    public void SetControllerPreset(string presetId)
+    {
+        string normalizedPreset = SettingsData.NormalizePresetId(presetId);
+        if (string.Equals(Data.controllerPresetId, normalizedPreset, StringComparison.Ordinal)) return;
+
+        Data.controllerPresetId = normalizedPreset;
+        _dirty = true;
+        ControlsChanged?.Invoke(Data);
+    }
+
+    public void SetKeyboardOverrides(string overridesJson)
+    {
+        string normalized = overridesJson ?? string.Empty;
+        if (string.Equals(Data.keyboardOverridesJson, normalized, StringComparison.Ordinal)) return;
+
+        Data.keyboardOverridesJson = normalized;
+        _dirty = true;
+        ControlsChanged?.Invoke(Data);
     }
 
     public void SetLastSlot(int slot)
