@@ -9,6 +9,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
+using UnityEngine.SceneManagement;
 
 public class AlicePlayModeTests
 {
@@ -35,6 +36,9 @@ public class AlicePlayModeTests
         Time.timeScale = 1f;
         if (_surface != null)
         {
+            // Summons reset their agents on disable and still need the arena NavMesh.
+            foreach (var root in _scene.GetRootGameObjects())
+                if (root.GetComponent<Enemy>() != null) root.SetActive(false);
             _surface.RemoveData();
             _surface = null;
         }
@@ -204,6 +208,7 @@ public class AlicePlayModeTests
         for (int i = 0; i < 20; i++)
         {
             alice.Step(playerTf.position, 0.05f, playerHealth);
+            if (i == 0) Shot("02_scythe_warning");
             if (playerHealth.currentHealth < hpBeforeFront) break;
         }
         Assert.AreEqual(hpBeforeFront - 10f * EnemyDamageModifier.m, playerHealth.currentHealth, 0.05f, "Scythe must hit player in front 180° arc.");
@@ -331,6 +336,7 @@ public class AlicePlayModeTests
 
         // Move player right under Alice at impact frame to verify 20 HP AoE hit.
         alice.Step(playerTf.position, 0.1f, playerHealth);
+        Shot("04_slam_warning");
         playerTf.position = aliceGo.transform.position + Vector3.forward * 1.2f;
         float hpBeforeSlam = playerHealth.currentHealth;
         for (int i = 0; i < 15 && alice.StateMachine.SubPhase != AliceAttackSubPhase.Recovery; i++)
@@ -355,11 +361,17 @@ public class AlicePlayModeTests
 
         float totalWait = 0f;
         float moveTime = 0f;
+        bool captured = false;
         while (totalWait < 6.0f && alice.StateMachine.Phase == AlicePhase.Teleporting)
         {
             float stepDt = Mathf.Max(Time.deltaTime, 0.016f);
             if (alice.StateMachine.SubPhase == AliceAttackSubPhase.BurrowMoving) moveTime += stepDt;
             alice.Step(playerTf.position, stepDt, playerHealth);
+            if (!captured && moveTime > 0f)
+            {
+                Shot("05_burrow");
+                captured = true;
+            }
             totalWait += stepDt;
             yield return null;
         }
@@ -390,11 +402,88 @@ public class AlicePlayModeTests
             yield return null;
         }
 
+        Shot("06_before_death");
         aliceHealth.TakeDamage(100f);
         yield return null;
 
         Assert.IsTrue(dead, "Killing Stage 2 Alice must fire Health.OnDeath.");
         Assert.AreEqual(AlicePhase.Dead, alice.StateMachine.Phase);
+        Shot("06_death");
+        yield return new WaitForSeconds(0.2f);
+        Assert.IsTrue(aliceGo == null, "Dead Alice should despawn.");
+        Shot("06_despawned");
+    }
+
+    [UnityTest]
+    public IEnumerator BossRoom_SpawnsOneAlice_AndClearsOnceAfterLastSummon()
+    {
+        var previousSave = Services.Save;
+        var previousRun = Services.Run;
+        var save = new SaveService(new JsonFileStore(Path.GetFullPath("Logs/AliceRun-" + System.Guid.NewGuid())));
+        save.SelectSlot(0);
+        save.Data.scenesCleared[0] = ProgressRules.ScenesPerAct - 1;
+        var run = new RunSession(save);
+        Services.Install(save, Services.Settings, run);
+        int clears = 0, completions = 0;
+        void Clear() => clears++;
+        void Complete() => completions++;
+        WaveManager.OnEnemiesCleared += Clear;
+        WaveManager.OnRoomCompleted += Complete;
+        try
+        {
+            run.BeginRun(0);
+            yield return SceneManager.LoadSceneAsync("_MapScene", LoadSceneMode.Additive);
+            _scene = SceneManager.GetSceneByName("_MapScene");
+            SceneManager.SetActiveScene(_scene);
+            var map = Object.FindFirstObjectByType<MapBehaviour>();
+            var final = Object.FindObjectsByType<Node>(FindObjectsSortMode.None)
+                .Single(n => n.Type == NodeTypeEnum.FinalFight);
+            typeof(MapBehaviour).GetMethod("Enter", Any).Invoke(map, new object[] { final });
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (!Object.FindFirstObjectByType<AliceAttack>() && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            var manager = Object.FindFirstObjectByType<WaveManager>();
+            Assert.IsNotNull(manager);
+            Assert.AreEqual(RoomType.Boss, manager.currentRoomType);
+            var bosses = manager.GetComponentsInChildren<AliceAttack>();
+            Assert.AreEqual(1, bosses.Length);
+            var boss = bosses.Single();
+            var summons = new List<GameObject>();
+            boss.OnEnemySpawned += summons.Add;
+            var player = Object.FindFirstObjectByType<Player>();
+            Assert.IsTrue(boss.GetComponent<NavMeshAgent>().Warp(player.transform.position + player.transform.forward * 6f));
+            yield return new WaitForSeconds(2f);
+            _camera = Camera.main;
+            Shot("07_boss_room");
+            yield return null;
+            var health = boss.GetComponent<Health>();
+            health.TakeDamage(health.maxHealth * 0.6f);
+            yield return new WaitForSeconds(boss.Settings.stageTransitionDuration + 0.3f);
+            Assert.IsNotEmpty(summons);
+            health.TakeDamage(1000f);
+            Assert.AreEqual(AlicePhase.Dead, boss.StateMachine.Phase);
+            Assert.AreEqual(0, clears);
+            // A burrowing Flower is temporarily invulnerable.
+            deadline = Time.realtimeSinceStartup + 8f;
+            while (clears == 0 && Time.realtimeSinceStartup < deadline)
+            {
+                foreach (var minion in summons)
+                    if (minion != null) minion.GetComponent<Health>().TakeDamage(1000f);
+                yield return null;
+            }
+            Assert.AreEqual(1, clears);
+            Assert.AreEqual(1, completions);
+            Assert.IsFalse(run.IsActive);
+            Assert.AreEqual(ProgressRules.ScenesPerAct, save.Data.scenesCleared[0]);
+        }
+        finally
+        {
+            WaveManager.OnEnemiesCleared -= Clear;
+            WaveManager.OnRoomCompleted -= Complete;
+            Services.Install(previousSave, Services.Settings, previousRun);
+            if (SceneManager.GetSceneByName("SetScene").isLoaded)
+                SceneManager.UnloadSceneAsync("SetScene");
+        }
     }
 
     private AliceSettings ConfigureFastTestSettings(AliceAttack alice, out AliceSettings clone)
@@ -428,9 +517,10 @@ public class AlicePlayModeTests
         _created.Add(lightGo);
 
         var cam = new GameObject("Main Camera", typeof(Camera));
+        _camera = cam.GetComponent<Camera>();
         cam.tag = "MainCamera";
-        cam.transform.position = new Vector3(0f, 11f, -10f);
-        cam.transform.rotation = Quaternion.Euler(45f, 0f, 0f);
+        cam.transform.position = new Vector3(0f, 8f, 11f);
+        cam.transform.rotation = Quaternion.Euler(45f, 180f, 0f);
         _created.Add(cam);
 
         var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -476,32 +566,33 @@ public class AlicePlayModeTests
         if (info != null) info.SetValue(target, value);
     }
 
-    private static void Shot(string name)
+    private Camera _camera;
+
+    private void Shot(string name)
     {
-        if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
-        string dir = Path.GetFullPath("Temp/AliceShots");
+        // Capture only on request. Launch with -batchmode -force-d3d11 -aliceShots.
+        if (!System.Array.Exists(System.Environment.GetCommandLineArgs(), arg => arg == "-aliceShots")) return;
+        Assert.AreNotEqual(GraphicsDeviceType.Null, SystemInfo.graphicsDeviceType, "Remove -nographics to capture Alice.");
+        const string dir = "Logs/AliceShots";
         Directory.CreateDirectory(dir);
-        Camera cam = Camera.main;
-        if (cam == null) return;
-
-        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
-        var request = new RenderPipeline.StandardRequest { destination = rt };
-        if (RenderPipeline.SupportsRenderRequest(cam, request))
-            RenderPipeline.SubmitRenderRequest(cam, request);
-        else
-        {
-            cam.targetTexture = rt;
-            cam.Render();
-            cam.targetTexture = null;
-        }
-
-        RenderTexture.active = rt;
+        var previous = RenderTexture.active;
+        var target = _camera.targetTexture;
+        var rt = RenderTexture.GetTemporary(1280, 720, 24, RenderTextureFormat.ARGB32);
         var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-        tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-        tex.Apply();
-        RenderTexture.active = null;
-        File.WriteAllBytes(Path.Combine(dir, name + ".png"), tex.EncodeToPNG());
-        Object.Destroy(tex);
-        rt.Release();
+        try
+        {
+            _camera.targetTexture = rt;
+            _camera.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0, false);
+            File.WriteAllBytes(Path.Combine(dir, name + ".png"), tex.EncodeToPNG());
+        }
+        finally
+        {
+            _camera.targetTexture = target;
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(rt);
+            Object.Destroy(tex);
+        }
     }
 }
