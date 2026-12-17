@@ -1,0 +1,347 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+
+public class AliceTests
+{
+    private AliceStateMachineConfig MakeConfig() => new AliceStateMachineConfig
+    {
+        maxHealth = 100f,
+        stage2HealthRatio = 0.5f,
+        initialAnimationDuration = 1.0f,
+        stageTransitionDuration = 1.5f,
+        scytheRange = 2.8f,
+        scytheCooldown = 1.8f,
+        scytheAnticipation = 0.45f,
+        scytheSwingDuration = 0.25f,
+        scytheRecovery = 0.4f,
+        teaGunReach = 10f,
+        teaGunDuration = 5f,
+        teaGunTickInterval = 2f,
+        teaGunRecharge = 5f,
+        teaGunAnticipation = 0.5f,
+        teaGunRecovery = 0.35f,
+        slamTriggerRange = 11f,
+        slamAnticipation = 1.0f,
+        slamRecovery = 1.0f,
+        slamCooldown = 4.5f,
+        panicTeleportDamageThreshold = 15f,
+        digDuration = 0.45f,
+        emergeDuration = 0.45f,
+        stage1SummonInterval = 12f,
+        stage2SummonInterval = 8f,
+        stage2SummonChance = 1f,
+        summonWaitTickDuration = 0.4f,
+        summonMaxWaits = 2,
+        summonAnimDuration = 0.8f
+    };
+
+    private static AliceTickInput Input(
+        float dt,
+        float distance = 5f,
+        float health = 100f,
+        float maxHealth = 100f,
+        bool hasLos = true,
+        bool playerInSight = true,
+        bool teleportArrived = false,
+        float random01 = 0f)
+    {
+        return new AliceTickInput
+        {
+            deltaTime = dt,
+            distanceToPlayer = distance,
+            currentHealth = health,
+            maxHealth = maxHealth,
+            hasLineOfSight = hasLos,
+            playerInSight = playerInSight,
+            teleportArrived = teleportArrived,
+            random01 = random01
+        };
+    }
+
+    private AliceStateMachine AdvanceToStage1Seeking(AliceStateMachineConfig cfg)
+    {
+        var sm = new AliceStateMachine(cfg);
+        sm.Tick(Input(0.1f, distance: 12f, playerInSight: true));
+        Assert.AreEqual(AlicePhase.InitialAnimation, sm.Phase);
+
+        sm.Tick(Input(1.05f, distance: 12f));
+        Assert.AreEqual(AlicePhase.Summoning, sm.Phase);
+
+        sm.Tick(Input(0.85f, distance: 12f));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+        return sm;
+    }
+
+    [Test]
+    public void Stage1_FollowsAwake_InitialAnimation_Summoning_Seeking()
+    {
+        var cfg = MakeConfig();
+        var sm = new AliceStateMachine(cfg);
+
+        Assert.AreEqual(AliceStage.Stage1, sm.Stage);
+        Assert.AreEqual(AlicePhase.Idle, sm.Phase);
+
+        var e1 = sm.Tick(Input(0.1f, distance: 12f, playerInSight: false));
+        Assert.AreEqual(AlicePhase.Idle, sm.Phase);
+        Assert.AreEqual(AliceEventFlags.None, e1);
+
+        var e2 = sm.Tick(Input(0.1f, distance: 12f, playerInSight: true));
+        Assert.AreEqual(AlicePhase.InitialAnimation, sm.Phase);
+        Assert.IsTrue((e2 & AliceEventFlags.EnteredInitialAnimation) != 0);
+
+        var e3 = sm.Tick(Input(1.0f, distance: 12f));
+        Assert.AreEqual(AlicePhase.Summoning, sm.Phase);
+        Assert.IsTrue((e3 & AliceEventFlags.ExecutedSummon) != 0);
+
+        sm.Tick(Input(0.8f, distance: 12f));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+    }
+
+    [Test]
+    public void Stage1_Seeking_ChoosesScytheClose_AndTeaGunWhenOutsideScytheRange()
+    {
+        var cfg = MakeConfig();
+
+        var closeSm = AdvanceToStage1Seeking(cfg);
+        var eClose = closeSm.Tick(Input(0.05f, distance: 2.2f, hasLos: true));
+        Assert.AreEqual(AlicePhase.ScytheAttack, closeSm.Phase);
+        Assert.AreEqual(AliceAttackSubPhase.Anticipation, closeSm.SubPhase);
+        Assert.IsTrue((eClose & AliceEventFlags.StartedScytheAnticipation) != 0);
+
+        var farSm = AdvanceToStage1Seeking(cfg);
+        var eFar = farSm.Tick(Input(0.05f, distance: 7.0f, hasLos: true));
+        Assert.AreEqual(AlicePhase.TeaGunAttack, farSm.Phase);
+        Assert.AreEqual(AliceAttackSubPhase.Anticipation, farSm.SubPhase);
+        Assert.IsTrue((eFar & AliceEventFlags.StartedTeaGunAnticipation) != 0);
+    }
+
+    [Test]
+    public void TeaGun_FiresFor5SecondsWith2SecondTicks_ThenRechargesFor5Seconds()
+    {
+        var cfg = MakeConfig();
+        var sm = AdvanceToStage1Seeking(cfg);
+
+        sm.Tick(Input(0.05f, distance: 6.5f));
+        Assert.AreEqual(AlicePhase.TeaGunAttack, sm.Phase);
+
+        var startBeam = sm.Tick(Input(0.55f, distance: 6.5f));
+        Assert.AreEqual(AliceAttackSubPhase.Active, sm.SubPhase);
+        Assert.IsTrue((startBeam & AliceEventFlags.StartedTeaGunBeam) != 0);
+        Assert.IsTrue((startBeam & AliceEventFlags.TeaGunTickDamage) != 0);
+
+        int tickCount = 1;
+        for (int i = 0; i < 20; i++)
+        {
+            var e = sm.Tick(Input(0.25f, distance: 6.5f));
+            if ((e & AliceEventFlags.TeaGunTickDamage) != 0)
+                tickCount++;
+        }
+
+        // 5s beam with immediate tick at t=0, t=2, t=4 => 3 ticks total.
+        Assert.AreEqual(3, tickCount);
+        Assert.AreEqual(AlicePhase.TeaGunAttack, sm.Phase);
+        Assert.AreEqual(AliceAttackSubPhase.Recovery, sm.SubPhase);
+
+        sm.Tick(Input(0.4f, distance: 6.5f));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+
+        // Immediately trying again while Tea Gun is on 5s recharge must NOT start Tea Gun.
+        sm.Tick(Input(0.1f, distance: 6.5f));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+
+        sm.Tick(Input(5.1f, distance: 6.5f));
+        Assert.AreEqual(AlicePhase.TeaGunAttack, sm.Phase);
+    }
+
+    [Test]
+    public void Scythe_RunsAnticipation_SwingOnce_Recovery_AndRespectsCooldown()
+    {
+        var cfg = MakeConfig();
+        var sm = AdvanceToStage1Seeking(cfg);
+
+        sm.Tick(Input(0.05f, distance: 2.0f));
+        Assert.AreEqual(AlicePhase.ScytheAttack, sm.Phase);
+        Assert.AreEqual(AliceAttackSubPhase.Anticipation, sm.SubPhase);
+
+        var swingEvents = sm.Tick(Input(0.5f, distance: 2.0f));
+        Assert.AreEqual(AliceAttackSubPhase.Active, sm.SubPhase);
+        Assert.IsTrue((swingEvents & AliceEventFlags.ExecutedScytheSwing) != 0);
+
+        var midSwing = sm.Tick(Input(0.1f, distance: 2.0f));
+        Assert.IsFalse((midSwing & AliceEventFlags.ExecutedScytheSwing) != 0);
+
+        sm.Tick(Input(0.2f, distance: 2.0f));
+        Assert.AreEqual(AliceAttackSubPhase.Recovery, sm.SubPhase);
+
+        sm.Tick(Input(0.45f, distance: 2.0f));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+
+        // On cooldown: should not enter ScytheAttack immediately (will pick TeaGun or Seeking; with LOS=false stays Seeking).
+        sm.Tick(Input(0.2f, distance: 2.0f, hasLos: false));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+    }
+
+    [Test]
+    public void HealthThreshold_InterruptsStage1IntoStage2Transition_EvenBeforeZeroCheck()
+    {
+        var cfg = MakeConfig();
+        var sm = AdvanceToStage1Seeking(cfg);
+
+        // Health.png evaluates "Health <= 50% AND First Stage" BEFORE "Health <= 0".
+        var events = sm.Tick(Input(0.05f, distance: 4f, health: 45f, maxHealth: 100f));
+        Assert.AreEqual(AliceStage.Stage2, sm.Stage);
+        Assert.AreEqual(AlicePhase.StageTransition, sm.Phase);
+        Assert.IsTrue(sm.IsInvulnerable);
+        Assert.IsTrue((events & AliceEventFlags.StartedStage2Transition) != 0);
+        Assert.IsFalse((events & AliceEventFlags.Died) != 0);
+
+        var completed = sm.Tick(Input(1.55f, distance: 4f, health: 45f, maxHealth: 100f));
+        Assert.IsTrue((completed & AliceEventFlags.CompletedStage2Transition) != 0);
+        Assert.AreEqual(AlicePhase.Summoning, sm.Phase);
+        Assert.IsTrue((completed & AliceEventFlags.ExecutedSummon) != 0);
+
+        sm.Tick(Input(0.85f, distance: 4f, health: 45f, maxHealth: 100f));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+        Assert.IsFalse(sm.IsInvulnerable);
+    }
+
+    [Test]
+    public void Stage2_Seeking_PicksScytheClose_AndSlammingFurtherAway()
+    {
+        var cfg = MakeConfig();
+        var sm = AdvanceToStage1Seeking(cfg);
+        sm.Tick(Input(0.05f, health: 50f));
+        sm.Tick(Input(1.55f, health: 50f));
+        sm.Tick(Input(0.85f, health: 50f));
+        Assert.AreEqual(AliceStage.Stage2, sm.Stage);
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+
+        var eSlam = sm.Tick(Input(0.05f, distance: 7.5f, health: 50f));
+        Assert.AreEqual(AlicePhase.SlammingAttack, sm.Phase);
+        Assert.AreEqual(AliceAttackSubPhase.Anticipation, sm.SubPhase);
+        Assert.IsTrue((eSlam & AliceEventFlags.StartedSlamCharge) != 0);
+    }
+
+    [Test]
+    public void Stage2_Slamming_TriggersPanicTeleportAndForcedSummon_WhenDamagedInPunishWindow()
+    {
+        var cfg = MakeConfig();
+        var sm = AdvanceToStage1Seeking(cfg);
+        sm.Tick(Input(0.05f, health: 50f));
+        sm.Tick(Input(1.55f, health: 50f));
+        sm.Tick(Input(0.85f, health: 50f));
+
+        sm.Tick(Input(0.05f, distance: 7.5f, health: 50f));
+        Assert.AreEqual(AlicePhase.SlammingAttack, sm.Phase);
+
+        var impact = sm.Tick(Input(1.05f, distance: 2.0f, health: 50f));
+        Assert.IsTrue((impact & AliceEventFlags.ExecutedSlamImpact) != 0);
+        Assert.AreEqual(AliceAttackSubPhase.Recovery, sm.SubPhase);
+
+        // Player punishes Alice for 16 damage (>= 15 threshold) during Slam Recovery.
+        sm.NotifyDamageTaken(16f);
+        var digEvents = sm.Tick(Input(1.05f, distance: 2.0f, health: 34f));
+        Assert.AreEqual(AlicePhase.Teleporting, sm.Phase);
+        Assert.AreEqual(AliceAttackSubPhase.BurrowDigging, sm.SubPhase);
+        Assert.IsTrue((digEvents & AliceEventFlags.StartedTeleportDig) != 0);
+
+        var moveEvents = sm.Tick(Input(0.5f, distance: 2.0f, health: 34f));
+        Assert.AreEqual(AliceAttackSubPhase.BurrowMoving, sm.SubPhase);
+        Assert.IsTrue((moveEvents & AliceEventFlags.StartedTeleportMove) != 0);
+
+        var emergeEvents = sm.Tick(Input(0.2f, distance: 9.0f, health: 34f, teleportArrived: true));
+        Assert.AreEqual(AliceAttackSubPhase.BurrowEmerging, sm.SubPhase);
+        Assert.IsTrue((emergeEvents & AliceEventFlags.StartedTeleportEmerge) != 0);
+
+        // Appearing immediately triggers Summoning bypassing the summon timer!
+        var forcedSummon = sm.Tick(Input(0.5f, distance: 9.0f, health: 34f));
+        Assert.AreEqual(AlicePhase.Summoning, sm.Phase);
+        Assert.IsTrue((forcedSummon & AliceEventFlags.ExecutedSummon) != 0);
+    }
+
+    [Test]
+    public void Stage2_Slamming_ReturnsToSeeking_WhenDamageBelowPanicThreshold()
+    {
+        var cfg = MakeConfig();
+        var sm = AdvanceToStage1Seeking(cfg);
+        sm.Tick(Input(0.05f, health: 50f));
+        sm.Tick(Input(1.55f, health: 50f));
+        sm.Tick(Input(0.85f, health: 50f));
+
+        sm.Tick(Input(0.05f, distance: 7.5f, health: 50f));
+        sm.Tick(Input(1.05f, distance: 2.0f, health: 50f));
+        sm.NotifyDamageTaken(10f);
+
+        sm.Tick(Input(1.05f, distance: 2.0f, health: 40f));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+    }
+
+    [Test]
+    public void Summoning_WaitOverTwo_ReturnsToSeeking_WhenTimerNotReady()
+    {
+        var cfg = MakeConfig();
+        var sm = AdvanceToStage1Seeking(cfg);
+
+        sm.ForceEnterSummonCheckForTest();
+        Assert.AreEqual(AlicePhase.Summoning, sm.Phase);
+        Assert.AreEqual(AliceAttackSubPhase.WaitingForTimer, sm.SubPhase);
+
+        sm.Tick(Input(0.45f));
+        Assert.AreEqual(AlicePhase.Summoning, sm.Phase);
+
+        sm.Tick(Input(0.45f));
+        Assert.AreEqual(AlicePhase.Summoning, sm.Phase);
+
+        // Third check makes wait > 2 -> returns to Seeking per behaviour tree diagram.
+        sm.Tick(Input(0.45f));
+        Assert.AreEqual(AlicePhase.Seeking, sm.Phase);
+    }
+
+    [Test]
+    public void SummonSelection_RespectsBudgetMaxAlive_AndExcludesMiniBosses()
+    {
+        var pool = new List<AliceSummonSpec>
+        {
+            new AliceSummonSpec { id = "Card_Soldier", cost = 1, minStage = 1, isMiniBoss = false },
+            new AliceSummonSpec { id = "Caterpillar", cost = 2, minStage = 1, isMiniBoss = true },
+            new AliceSummonSpec { id = "Deck_Of_Cards", cost = 3, minStage = 1, isMiniBoss = true },
+            new AliceSummonSpec { id = "Flower", cost = 2, minStage = 1, isMiniBoss = false },
+            new AliceSummonSpec { id = "White_Rabbit", cost = 2, minStage = 1, isMiniBoss = false }
+        };
+
+        var rngCalls = 0;
+        var chosen = AliceStateMachine.SelectSummons(
+            pool,
+            AliceStage.Stage1,
+            budget: 3,
+            aliveCount: 2,
+            maxAlive: 4,
+            nextIndex: count => (rngCalls++) % count);
+
+        Assert.LessOrEqual(chosen.Count, 2);
+        foreach (var spec in chosen)
+        {
+            Assert.IsFalse(spec.isMiniBoss);
+            Assert.AreNotEqual("Caterpillar", spec.id);
+            Assert.AreNotEqual("Deck_Of_Cards", spec.id);
+        }
+
+        int totalCost = 0;
+        foreach (var spec in chosen) totalCost += spec.cost;
+        Assert.LessOrEqual(totalCost, 3);
+    }
+
+    [Test]
+    public void Stage2_HealthZero_EntersDead()
+    {
+        var cfg = MakeConfig();
+        var sm = AdvanceToStage1Seeking(cfg);
+        sm.Tick(Input(0.05f, health: 50f));
+        sm.Tick(Input(1.55f, health: 50f));
+        sm.Tick(Input(0.85f, health: 50f));
+
+        var e = sm.Tick(Input(0.05f, health: 0f));
+        Assert.AreEqual(AlicePhase.Dead, sm.Phase);
+        Assert.IsTrue((e & AliceEventFlags.Died) != 0);
+    }
+}
