@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.AI;
 
 public class AliceTests
 {
@@ -343,5 +346,67 @@ public class AliceTests
         var e = sm.Tick(Input(0.05f, health: 0f));
         Assert.AreEqual(AlicePhase.Dead, sm.Phase);
         Assert.IsTrue((e & AliceEventFlags.Died) != 0);
+    }
+
+    [Test]
+    public void AliceSettingsAsset_MatchesGddDefaultsAndExcludesMiniBosses()
+    {
+        var settings = AssetDatabase.LoadAssetAtPath<AliceSettings>("Assets/_Game/Data/Enemies/AliceSettings.asset");
+        Assert.IsNotNull(settings, "AliceSettings.asset must exist.");
+        Assert.AreEqual(100f, settings.maxHealth);
+        Assert.AreEqual(0.5f, settings.stage2HealthRatio);
+        Assert.AreEqual(5f, settings.bodySlamDamage);
+        Assert.AreEqual(10f, settings.scytheDamage);
+        Assert.AreEqual(180f, settings.scytheArcDegrees);
+        Assert.AreEqual(5f, settings.teaGunDamage);
+        Assert.AreEqual(2f, settings.teaGunTickInterval);
+        Assert.AreEqual(10f, settings.teaGunReach);
+        Assert.AreEqual(5f, settings.teaGunDuration);
+        Assert.AreEqual(5f, settings.teaGunRecharge);
+        Assert.AreEqual(20f, settings.slamDamage);
+        Assert.AreEqual(3f, settings.slamAoERadius);
+        Assert.AreEqual(1f, settings.slamAnticipation);
+        Assert.AreEqual(8f, settings.slamChargeSpeed);
+        Assert.AreEqual(10f, settings.teleportSearchRadius);
+        Assert.AreEqual(8f, settings.teleportMoveSpeed);
+
+        Assert.GreaterOrEqual(settings.summonPool.Count, 3);
+        foreach (var entry in settings.summonPool)
+        {
+            Assert.IsFalse(entry.isMiniBoss);
+            Assert.IsNotNull(entry.prefab, $"Summon entry {entry.id} must have a prefab assigned.");
+            Assert.AreNotEqual("Caterpillar", entry.id);
+            Assert.AreNotEqual("Deck_Of_Cards", entry.id);
+        }
+    }
+
+    [Test]
+    public void AlicePrefab_HasRequiredComponentsNoMissingScriptsAndBothVisualRoots()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Enemies/Alice.prefab");
+        Assert.IsNotNull(prefab, "Alice.prefab must exist.");
+        Assert.AreEqual("Enemy", prefab.tag);
+
+        Assert.IsNotNull(prefab.GetComponent<Enemy>());
+        Assert.IsNotNull(prefab.GetComponent<Health>());
+        Assert.IsNotNull(prefab.GetComponent<NavMeshAgent>());
+        Assert.IsNotNull(prefab.GetComponent<CapsuleCollider>());
+        Assert.IsNotNull(prefab.GetComponent<AliceAttack>());
+        Assert.IsNotNull(prefab.GetComponent<AliceVisualTelegraphs>());
+        Assert.IsNotNull(prefab.GetComponent<EnemyUIAutoSetup>());
+        Assert.IsNotNull(prefab.GetComponent<EnemyVisualFeedback>());
+
+        Assert.AreEqual(0, GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(prefab));
+        foreach (Transform child in prefab.GetComponentsInChildren<Transform>(true))
+            Assert.AreEqual(0, GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject));
+
+        Transform smallRoot = prefab.transform.Find("Visuals_Small");
+        Transform bigRoot = prefab.transform.Find("Visuals_Big");
+        Transform pastry = prefab.transform.Find("Prop_Pastry");
+        Assert.IsNotNull(smallRoot);
+        Assert.IsNotNull(bigRoot);
+        Assert.IsNotNull(pastry);
+        Assert.IsTrue(smallRoot.gameObject.activeSelf);
+        Assert.IsFalse(bigRoot.gameObject.activeSelf);
     }
 }
