@@ -20,7 +20,7 @@ public class RoomConfigTests
         { RoomType.MediumHard, new Expected(9,  2, 2, 0.2f, EnemyType.Slimo, EnemyType.Ranged, EnemyType.Heavy) },
         { RoomType.Hard,       new Expected(12, 3, 3, 0.3f, EnemyType.Slimo, EnemyType.Ranged, EnemyType.Heavy) },
         { RoomType.MiniBoss,   new Expected(16, 3, 4, 0.6f, EnemyType.Slimo, EnemyType.Ranged, EnemyType.Heavy) },
-        { RoomType.Boss,       new Expected(12, 3, 6, 1f,   EnemyType.Slimo, EnemyType.Ranged, EnemyType.Heavy) },
+        { RoomType.Boss,       new Expected(12, 1, 6, 1f,   EnemyType.MainBoss) },
         { RoomType.Shop,       new Expected(0,  0, 0, 0f) },
         { RoomType.Treasure,   new Expected(0,  0, 0, 1f) },
     };

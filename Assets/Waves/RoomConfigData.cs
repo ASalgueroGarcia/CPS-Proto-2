@@ -19,6 +19,9 @@ public class RoomConfigData : ScriptableObject
     [Tooltip("Enemy types the wave budget can spend on.")]
     public List<EnemyType> enemyPool = new List<EnemyType>();
 
+    [Tooltip("Single MainBoss encounter. Its summons join the same wave.")]
+    public GameObject bossPrefab;
+
     [Tooltip("Coins spawned after the final wave.")]
     public int expectedCurrency;
 

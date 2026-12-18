@@ -155,7 +155,8 @@ public class SceneController : MonoBehaviour
             case RoomType.MiniBoss:
             case RoomType.Boss:
                 if (bossLevel != null) return bossLevel;
-                Debug.LogError("[SceneController] No boss level prefab assigned.", this);
+                // Until a dedicated arena is assigned, use an open layout for the final boss.
+                if (room == RoomType.Boss && hl1Layouts.Length > 0) return Draw(hl1Layouts);
                 break;
         }
 

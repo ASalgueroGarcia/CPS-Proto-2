@@ -14,35 +14,37 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   sounds:
   - name: Alice (not in game) / Attack
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 7055fe666abdfa3498eb792b1b0dae72, type: 3}
     moreClips: []
     id: 60
     volume: 1
     pitch: 1
     loop: 0
-    randomizePitch: 0
-    pitchVariation: 0.1
+    randomizePitch: 1
+    pitchVariation: 0.08
   - name: Alice (not in game) / Hurt
-    clip: {fileID: 0}
-    moreClips: []
+    clip: {fileID: 8300000, guid: a5b5bf1fdd56b8b49b527ed96ef1f09f, type: 3}
+    moreClips:
+    - {fileID: 8300000, guid: 17c00c5a778d7154e8638e65dbf8fd7b, type: 3}
     id: 61
     volume: 1
     pitch: 1
     loop: 0
-    randomizePitch: 0
-    pitchVariation: 0.1
+    randomizePitch: 1
+    pitchVariation: 0.08
   - name: Alice (not in game) / Scream
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 8f6f21b4a139f5e4e82235cc767516ce, type: 3}
     moreClips: []
     id: 62
     volume: 1
-    pitch: 1
+    pitch: 0.9
     loop: 0
     randomizePitch: 0
     pitchVariation: 0.1
   - name: Alice (not in game) / Death
-    clip: {fileID: 0}
-    moreClips: []
+    clip: {fileID: 8300000, guid: bab1ccbdc4bb7f145b89921eb5d5e59b, type: 3}
+    moreClips:
+    - {fileID: 8300000, guid: 8aa78e0b53261674dba43ad0f55fe11a, type: 3}
     id: 63
     volume: 1
     pitch: 1
@@ -50,31 +52,32 @@ MonoBehaviour:
     randomizePitch: 0
     pitchVariation: 0.1
   - name: Alice (not in game) / Tea gun
-    clip: {fileID: 0}
-    moreClips: []
+    clip: {fileID: 8300000, guid: 872ae4c378c2ef949980964c43ac3eae, type: 3}
+    moreClips:
+    - {fileID: 8300000, guid: c10693451dfd34242b119cf71afb9622, type: 3}
     id: 64
-    volume: 1
+    volume: 0.9
     pitch: 1
     loop: 0
-    randomizePitch: 0
-    pitchVariation: 0.1
+    randomizePitch: 1
+    pitchVariation: 0.08
   - name: Alice (not in game) / Summoning
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 87682b4f93a03414baa017d42b7768e5, type: 3}
     moreClips: []
     id: 65
-    volume: 1
-    pitch: 1
+    volume: 0.9
+    pitch: 0.85
     loop: 0
     randomizePitch: 0
     pitchVariation: 0.1
   - name: Alice (not in game) / Floorboards
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 9cf135dd64a75454aa92d5c9cc8ceb05, type: 3}
     moreClips: []
     id: 66
     volume: 1
-    pitch: 1
+    pitch: 0.9
     loop: 0
-    randomizePitch: 0
+    randomizePitch: 1
     pitchVariation: 0.1
   - name: Alice (not in game) / Running (loop)
     clip: {fileID: 0}
