@@ -15,7 +15,7 @@ MonoBehaviour:
   m_Active: 1
   settings:
     passTag: SurfaceDepth
-    Event: 500
+    Event: 250
     filterSettings:
       RenderQueueType: 0
       LayerMask:
@@ -42,6 +42,48 @@ MonoBehaviour:
       restoreCamera: 1
       offset: {x: 0, y: 0, z: 0, w: 0}
       cameraFieldOfView: 60
+--- !u!114 &-7617611604643650301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3d386ba5cd94485973aee1479b272e, type: 3}
+  m_Name: ClearPitStencil
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.RenderObjects
+  m_Active: 1
+  settings:
+    passTag: ClearPitStencil
+    Event: 250
+    filterSettings:
+      RenderQueueType: 0
+      LayerMask:
+        serializedVersion: 2
+        m_Bits: 128
+      PassNames: []
+    overrideMaterial: {fileID: 2100000, guid: a6d37540111be5f4598b314f45711a51, type: 2}
+    overrideMaterialPassIndex: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPassIndex: 0
+    overrideMode: 1
+    overrideDepthState: 1
+    depthCompareFunction: 8
+    enableWrite: 0
+    stencilSettings:
+      overrideStencilState: 1
+      stencilReference: 0
+      stencilCompareFunction: 6
+      passOperation: 1
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
 --- !u!114 &-2331559003332119264
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -57,7 +99,7 @@ MonoBehaviour:
   m_Active: 1
   settings:
     passTag: CutterFront
-    Event: 500
+    Event: 250
     filterSettings:
       RenderQueueType: 0
       LayerMask:
@@ -84,6 +126,48 @@ MonoBehaviour:
       restoreCamera: 1
       offset: {x: 0, y: 0, z: 0, w: 0}
       cameraFieldOfView: 60
+--- !u!114 &-1103563432402792673
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3d386ba5cd94485973aee1479b272e, type: 3}
+  m_Name: ClearPitDepth
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.RenderObjects
+  m_Active: 1
+  settings:
+    passTag: ClearPitDepth
+    Event: 250
+    filterSettings:
+      RenderQueueType: 0
+      LayerMask:
+        serializedVersion: 2
+        m_Bits: 128
+      PassNames: []
+    overrideMaterial: {fileID: 2100000, guid: 1b65f6243b659bb4bb77925c129d03fe, type: 2}
+    overrideMaterialPassIndex: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPassIndex: 0
+    overrideMode: 1
+    overrideDepthState: 1
+    depthCompareFunction: 8
+    enableWrite: 1
+    stencilSettings:
+      overrideStencilState: 1
+      stencilReference: 0
+      stencilCompareFunction: 6
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
 --- !u!114 &-671218532246926326
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -99,7 +183,7 @@ MonoBehaviour:
   m_Active: 1
   settings:
     passTag: CutterBack
-    Event: 500
+    Event: 250
     filterSettings:
       RenderQueueType: 0
       LayerMask:
@@ -156,15 +240,17 @@ MonoBehaviour:
   - {fileID: -671218532246926326}
   - {fileID: -2331559003332119264}
   - {fileID: 5789218643967457002}
+  - {fileID: -1103563432402792673}
   - {fileID: 5303441010554104426}
-  m_RendererFeatureMap: ad6b866f10d7b46c737dac8607ee118d0a4cc31a4d5aaff62075868970a3a4dfeab6bf20af6f57506aea5011809b9949
+  - {fileID: -7617611604643650301}
+  m_RendererFeatureMap: ad6b866f10d7b46c737dac8607ee118d0a4cc31a4d5aaff62075868970a3a4dfeab6bf20af6f57501f4f85b8e75aaff06aea5011809b9949036552fc9ace4896
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
   m_PrepassLayerMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 1015
   m_OpaqueLayerMask:
     serializedVersion: 2
     m_Bits: 887
@@ -201,7 +287,7 @@ MonoBehaviour:
   m_Active: 1
   settings:
     passTag: Pit Interior
-    Event: 500
+    Event: 250
     filterSettings:
       RenderQueueType: 0
       LayerMask:
@@ -214,7 +300,7 @@ MonoBehaviour:
     overrideShaderPassIndex: 0
     overrideMode: 1
     overrideDepthState: 1
-    depthCompareFunction: 5
+    depthCompareFunction: 4
     enableWrite: 1
     stencilSettings:
       overrideStencilState: 1
@@ -243,7 +329,7 @@ MonoBehaviour:
   m_Active: 1
   settings:
     passTag: SurfaceColor
-    Event: 500
+    Event: 250
     filterSettings:
       RenderQueueType: 0
       LayerMask:
