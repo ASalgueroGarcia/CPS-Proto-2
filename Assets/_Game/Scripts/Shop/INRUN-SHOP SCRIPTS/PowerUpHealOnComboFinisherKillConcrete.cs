@@ -52,6 +52,12 @@ public class PowerUpHealOnComboFinisherKillConcrete : PowerUpConcreteBase
         Subscribe();
     }
 
+    // Still subscribed, but HandleFinisherKill does nothing at 0 heal.
+    public override void ResetEffect()
+    {
+        healAmount = 0f;
+    }
+
     private void Subscribe()
     {
         if (subscribed) return;

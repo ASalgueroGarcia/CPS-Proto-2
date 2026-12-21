@@ -37,6 +37,13 @@ public class PowerUpScissorsStatsHandler : MonoBehaviour, IPowerUp
         Recalculate();
     }
 
+    // Recalculate starts from x1 and reads the inventory, so it is its own reset: with no
+    // items left there is no OnPowerUpBuy to bring the scissors back to their base stats.
+    public void ResetEffect()
+    {
+        Recalculate();
+    }
+
     public void Recalculate()
     {
         

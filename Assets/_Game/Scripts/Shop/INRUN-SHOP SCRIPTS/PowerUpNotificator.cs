@@ -54,4 +54,31 @@ public class PowerUpNotificator : MonoBehaviour
             _obs[i].OnPowerUpBuy(data);
         }
     }
+
+    /// <summary>True while Replay re-buys the owned items: one-shot effects (a heal) skip it.</summary>
+    public bool IsReplaying { get; private set; }
+
+    /// <summary>
+    /// Resets every effect and buys <paramref name="items"/> again, in order. Effects stack, so
+    /// this is the only way to take one item away: reset everything and re-apply the rest.
+    /// </summary>
+    public void Replay(IReadOnlyList<PowerUpData> items)
+    {
+        IsReplaying = true;
+        try
+        {
+            for (int i = 0; i < _obs.Count; i++)
+            {
+                _obs[i].ResetEffect();
+            }
+            for (int i = 0; i < items.Count; i++)
+            {
+                Notify(items[i]);
+            }
+        }
+        finally
+        {
+            IsReplaying = false;
+        }
+    }
 }

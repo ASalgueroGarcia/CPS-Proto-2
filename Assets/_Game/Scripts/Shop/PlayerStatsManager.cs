@@ -40,6 +40,15 @@ public class PlayerStatsManager : MonoBehaviour
     private bool disableHealthDrops;
     public float HealthDropChanceBonus => healthDropChanceBonus;
 
+    // BASE: the stats above before any item, captured with them. Taking an item away goes back
+    // to these and re-applies the items still owned (RemovePowerUp).
+    private float baseNormalDamage;
+    private float baseCriticalDamage;
+    private float baseSpecialDamage;
+    private float baseCritChance;
+    private float baseSpeed;
+    private float baseDashSpeed;
+
     // How many items do u collect? -> INVENTORY.
     private int inventoryItems = 0;
     public int InventoryItemsCount => inventoryItems;
@@ -90,6 +99,7 @@ public class PlayerStatsManager : MonoBehaviour
             currentDashSpeed = playerController.dashSpeed;
             currentNormalDamage = playerController.WeaponBaseDamage;
             currentCritChance = playerController.BaseCritChance;
+            CaptureBaseStats();
 
             if (healthPlayer != null)
             {
@@ -299,20 +309,8 @@ public class PlayerStatsManager : MonoBehaviour
         currentSpecialDamage = 20.0f;
         currentAttackSpeed = 1.0f;
         currentCoins = 0;
-        healthDropChanceBonus = 0f;
-        disableHealthDrops = false;
-        Enemy.ResetEnemyCoinLoot();
-        
-        Enemy.ResetEnemyTicketLoot();
-        EnemyDamageModifier.Reset();
-        EnemyHealthModifier.Reset();
-        trapInm = false;
-        enemyTrapDamageMultiplier = 1f;
-        
-        playerBreakBreakeablesOnTouch = false;
+        ResetItemModifiers();
         inventoryItems = 0;
-        enemyCoinAmountMultiplier = 1f;
-        enemyCoinDropChanceMultiplier = 1f;
         listOfInventoryItems.Clear();
 
         // Let go of the old run's player instead of re-capturing it: after a boss win it is still
@@ -321,5 +319,78 @@ public class PlayerStatsManager : MonoBehaviour
         if (healthPlayer != null) healthPlayer.OnHealthChanged.RemoveListener(SyncHealth);
         healthPlayer = null;
         playerController = null;
+    }
+
+    // What the items change outside the player's own stats: drops, traps and the enemies.
+    private void ResetItemModifiers()
+    {
+        healthDropChanceBonus = 0f;
+        disableHealthDrops = false;
+        Enemy.ResetEnemyCoinLoot();
+        Enemy.ResetEnemyTicketLoot();
+        EnemyDamageModifier.Reset();
+        EnemyHealthModifier.Reset();
+        trapInm = false;
+        enemyTrapDamageMultiplier = 1f;
+        playerBreakBreakeablesOnTouch = false;
+        enemyCoinAmountMultiplier = 1f;
+        enemyCoinDropChanceMultiplier = 1f;
+    }
+
+    private void CaptureBaseStats()
+    {
+        baseNormalDamage = currentNormalDamage;
+        baseCriticalDamage = currentCriticalDamage;
+        baseSpecialDamage = currentSpecialDamage;
+        baseCritChance = currentCritChance;
+        baseSpeed = currentSpeed;
+        baseDashSpeed = currentDashSpeed;
+    }
+
+    // DEBUG / TAKING ITEMS AWAY.
+    // The effects stack and none of them can be undone one by one, so taking an item away puts
+    // every stat back to its base and re-applies the items still owned. HP and coins are kept.
+
+    public bool HasPowerUp(PowerUpData pUp) => pUp != null && listOfInventoryItems.Contains(pUp);
+
+    /// <summary>
+    /// Items can only change in a room: the effects listen there (PowerUpNotificator), and the
+    /// items left after one is taken away could not be re-applied anywhere else.
+    /// </summary>
+    public bool CanChangePowerUps => PowerUpNotificator.InstanceP != null;
+
+    /// <summary>Takes <paramref name="pUp"/> out of the inventory and undoes its effect. False if it wasn't owned or no room is loaded.</summary>
+    public bool RemovePowerUp(PowerUpData pUp)
+    {
+        if (!HasPowerUp(pUp) || !CanChangePowerUps) return false;
+        listOfInventoryItems.Remove(pUp);
+        inventoryItems = listOfInventoryItems.Count;
+        ReapplyPowerUps();
+        return true;
+    }
+
+    private void ReapplyPowerUps()
+    {
+        if (_hasStats)
+        {
+            currentNormalDamage = baseNormalDamage;
+            currentCriticalDamage = baseCriticalDamage;
+            currentSpecialDamage = baseSpecialDamage;
+            currentCritChance = baseCritChance;
+            currentSpeed = baseSpeed;
+            currentDashSpeed = baseDashSpeed;
+        }
+        if (playerController != null)
+        {
+            playerController.speed = currentSpeed;
+            playerController.dashSpeed = currentDashSpeed;
+            playerController.WeaponBaseDamage = currentNormalDamage;
+            playerController.BaseCritChance = currentCritChance;
+            playerController.ResetHitInvulnerabilityMultiplier();
+            if (playerController.Dash != null) playerController.Dash.ResetPowerUpModifiers();
+        }
+        ResetItemModifiers();
+
+        PowerUpNotificator.InstanceP.Replay(listOfInventoryItems);
     }
 }

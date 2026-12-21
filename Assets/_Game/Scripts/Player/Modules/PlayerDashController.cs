@@ -99,6 +99,15 @@ public class PlayerDashController : MonoBehaviour
         _dashDistanceMultiplier *= Mathf.Max(multiplier, 0f);
     }
 
+    /// <summary>The dash with no item bought: no damage, no AOE, base distance, no cooldown.</summary>
+    public void ResetPowerUpModifiers()
+    {
+        _dashDamage = 0f;
+        _dashAOEDamage = 0f;
+        _dashDistanceMultiplier = 1f;
+        _dashCooldown = 0f;
+    }
+
     public void EndDash()
     {
         _nextDashTime = Time.time + _dashCooldown; // 0 without the item.

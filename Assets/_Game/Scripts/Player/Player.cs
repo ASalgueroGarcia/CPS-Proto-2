@@ -299,6 +299,12 @@ public class Player : MonoBehaviour
         hitInvulnerabilityM *= Mathf.Max(0f, m);
     }
 
+    /// <summary>The i-frames with no item bought.</summary>
+    public void ResetHitInvulnerabilityMultiplier()
+    {
+        hitInvulnerabilityM = 1f;
+    }
+
     // Named handler so we can unsubscribe symmetrically in OnDisable.
     private void HandleHitInterrupted(float dmg) => OnHitInterrupted?.Invoke();
 
