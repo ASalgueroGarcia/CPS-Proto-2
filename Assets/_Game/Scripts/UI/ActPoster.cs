@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// The theatre poster in the lobby / shop. Walk up to it and press Interact (E / North button)
+/// The theatre poster in the lobby / shop. Walk up to it and press Interact (E / West button)
 /// to open the act select screen.
 /// </summary>
 [RequireComponent(typeof(Collider))]
@@ -26,7 +26,7 @@ public class ActPoster : MonoBehaviour
             Debug.LogError("[ActPoster] No ActSelectScreen found - the poster can't open.", this);
         }
 
-        InputPromptLabel.AddTo(interactPrompt);
+        InputPromptLabel.AddTo(interactPrompt, "Interact", "<Gamepad>/buttonWest");
         SetPrompt(false);
     }
 

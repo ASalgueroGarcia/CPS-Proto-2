@@ -19,7 +19,7 @@ public class ShopInteractable : MonoBehaviour
             shopManager = FindFirstObjectByType<ShopManager>();
         }
         EUI.SetActive(false);
-        InputPromptLabel.AddTo(EUI);
+        InputPromptLabel.AddTo(EUI, "Interact", "<Gamepad>/buttonWest");
     }
 
     private void OnTriggerEnter(Collider other)

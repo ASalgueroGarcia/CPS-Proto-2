@@ -9,6 +9,9 @@ public class Node : MonoBehaviour, IPointerEnterHandler, ISelectHandler
 {
     private const float FillScale = 0.82f;
 
+    // Matches the gold "current node" ring so the caption reads as part of the same state.
+    public static readonly Color YouAreHereColor = new Color(1f, 0.78f, 0.22f);
+
     [Header("Prefab Visuals")]
     [SerializeField] private Image ring;
     [SerializeField] private Image fill;
@@ -114,11 +117,17 @@ public void Init(int row, int column, NodeTypeEnum type, Action<Node> clickCallb
 
         if (label != null)
         {
-            label.text = "YOU ARE HERE";
-            label.fontSize = size * 0.22f;
-            label.characterSpacing = 6f;
-            label.rectTransform.anchoredPosition = new Vector2(0f, -size * 0.8f);
-            label.rectTransform.sizeDelta = new Vector2(size * 3f, size * 0.4f);
+            // Sit beside the node with an arrow pointing at it, so the caption cannot be mistaken for
+            // the HUD line under the map or collide with nodes in the rows above and below.
+            label.text = "YOU ARE HERE >";
+            label.fontSize = size * 0.17f;
+            label.characterSpacing = 2f;
+            label.fontStyle = FontStyles.Bold;
+            label.color = YouAreHereColor;
+            label.alignment = TextAlignmentOptions.Right;
+            label.rectTransform.pivot = new Vector2(1f, 0.5f);
+            label.rectTransform.anchoredPosition = new Vector2(-size * 0.56f, 0f);
+            label.rectTransform.sizeDelta = new Vector2(size * 1.9f, size * 0.32f);
             label.raycastTarget = false;
         }
 
@@ -146,7 +155,8 @@ public void Init(int row, int column, NodeTypeEnum type, Action<Node> clickCallb
 
         if (label != null)
         {
-            label.color = hasArt ? Color.white : ringColor;
+            label.color = YouAreHereColor;
+            label.fontStyle = FontStyles.Bold;
             label.gameObject.SetActive(current);
         }
 
