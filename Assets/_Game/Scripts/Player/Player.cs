@@ -371,17 +371,16 @@ public class Player : MonoBehaviour
     /// <summary>
     /// Where the attack that was just pressed points. Keyboard and mouse aim at the cursor:
     /// swinging along the last WASD move made it hard to tell where a hit would land. A pad
-    /// has no cursor, so it aims with the move stick. Zero keeps the way the player faces.
+    /// has no cursor, so it aims with the move stick. Zero keeps the way the player faces:
+    /// a keyboard-and-mouse press with no usable cursor never falls back to WASD.
     /// </summary>
     private Vector3 ResolveAttackAim(InputActionReference action)
     {
-        if (action != null && action.action != null && PressedOnKeyboardOrMouse(action.action)
-            && TryGetCursorAim(out Vector3 cursorAim))
-        {
-            return cursorAim;
-        }
+        bool keyboardOrMouse = action != null && action.action != null && PressedOnKeyboardOrMouse(action.action);
+        Vector3 cursorAim = Vector3.zero;
+        bool hasCursorAim = keyboardOrMouse && TryGetCursorAim(out cursorAim);
 
-        return PlayerAimRules.MoveInputDirection(ReadMoveInput());
+        return PlayerAimRules.AttackAim(keyboardOrMouse, hasCursorAim, cursorAim, ReadMoveInput());
     }
 
     private bool TryGetCursorAim(out Vector3 direction)

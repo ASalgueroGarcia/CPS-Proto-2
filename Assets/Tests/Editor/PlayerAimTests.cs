@@ -53,4 +53,25 @@ public class PlayerAimTests
         Assert.AreEqual(Vector3.zero, PlayerAimRules.MoveInputDirection(Vector2.zero));
         AssertClose(Vector3.forward, PlayerAimRules.MoveInputDirection(new Vector2(0f, 0.5f)));
     }
+
+    [Test]
+    public void Keyboard_and_mouse_attack_aims_at_the_cursor_not_the_move_keys()
+    {
+        AssertClose(Vector3.right, PlayerAimRules.AttackAim(true, true, Vector3.right, new Vector2(0f, 1f)));
+    }
+
+    [Test]
+    public void Keyboard_and_mouse_attack_without_a_cursor_aim_keeps_facing_instead_of_following_WASD()
+    {
+        // The cursor sits on the player (or there is no camera): the swing must not fall back
+        // to the move keys, which is what the cursor aim replaced.
+        Assert.AreEqual(Vector3.zero, PlayerAimRules.AttackAim(true, false, Vector3.zero, new Vector2(0f, 1f)));
+    }
+
+    [Test]
+    public void Pad_attack_aims_with_the_move_stick()
+    {
+        AssertClose(Vector3.forward, PlayerAimRules.AttackAim(false, false, Vector3.zero, new Vector2(0f, 1f)));
+        Assert.AreEqual(Vector3.zero, PlayerAimRules.AttackAim(false, false, Vector3.zero, Vector2.zero));
+    }
 }

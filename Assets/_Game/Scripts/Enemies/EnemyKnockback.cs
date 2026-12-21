@@ -71,7 +71,12 @@ public class EnemyKnockback : MonoBehaviour
         {
             float step = force * settings.pushSpeedPerForce * (1f - elapsed / settings.pushDuration) * Time.deltaTime;
 
-            if (KnockIntoPits && !enemy.ImmuneToPitFalls && PitAhead(direction, step, out IPit pit))
+            // The pit probe reaches further than the wall probe: a wall between the enemy and
+            // a pit behind it must stop the fall. Pits are not on the wall layers, so they
+            // never block their own fall.
+            if (KnockIntoPits && !enemy.ImmuneToPitFalls
+                && PitAhead(direction, step, out IPit pit)
+                && !HitsWall(direction, step, out _))
             {
                 yield return FallIntoPitRoutine(direction, pit);
                 yield break;

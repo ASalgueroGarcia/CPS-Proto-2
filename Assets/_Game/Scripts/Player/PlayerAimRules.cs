@@ -40,4 +40,15 @@ public static class PlayerAimRules
         Vector3 flat = new Vector3(input.x, 0f, input.y);
         return flat.sqrMagnitude > 0.01f ? flat.normalized : Vector3.zero;
     }
+
+    /// <summary>
+    /// Where an attack points. Keyboard and mouse aim only at the cursor: with no usable
+    /// cursor direction the result is zero (keep facing), never the move keys. A pad has no
+    /// cursor, so it aims with the move stick.
+    /// </summary>
+    public static Vector3 AttackAim(bool pressedOnKeyboardOrMouse, bool hasCursorAim, Vector3 cursorAim, Vector2 moveInput)
+    {
+        if (pressedOnKeyboardOrMouse) return hasCursorAim ? cursorAim : Vector3.zero;
+        return MoveInputDirection(moveInput);
+    }
 }
