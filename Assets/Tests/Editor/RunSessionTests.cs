@@ -206,13 +206,36 @@ public class RunSessionTests
     }
 
     [Test]
+    public void EndingARun_AddsItsDurationToPlayTime()
+    {
+        double now = 100;
+        var run = new RunSession(_save, () => now);
+
+        run.BeginRun(0);
+        now = 160;
+        run.EndRun(RunOutcome.Death);
+        Assert.AreEqual(60, Disk().playTimeSeconds, 0.001);
+
+        run.BeginRun(0);
+        now = 200;
+        run.EndRun(RunOutcome.Victory);
+        Assert.AreEqual(100, Disk().playTimeSeconds, 0.001, "Play time adds up across runs.");
+    }
+
+    [Test]
     public void EndRun_Twice_CountsOnce()
     {
-        _run.BeginRun(0);
-        _run.EndRun(RunOutcome.Death);
-        _run.EndRun(RunOutcome.Death);
+        double now = 50;
+        var run = new RunSession(_save, () => now);
+
+        run.BeginRun(0);
+        now = 80;
+        run.EndRun(RunOutcome.Death);
+        now = 200;
+        run.EndRun(RunOutcome.Death);
 
         Assert.AreEqual(1, Disk().takes[0]);
+        Assert.AreEqual(30, Disk().playTimeSeconds, 0.001, "The second EndRun adds no time.");
     }
 
     [Test]
