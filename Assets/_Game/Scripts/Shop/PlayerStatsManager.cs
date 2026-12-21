@@ -359,11 +359,12 @@ public class PlayerStatsManager : MonoBehaviour
     /// </summary>
     public bool CanChangePowerUps => PowerUpNotificator.InstanceP != null;
 
-    /// <summary>Takes <paramref name="pUp"/> out of the inventory and undoes its effect. False if it wasn't owned or no room is loaded.</summary>
+    /// <summary>Takes every copy of <paramref name="pUp"/> out of the inventory and undoes its effect. False if it wasn't owned or no room is loaded.</summary>
     public bool RemovePowerUp(PowerUpData pUp)
     {
         if (!HasPowerUp(pUp) || !CanChangePowerUps) return false;
-        listOfInventoryItems.Remove(pUp);
+        // Every copy: a shop offer drawn before the item was switched on can still sell it again.
+        listOfInventoryItems.RemoveAll(item => item == pUp);
         inventoryItems = listOfInventoryItems.Count;
         ReapplyPowerUps();
         return true;

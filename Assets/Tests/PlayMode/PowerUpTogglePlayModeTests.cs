@@ -121,6 +121,27 @@ public class PowerUpTogglePlayModeTests
         Assert.AreEqual(hurt, health.currentHealth, 0.001f, "the heal item stays owned but does not heal again");
     }
 
+    /// <summary>
+    /// The shop keeps its offers between visits: an item switched on in the debug window can
+    /// still be bought from an offer drawn before, so the inventory holds it twice.
+    /// </summary>
+    [UnityTest]
+    public IEnumerator TakingAnItemAway_RemovesEveryCopy()
+    {
+        yield return null;
+        float baseSpeed = _player.speed;
+        PowerUpData fast = NewItem("Fast", PowerUpData.PowerUpType.NormalSpeed, 2f);
+
+        _stats.ApplyPowerUpEffect(fast); // switched on in the window
+        _stats.ApplyPowerUpEffect(fast); // then bought from a cached shop offer
+        Assert.AreEqual(baseSpeed + 4f, _player.speed, 0.001f);
+
+        Assert.IsTrue(_stats.RemovePowerUp(fast));
+        Assert.IsFalse(_stats.HasPowerUp(fast), "no copy is left in the inventory");
+        Assert.AreEqual(0, _stats.InventoryItemsCount);
+        Assert.AreEqual(baseSpeed, _player.speed, 0.001f, "no copy is left applied");
+    }
+
     [UnityTest]
     public IEnumerator AnItemNotOwned_CannotBeTakenAway()
     {
