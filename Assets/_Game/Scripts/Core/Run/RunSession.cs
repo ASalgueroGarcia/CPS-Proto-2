@@ -17,9 +17,11 @@ public class RunSession
     public const int BossTicketsPerVictory = 1;
 
     private readonly SaveService _save;
+    private readonly Func<double> _clock;
     private int _slot = -1;
     private int _pendingTickets;
     private int _pendingBossTickets;
+    private double _runStartedAt;
 
     /// <summary>Raised after the end-of-run save. The bool is true on a scene's first clear (story beats hang off it).</summary>
     public event Action<RunOutcome, bool> RunEnded;
@@ -40,8 +42,15 @@ public class RunSession
         IsActive && _save.HasActiveSlot ? _save.Data.takes[ProgressRules.TakeIndex(Act, Scene)] + 1 : 0;
 
     public RunSession(SaveService save)
+        : this(save, null)
+    {
+    }
+
+    /// <summary>Wires the save and, optionally, a clock the tests drive to measure play time.</summary>
+    public RunSession(SaveService save, Func<double> clock)
     {
         _save = save;
+        _clock = clock ?? (() => Time.realtimeSinceStartupAsDouble);
     }
 
     /// <summary>
@@ -74,6 +83,7 @@ public class RunSession
         _slot = _save.ActiveSlot;
         _pendingTickets = 0;
         _pendingBossTickets = 0;
+        _runStartedAt = _clock();
         IsActive = true;
         _save.RunInProgress = true;
 
@@ -112,6 +122,9 @@ public class RunSession
         bool firstClear = false;
         SaveData data = _save.Data;
         int take = ProgressRules.TakeIndex(Act, Scene);
+
+        double played = _clock() - _runStartedAt;
+        if (played > 0 && !double.IsInfinity(played)) data.playTimeSeconds += played;
 
         data.tickets += _pendingTickets;
         if (outcome == RunOutcome.Victory)

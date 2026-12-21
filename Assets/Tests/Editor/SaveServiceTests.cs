@@ -71,9 +71,10 @@ public class SaveServiceTests
     [Test]
     public void Peek_ReadsASlot_WithoutSelectingOrCreatingIt()
     {
-        _save.SelectSlot(0);
+        _save.SelectSlot(0, "Pantalone");
         _save.Data.tickets = 12;
         _save.Data.scenesCleared[0] = 2;
+        _save.Data.playTimeSeconds = 125;
         _save.Save();
         _save.SelectSlot(2);
 
@@ -82,13 +83,48 @@ public class SaveServiceTests
 
         Assert.AreEqual(2, _save.ActiveSlot);
         Assert.IsTrue(first.Exists);
+        Assert.AreEqual("Pantalone", first.PerformerName);
+        Assert.AreEqual(125, first.PlayTimeSeconds);
         Assert.AreEqual(12, first.Tickets);
         Assert.AreEqual(0, first.CurrentAct);
         Assert.AreEqual(2, first.CurrentScene);
         Assert.AreEqual(2, first.ScenesClearedTotal);
         Assert.IsNotNull(first.LastSaved);
         Assert.IsFalse(empty.Exists);
+        Assert.AreEqual("", empty.PerformerName);
         Assert.IsFalse(_folder.Exists(Slot(1)));
+    }
+
+    [Test]
+    public void SelectingANewSlot_RecordsItsPerformerName()
+    {
+        _save.SelectSlot(1, "Pulcinella");
+
+        Assert.AreEqual("Pulcinella", _save.Data.performerName);
+        Assert.AreEqual("Pulcinella", ReadFromDisk(1).performerName);
+        Assert.AreEqual("Pulcinella", _save.Peek(1).PerformerName);
+    }
+
+    [Test]
+    public void PerformerName_IsTrimmedAndCutByTheSave()
+    {
+        _save.SelectSlot(0, "  Colombina   Con  ");
+
+        Assert.AreEqual("Colombina   Co", ReadFromDisk(0).performerName);
+    }
+
+    [Test]
+    public void LegacySlotWithoutAName_GetsItsDefaultOnFirstSelection()
+    {
+        _folder.Write(Slot(0), "{\"version\":1,\"tickets\":4}");
+
+        Assert.AreEqual(PerformerNames.DefaultForSlot(0), _save.Peek(0).PerformerName);
+
+        _save.SelectSlot(0);
+
+        Assert.AreEqual(PerformerNames.DefaultForSlot(0), _save.Data.performerName);
+        Assert.AreEqual(PerformerNames.DefaultForSlot(0), ReadFromDisk(0).performerName,
+            "The name is saved with the slot so the card stops changing.");
     }
 
     [Test]

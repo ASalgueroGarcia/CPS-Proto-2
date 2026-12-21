@@ -10,6 +10,8 @@ public class SaveSerializerTests
     public void RoundTrip_KeepsEveryField()
     {
         SaveData original = SaveData.CreateDefault();
+        original.performerName = "Scaramouche";
+        original.playTimeSeconds = 3900.5;
         original.tickets = 24;
         original.bossTickets = 3;
         original.ownedUpgradeIds.Add("spare_stuffing");
@@ -22,6 +24,8 @@ public class SaveSerializerTests
 
         Assert.AreEqual(SaveParseResult.Ok, SaveData.Parse(SaveSerializer.ToJson(original), out SaveData copy));
 
+        Assert.AreEqual("Scaramouche", copy.performerName);
+        Assert.AreEqual(3900.5, copy.playTimeSeconds);
         Assert.AreEqual(24, copy.tickets);
         Assert.AreEqual(3, copy.bossTickets);
         CollectionAssert.AreEqual(new[] { "spare_stuffing" }, copy.ownedUpgradeIds);
@@ -38,6 +42,8 @@ public class SaveSerializerTests
         Assert.AreEqual(SaveParseResult.Ok, SaveData.Parse("{\"version\":1,\"tickets\":7}", out SaveData data));
 
         Assert.AreEqual(7, data.tickets);
+        Assert.AreEqual("", data.performerName);
+        Assert.AreEqual(0, data.playTimeSeconds);
         Assert.AreEqual(ProgressRules.ActCount, data.scenesCleared.Length);
         Assert.AreEqual(ProgressRules.SceneCount, data.takes.Length);
         Assert.IsNotNull(data.ownedUpgradeIds);
@@ -67,6 +73,17 @@ public class SaveSerializerTests
         CollectionAssert.AreEqual(new[] { 3, 0, 1 }, data.scenesCleared);
         CollectionAssert.AreEqual(new[] { 2, 0, 0 }, data.replayScene);
         Assert.AreEqual(0, data.takes[0]);
+    }
+
+    [Test]
+    public void PerformerNameAndPlayTime_AreCleanedOnLoad()
+    {
+        SaveData.Parse(
+            "{\"version\":1,\"performerName\":\"  ABCDEFGHIJKLMNOP  \",\"playTimeSeconds\":-10}",
+            out SaveData data);
+
+        Assert.AreEqual("ABCDEFGHIJKLMN", data.performerName);
+        Assert.AreEqual(0, data.playTimeSeconds);
     }
 
     [Test]
