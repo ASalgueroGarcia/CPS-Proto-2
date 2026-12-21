@@ -88,8 +88,15 @@ public class ShopInteractable : MonoBehaviour
 
     private static bool InteractPressed()
     {
-        Gamepad gamepad = Gamepad.current;
-        return InteractKey.WasPressedThisFrame()
-               || (gamepad != null && gamepad.buttonNorth.wasPressedThisFrame);
+        // The Interact action carries the player's preset and rebinds, so the press matches the
+        // prompt. InteractKey stays as the keyboard fallback when the action is unavailable.
+        InputAction interact = InputSystem.actions != null ? InputSystem.actions.FindAction("Player/Interact") : null;
+        if (interact != null)
+        {
+            if (!interact.enabled) interact.Enable();
+            if (interact.WasPressedThisFrame()) return true;
+        }
+
+        return InteractKey.WasPressedThisFrame();
     }
 }

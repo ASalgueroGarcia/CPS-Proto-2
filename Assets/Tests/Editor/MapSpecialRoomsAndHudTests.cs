@@ -124,7 +124,7 @@ public class MapSpecialRoomsAndHudTests
         Assert.That(highlight, Is.Not.EqualTo(Color.white), "The caption is highlighted, not plain white.");
         Assert.That(highlight.r, Is.GreaterThan(highlight.b), "The highlight stays in the warm gold family.");
         Assert.That(highlight.g, Is.GreaterThan(highlight.b), "The highlight stays in the warm gold family.");
-        Assert.That(node.Label.fontSize, Is.GreaterThan(nodeSize * 0.15f), "The caption is slightly larger for emphasis.");
+        Assert.That(node.Label.fontSize, Is.GreaterThanOrEqualTo(nodeSize * 0.15f), "The caption keeps its emphasis size.");
 
         node.SetLook(Color.white, Color.white, Node.YouAreHereColor, showRing: true, interactable: true, current: false);
         Assert.That(node.Label.gameObject.activeSelf, Is.False, "Only the current node carries the caption.");

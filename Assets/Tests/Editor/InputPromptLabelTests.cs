@@ -2,6 +2,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.DualShock;
 
 public class InputPromptLabelTests
 {
@@ -22,12 +23,6 @@ public class InputPromptLabelTests
 
         Assert.That(InputPromptLabel.FormatGlyph("<Gamepad>/rightTrigger", false), Is.EqualTo("RT"));
         Assert.That(InputPromptLabel.FormatGlyph("<Gamepad>/rightTrigger", true), Is.EqualTo("R2"));
-
-        // No prompt may draw the PlayStation square / triangle symbols through a fallback font.
-        foreach (string glyph in new[] { "A", "B", "X", "Y", "O", "SQ", "TR", "LT", "RT", "L2", "R2" })
-        {
-            Assert.That(glyph, Is.Not.EqualTo("□").And.Not.EqualTo("△").And.Not.EqualTo("○"));
-        }
     }
 
     [Test]
@@ -65,7 +60,7 @@ public class InputPromptLabelTests
     }
 
     [Test]
-    public void Generic_and_xbox_pads_are_not_treated_as_playstation()
+    public void Generic_pads_are_not_playstation_and_dualshock_is()
     {
         Assert.That(InputPromptLabel.IsPlayStation(null), Is.False);
 
@@ -77,6 +72,17 @@ public class InputPromptLabelTests
         finally
         {
             InputSystem.RemoveDevice(pad);
+        }
+
+        DualShockGamepad playStation = InputSystem.AddDevice<DualShockGamepad>();
+        try
+        {
+            Assert.That(InputPromptLabel.IsPlayStation(playStation), Is.True,
+                "A DualShock/DualSense pad uses the PlayStation glyph family.");
+        }
+        finally
+        {
+            InputSystem.RemoveDevice(playStation);
         }
     }
 }

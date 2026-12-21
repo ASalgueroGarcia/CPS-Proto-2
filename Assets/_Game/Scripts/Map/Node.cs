@@ -120,8 +120,8 @@ public void Init(int row, int column, NodeTypeEnum type, Action<Node> clickCallb
             // Sit beside the node with an arrow pointing at it, so the caption cannot be mistaken for
             // the HUD line under the map or collide with nodes in the rows above and below.
             label.text = "YOU ARE HERE >";
-            label.fontSize = size * 0.17f;
-            label.characterSpacing = 2f;
+            label.fontSize = size * 0.15f;
+            label.characterSpacing = 1.5f;
             label.fontStyle = FontStyles.Bold;
             label.color = YouAreHereColor;
             label.alignment = TextAlignmentOptions.Right;
