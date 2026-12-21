@@ -45,7 +45,7 @@ public class PowerUpScissorsStatsHandler : MonoBehaviour, IPowerUp
         }
 
         PlayerStatsManager stats = PlayerStatsManager.Instance;
-        if (sc == null || stats == null) return;
+        if (stats == null) return;
 
         float heavyCooldown = 1f;
         float heavyDamage = 1f; 
@@ -54,7 +54,7 @@ public class PowerUpScissorsStatsHandler : MonoBehaviour, IPowerUp
         float normalDamage = 1f;
         float critChance = 1f;
         float comboStepBonus = 0f;
-        float NormalKnockback = 0f;
+        bool knockIntoPits = false;
 
         for (int i = 0; i < stats.InventoryItems.Count; i++)
         {
@@ -88,12 +88,16 @@ public class PowerUpScissorsStatsHandler : MonoBehaviour, IPowerUp
                     case PowerUpData.PowerUpType.NormalAttackComboStep:          
                         comboStepBonus += e.value;
                     break;
-                    case PowerUpData.PowerUpType.NormalKnockbackAttack:
-                        NormalKnockback += e.value;
+                    case PowerUpData.PowerUpType.KnockbackIntoPits:
+                        knockIntoPits |= e.value > 0f;
                     break;
                 }
             }
         }
+        // How hard enemies are pushed belongs to each weapon; the item only lets the push carry them into a pit.
+        EnemyKnockback.KnockIntoPits = knockIntoPits;
+
+        if (sc == null) return;
         sc.SetSpecialCooldownMultiplier(heavyCooldown);
         sc.SetSpecialDamageMultiplier(heavyDamage);
         sc.SetSpecialRangeMultiplier(heavyRange);
@@ -101,6 +105,5 @@ public class PowerUpScissorsStatsHandler : MonoBehaviour, IPowerUp
         sc.SetNormalAttackDamageMultiplier(normalDamage);
         sc.SetCritChanceMultiplier(critChance);
         sc.SetComboStepDamageBonus(comboStepBonus);
-        sc.SetLightAttackKnockback(NormalKnockback);
     }
 }

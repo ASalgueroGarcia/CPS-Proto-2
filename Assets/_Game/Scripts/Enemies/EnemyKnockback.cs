@@ -6,16 +6,32 @@ using UnityEngine.AI;
 /// Owns an enemy's knockback. A hit pushes the enemy away from its source; if the
 /// push runs into a wall or obstacle the enemy is launched back off it in an arc.
 /// Running into an explosive sets it off first, so the enemy takes the blast as it flies.
+/// With the knockback item, a push that runs into a pit drops the enemy in and it is gone.
 /// Added by <see cref="Enemy"/> when the prefab has launch settings assigned.
 /// </summary>
 [RequireComponent(typeof(Enemy))]
 public class EnemyKnockback : MonoBehaviour
 {
+    // The pit collider stands up from the floor; this height and radius match the player's own pit probe.
+    private const float PitProbeHeight = 0.5f;
+    private const float PitProbeRadius = 0.2f;
+
+    private readonly Collider[] pitHits = new Collider[8];
+
     private Enemy enemy;
     private EnemyLaunchSettings settings;
     private Coroutine routine;
 
-    /// <summary>True while the enemy is in the air. Its AI and NavMeshAgent are off.</summary>
+    /// <summary>
+    /// Set by the knockback item for the whole run. Without it the pit edge stops a push,
+    /// as the NavMesh always did; with it, knocking an enemy into a pit kills it.
+    /// </summary>
+    public static bool KnockIntoPits { get; set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => KnockIntoPits = false;
+
+    /// <summary>True while the enemy is in the air, or falling into a pit. Its AI and NavMeshAgent are off.</summary>
     public bool IsLaunched { get; private set; }
 
     public void Initialize(Enemy owner, EnemyLaunchSettings launchSettings)
@@ -54,6 +70,12 @@ public class EnemyKnockback : MonoBehaviour
         while (elapsed < settings.pushDuration)
         {
             float step = force * settings.pushSpeedPerForce * (1f - elapsed / settings.pushDuration) * Time.deltaTime;
+
+            if (KnockIntoPits && !enemy.ImmuneToPitFalls && PitAhead(direction, step, out IPit pit))
+            {
+                yield return FallIntoPitRoutine(direction, pit);
+                yield break;
+            }
 
             if (force >= settings.minLaunchForce && CanLaunch() && HitsSomething(direction, step, out Vector3 normal))
             {
@@ -97,6 +119,66 @@ public class EnemyKnockback : MonoBehaviour
         IsLaunched = false;
         routine = null;
     }
+
+    private IEnumerator FallIntoPitRoutine(Vector3 direction, IPit pit)
+    {
+        IsLaunched = true;
+        enemy.ChangeState(Enemy.EnemyState.Idle);
+        enemy.enabled = false;
+        enemy.Agent.enabled = false;
+        // It is already lost: a hit on the way down must not kill it inside the hole, where its drops would be out of reach.
+        enemy.Health.SetStateInvulnerability(true);
+
+        Vector3 edge = transform.position;
+        Vector3 end = PitFallRules.ComputeFallDropTarget(edge, direction, pit.WorldBounds, settings.pitFallDepth);
+
+        float elapsed = 0f;
+        while (elapsed < settings.pitFallDuration)
+        {
+            transform.position = PitFallRules.EvaluateFallPosition(edge, end, elapsed / settings.pitFallDuration);
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        // The drops appear where it went over the edge: at the bottom of the pit nobody could pick them up.
+        // The body is hidden first, so it does not pop back up for the frames before it is destroyed.
+        HideBody();
+        transform.position = edge;
+        routine = null;
+        enemy.Health.Kill();
+    }
+
+    private void HideBody()
+    {
+        foreach (Renderer body in GetComponentsInChildren<Renderer>()) body.enabled = false;
+        foreach (Canvas bar in GetComponentsInChildren<Canvas>()) bar.enabled = false;
+    }
+
+    /// <summary>
+    /// Looks for a pit just past the enemy's edge along the push. The pit carves the NavMesh,
+    /// so the push stops a little short of the hole: the probe has to reach over that gap.
+    /// </summary>
+    private bool PitAhead(Vector3 direction, float step, out IPit pit)
+    {
+        Vector3 probe = transform.position + direction * (BodyRadius + step + settings.pitProbeMargin);
+        int count = Physics.OverlapSphereNonAlloc(probe + Vector3.up * PitProbeHeight, PitProbeRadius, pitHits, ~0,
+            QueryTriggerInteraction.Collide);
+
+        for (int i = 0; i < count; i++)
+        {
+            IPit candidate = pitHits[i].GetComponentInParent<IPit>();
+            if (candidate != null && PitFallRules.IsInsidePitXZ(probe, candidate.WorldBounds))
+            {
+                pit = candidate;
+                return true;
+            }
+        }
+
+        pit = null;
+        return false;
+    }
+
+    private float BodyRadius => enemy.Agent.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.z);
 
     private bool CanLaunch() => enemy.Agent.isActiveAndEnabled && enemy.Agent.isOnNavMesh;
 

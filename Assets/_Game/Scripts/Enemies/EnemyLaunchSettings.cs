@@ -35,5 +35,13 @@ public class EnemyLaunchSettings : ScriptableObject
     [Tooltip("Seconds in the air.")]
     [Min(0.01f)] public float launchDuration = 0.5f;
 
+    [Header("Pit fall (knockback item)")]
+    [Tooltip("How far past the enemy's edge a pit is looked for along the push. The NavMesh stops the enemy a little short of the hole, so this has to reach over that gap.")]
+    [Min(0f)] public float pitProbeMargin = 0.35f;
+    [Tooltip("Seconds the enemy takes to drop out of sight once it goes over the edge.")]
+    [Min(0.01f)] public float pitFallDuration = 0.35f;
+    [Tooltip("How deep it sinks before it is gone.")]
+    [Min(0f)] public float pitFallDepth = 2.2f;
+
     public float LaunchDistance(float force) => Mathf.Min(force * launchDistancePerForce, maxLaunchDistance);
 }
