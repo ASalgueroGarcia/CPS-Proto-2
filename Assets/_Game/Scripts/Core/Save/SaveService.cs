@@ -54,7 +54,11 @@ public class SaveService
     public SlotSummary Peek(int slot)
     {
         if (!IsValidSlot(slot)) return SlotSummary.Empty(slot);
-        if (slot == ActiveSlot) return SlotSummary.From(slot, Data, _readOnly[slot]);
+        if (slot == ActiveSlot)
+        {
+            EnsureName(Data, slot);
+            return SlotSummary.From(slot, Data, _readOnly[slot]);
+        }
 
         string main = FileNameOf(slot);
         FileState state = ReadFile(main, out SaveData data);
@@ -62,23 +66,39 @@ public class SaveService
         {
             // Same order as LoadSlot, so the card says what choosing the slot will do.
             FileState backupState = ReadFile(main + JsonFileStore.BackupSuffix, out SaveData backup);
-            if (backupState == FileState.Ok) return SlotSummary.From(slot, backup);
-            if (backupState == FileState.NewerVersion) return SlotSummary.From(slot, backup, true);
+            if (backupState == FileState.Ok)
+            {
+                EnsureName(backup, slot);
+                return SlotSummary.From(slot, backup);
+            }
+            if (backupState == FileState.NewerVersion)
+            {
+                EnsureName(backup, slot);
+                return SlotSummary.From(slot, backup, true);
+            }
             if (backupState == FileState.IoError) return SlotSummary.Unavailable(slot);
         }
 
         switch (state)
         {
             case FileState.Missing: return SlotSummary.Empty(slot);
-            case FileState.Ok: return SlotSummary.From(slot, data);
-            case FileState.NewerVersion: return SlotSummary.From(slot, data, true);
+            case FileState.Ok:
+                EnsureName(data, slot);
+                return SlotSummary.From(slot, data);
+            case FileState.NewerVersion:
+                EnsureName(data, slot);
+                return SlotSummary.From(slot, data, true);
             case FileState.IoError: return SlotSummary.Unavailable(slot);
             default: return SlotSummary.Damaged(slot);
         }
     }
 
-    /// <summary>Makes the slot active, creating it at starting values if it doesn't exist yet.</summary>
-    public void SelectSlot(int slot)
+    /// <summary>
+    /// Makes the slot active, creating it at starting values if it doesn't exist yet.
+    /// A performer name given here is recorded before the slot is first written; legacy slots
+    /// without a name get a deterministic default and are saved with it.
+    /// </summary>
+    public void SelectSlot(int slot, string performerName = null)
     {
         if (!IsValidSlot(slot))
         {
@@ -87,6 +107,14 @@ public class SaveService
         }
 
         Data = LoadSlot(slot, out bool needsWrite);
+        string requested = PerformerNames.Normalize(performerName);
+        if (requested.Length > 0 && !string.Equals(Data.performerName, requested, StringComparison.Ordinal))
+        {
+            Data.performerName = requested;
+            needsWrite = true;
+        }
+        if (EnsureName(Data, slot)) needsWrite = true;
+
         ActiveSlot = slot;
         if (needsWrite)
         {
@@ -94,6 +122,13 @@ public class SaveService
         }
 
         ActiveSlotChanged?.Invoke(slot);
+    }
+
+    private static bool EnsureName(SaveData data, int slot)
+    {
+        if (data == null || !string.IsNullOrEmpty(data.performerName)) return false;
+        data.performerName = PerformerNames.DefaultForSlot(slot);
+        return true;
     }
 
     /// <summary>Deletes the slot's file and backup. Refused for the slot a run is using.</summary>

@@ -17,7 +17,6 @@ public class MenuPresenterTests
     private FakeMainMenuView _menuView;
     private FakeSlotView _slotView;
     private FakeSettingsView _settingsView;
-    private FakeConfirm _confirm;
     private FakeFlow _flow;
     private SlotSelectPresenter _slots;
     private SettingsPresenter _settingsPresenter;
@@ -34,10 +33,9 @@ public class MenuPresenterTests
         _menuView = new FakeMainMenuView();
         _slotView = new FakeSlotView();
         _settingsView = new FakeSettingsView();
-        _confirm = new FakeConfirm();
         _flow = new FakeFlow();
 
-        _slots = new SlotSelectPresenter(_slotView, _confirm, _save, _flow);
+        _slots = new SlotSelectPresenter(_slotView, _save, _flow, () => "Harlequin");
         _settingsPresenter = new SettingsPresenter(_settingsView, _settings);
         _main = new MainMenuPresenter(_menuView, _slots, _settingsPresenter, _flow);
         _main.Open();
@@ -91,16 +89,67 @@ public class MenuPresenterTests
     }
 
     [Test]
-    public void ChoosingASlot_StartsTheGameFromIt()
+    public void ChoosingAnExistingSlot_TakesTheStage_AndStartsTheGameFromIt()
     {
+        _save.SelectSlot(2);
+        _save.Save();
         _menuView.ResumeRequested?.Invoke();
 
         _slotView.SlotChosen?.Invoke(2);
 
         Assert.AreEqual(2, _save.ActiveSlot);
+        Assert.IsFalse(_slotView.NamingOpen, "A filled slot needs no name.");
         Assert.IsFalse(_save.Data.firstLaunchDone, "Set by the first run, so a lobby intro can still see it.");
         Assert.AreEqual(1, _flow.HubEntered);
         Assert.IsFalse(_slotView.Visible);
+    }
+
+    [Test]
+    public void ChoosingAnEmptySlot_OpensTheNamingCard_AndTakingTheStageNamesIt()
+    {
+        _menuView.ResumeRequested?.Invoke();
+
+        _slotView.SlotChosen?.Invoke(2);
+
+        Assert.IsFalse(_save.HasActiveSlot, "Nothing is chosen until the name is accepted.");
+        Assert.IsTrue(_slotView.Visible);
+        Assert.IsTrue(_slotView.NamingOpen);
+        Assert.AreEqual(2, _slotView.NamingSlot);
+        Assert.AreEqual("Harlequin", _slotView.SuggestedName);
+        Assert.AreEqual(0, _flow.HubEntered);
+
+        _slotView.PerformerNameSubmitted?.Invoke("Pulcinella");
+
+        Assert.AreEqual(2, _save.ActiveSlot);
+        Assert.AreEqual("Pulcinella", _save.Data.performerName);
+        Assert.AreEqual("Pulcinella", new SaveService(_folder.Store).Peek(2).PerformerName);
+        Assert.IsFalse(_slotView.NamingOpen);
+        Assert.AreEqual(1, _flow.HubEntered);
+        Assert.IsFalse(_slotView.Visible);
+    }
+
+    [Test]
+    public void BlankPerformerName_FallsBackToTheSuggestedDefault()
+    {
+        _menuView.ResumeRequested?.Invoke();
+        _slotView.SlotChosen?.Invoke(0);
+
+        _slotView.PerformerNameSubmitted?.Invoke("   ");
+
+        Assert.AreEqual(0, _save.ActiveSlot);
+        Assert.AreEqual("Harlequin", _save.Data.performerName);
+        Assert.AreEqual(1, _flow.HubEntered);
+    }
+
+    [Test]
+    public void ChoosingAnEmptySlot_TreatsANameOverFourteenCharactersAsCut()
+    {
+        _menuView.ResumeRequested?.Invoke();
+        _slotView.SlotChosen?.Invoke(1);
+
+        _slotView.PerformerNameSubmitted?.Invoke("ABCDEFGHIJKLMNOPQRST");
+
+        Assert.AreEqual("ABCDEFGHIJKLMN", _save.Data.performerName);
     }
 
     [Test]
@@ -114,56 +163,77 @@ public class MenuPresenterTests
     }
 
     [Test]
-    public void Delete_AsksFirst_AndOnlyDeletesOnYes()
+    public void Erase_DeletesTheSlot_AndRedrawsWithoutReplayingTheShow()
     {
         _save.SelectSlot(0);
+        _save.Save();
         _menuView.ResumeRequested?.Invoke();
 
-        _slotView.DeleteRequested?.Invoke(0);
-        Assert.IsNotNull(_confirm.LastMessage);
-        _confirm.Answer(false);
-        Assert.IsTrue(_save.Peek(0).Exists);
+        _slotView.EraseRequested?.Invoke(0);
 
-        _slotView.DeleteRequested?.Invoke(0);
-        _confirm.Answer(true);
         Assert.IsFalse(_save.Peek(0).Exists);
-        Assert.IsFalse(_slotView.Slots[0].Exists, "The cards are redrawn after deleting.");
+        Assert.IsFalse(_slotView.Slots[0].Exists, "The cards are redrawn after erasing.");
         Assert.AreEqual(1, _slotView.ShowCount, "Redrawing doesn't replay the show animation.");
+        Assert.AreEqual(0, _flow.HubEntered);
     }
 
     [Test]
-    public void DeletingAnEmptySlot_DoesNotAsk()
+    public void ErasingAnEmptySlot_DoesNothing()
     {
         _menuView.ResumeRequested?.Invoke();
 
-        _slotView.DeleteRequested?.Invoke(1);
+        _slotView.EraseRequested?.Invoke(1);
 
-        Assert.IsNull(_confirm.LastMessage);
+        Assert.IsFalse(_save.Peek(1).Exists);
+        Assert.AreEqual(1, _slotView.ShowCount);
     }
 
     [Test]
-    public void WhileTheDeleteQuestionIsOpen_TheSlotsTakeNoInput()
+    public void WhileTheNamingCardIsOpen_TheSlotsTakeNoInput()
     {
-        _save.SelectSlot(0);
         _menuView.ResumeRequested?.Invoke();
-        _slotView.DeleteRequested?.Invoke(0);
+        _slotView.SlotChosen?.Invoke(0);
+        Assert.IsTrue(_slotView.NamingOpen);
 
         _slotView.SlotChosen?.Invoke(1);
-        _slotView.DeleteRequested?.Invoke(0);
+        _slotView.EraseRequested?.Invoke(2);
         _slotView.BackRequested?.Invoke();
 
-        Assert.AreEqual(0, _flow.HubEntered, "no game started behind the dialog");
-        Assert.AreEqual(1, _confirm.Questions, "no second question replacing the first");
+        Assert.AreEqual(-1, _save.ActiveSlot, "no game started behind the naming card");
+        Assert.AreEqual(0, _flow.HubEntered);
+        Assert.AreEqual(1, _slotView.OpenNamingCalls, "no second naming card replacing the first");
         Assert.IsTrue(_slotView.Visible, "still on the slot screen");
+        Assert.IsTrue(_slotView.NamingOpen);
 
-        _confirm.Answer(false);
+        _slotView.PerformerNameSubmitted?.Invoke("Pierrot");
+        Assert.AreEqual(0, _save.ActiveSlot);
+        Assert.AreEqual("Pierrot", _save.Data.performerName);
+        Assert.AreEqual(1, _flow.HubEntered, "input comes back once the name is accepted");
+    }
+
+    [Test]
+    public void CancellingTheNamingCard_KeepsTheSlotEmpty_AndAllowsChoosingAgain()
+    {
+        _menuView.ResumeRequested?.Invoke();
+        _slotView.SlotChosen?.Invoke(0);
+        Assert.IsTrue(_slotView.NamingOpen);
+
+        _slotView.PerformerNameCancelled?.Invoke();
+
+        Assert.IsFalse(_slotView.NamingOpen);
+        Assert.IsTrue(_slotView.Visible);
+        Assert.IsFalse(_save.Peek(0).Exists);
+        Assert.AreEqual(0, _flow.HubEntered);
+
         _slotView.SlotChosen?.Invoke(1);
-        Assert.AreEqual(1, _flow.HubEntered, "input comes back once the question is answered");
+        Assert.IsTrue(_slotView.NamingOpen);
+        Assert.AreEqual(1, _slotView.NamingSlot);
     }
 
     [Test]
     public void TransitionsWaitForTheViews_AndIgnoreInputMeanwhile()
     {
+        new SaveService(_folder.Store).SelectSlot(0);
         _menuView.Deferred = true;
         _slotView.Deferred = true;
 
@@ -176,17 +246,16 @@ public class MenuPresenterTests
         Assert.AreEqual(1, _slotView.ShowCount, "the slots start showing once the title is gone");
         Assert.AreEqual(0, _settingsView.ShowCount, "the second press was ignored");
 
-        _slotView.SlotChosen?.Invoke(0);
-        Assert.AreEqual(-1, _save.ActiveSlot, "no input until the slots finished showing");
+        _slotView.SlotChosen?.Invoke(1);
+        Assert.AreEqual(0, _slotView.OpenNamingCalls, "no input until the slots finished showing");
 
         _slotView.Complete();
         Assert.IsTrue(_slotView.Visible);
         _slotView.SlotChosen?.Invoke(0);
-        _slotView.SlotChosen?.Invoke(1);
+        _slotView.SlotChosen?.Invoke(0);
         _slotView.Complete();
 
-        Assert.AreEqual(0, _save.ActiveSlot, "a double press picks one slot");
-        Assert.AreEqual(1, _flow.HubEntered, "and starts one game, after the slots hid");
+        Assert.AreEqual(1, _flow.HubEntered, "a double press starts one game, after the slots hid");
     }
 
     [Test]
@@ -354,14 +423,22 @@ public class MenuPresenterTests
     private class FakeSlotView : FakeView, ISlotSelectView
     {
         public Action<int> SlotChosen;
-        public Action<int> DeleteRequested;
+        public Action<int> EraseRequested;
+        public Action<string> PerformerNameSubmitted;
+        public Action PerformerNameCancelled;
         public Action BackRequested;
 
         public IReadOnlyList<SlotSummary> Slots { get; private set; }
         public int Preselected { get; private set; } = -1;
+        public bool NamingOpen { get; private set; }
+        public int NamingSlot { get; private set; } = -1;
+        public string SuggestedName { get; private set; }
+        public int OpenNamingCalls { get; private set; }
 
         event Action<int> ISlotSelectView.SlotChosen { add => SlotChosen += value; remove => SlotChosen -= value; }
-        event Action<int> ISlotSelectView.DeleteRequested { add => DeleteRequested += value; remove => DeleteRequested -= value; }
+        event Action<int> ISlotSelectView.EraseRequested { add => EraseRequested += value; remove => EraseRequested -= value; }
+        event Action<string> ISlotSelectView.PerformerNameSubmitted { add => PerformerNameSubmitted += value; remove => PerformerNameSubmitted -= value; }
+        event Action ISlotSelectView.PerformerNameCancelled { add => PerformerNameCancelled += value; remove => PerformerNameCancelled -= value; }
         event Action ISlotSelectView.BackRequested { add => BackRequested += value; remove => BackRequested -= value; }
 
         public void SetSlots(IReadOnlyList<SlotSummary> slots, int preselectedSlot)
@@ -369,6 +446,16 @@ public class MenuPresenterTests
             Slots = slots;
             Preselected = preselectedSlot;
         }
+
+        public void OpenNaming(int slot, string suggestedName)
+        {
+            OpenNamingCalls++;
+            NamingOpen = true;
+            NamingSlot = slot;
+            SuggestedName = suggestedName;
+        }
+
+        public void CloseNaming() => NamingOpen = false;
     }
 
     private class FakeSettingsView : FakeView, ISettingsView
@@ -390,29 +477,6 @@ public class MenuPresenterTests
         event Action ISettingsView.BackRequested { add => BackRequested += value; remove => BackRequested -= value; }
 
         public void SetState(SettingsViewState state) => State = state;
-    }
-
-    // Holds the question open until the test answers, like a real dialog waiting for the player.
-    private class FakeConfirm : IConfirmDialog
-    {
-        private Action<bool> _onAnswer;
-
-        public string LastMessage { get; private set; }
-        public int Questions { get; private set; }
-
-        public void Ask(string message, Action<bool> onAnswer)
-        {
-            Questions++;
-            LastMessage = message;
-            _onAnswer = onAnswer;
-        }
-
-        public void Answer(bool confirmed)
-        {
-            Action<bool> callback = _onAnswer;
-            _onAnswer = null;
-            callback?.Invoke(confirmed);
-        }
     }
 
     private class FakeFlow : IGameFlow
