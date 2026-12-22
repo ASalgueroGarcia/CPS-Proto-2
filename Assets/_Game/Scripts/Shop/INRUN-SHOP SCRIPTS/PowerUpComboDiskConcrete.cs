@@ -56,6 +56,12 @@ public class PowerUpComboDiskConcrete : PowerUpConcreteBase
         Subscribe();
     }
 
+    // Still subscribed, but ShootDisk does nothing at 0 damage.
+    public override void ResetEffect()
+    {
+        diskDamage = 0f;
+    }
+
     private void Subscribe()
     {
         if (subscribed){
