@@ -26,6 +26,7 @@ public class PlayerTurnPlayModeTests
     private InputSettings.EditorInputBehaviorInPlayMode _editorBehavior;
     private Keyboard _keyboard;
     private Player _player;
+    private Transform _model;
 
     [SetUp]
     public void SetUp()
@@ -116,7 +117,66 @@ public class PlayerTurnPlayModeTests
         AssertFaces(dashFacing, "the player must not swing round to an old tap after the dash");
     }
 
+    [UnityTest]
+    public IEnumerator TurningWhileRunning_LeansTheModelIntoTheTurn_AndStraightensUp()
+    {
+        yield return Hold(TurnOverFrames, Key.W);
+        Assert.AreEqual(0f, LeanToTheRight(), 0.1f, "running straight must not lean");
+
+        float right = 0f;
+        yield return Hold(20, () => right = Mathf.Max(right, LeanToTheRight()), Key.D);
+        Debug.Log($"[lean] peak on a 90 degree turn: {right:F1}");
+        Assert.Greater(right, 5f, "turning right leans to the right");
+        Assert.LessOrEqual(right, _player.Config.maxTurnLean + 0.1f, "never past the maximum");
+        Assert.Greater(_player.transform.up.y, 0.9999f, "only the model leans, not the body that moves and hits");
+
+        yield return Hold(TurnOverFrames, Key.D);
+        Assert.AreEqual(0f, LeanToTheRight(), 0.1f, "the lean ends with the turn");
+
+        float left = 0f;
+        yield return Hold(20, () => left = Mathf.Min(left, LeanToTheRight()), Key.W);
+        Assert.Less(left, -5f, "turning left leans to the left");
+    }
+
+    [UnityTest]
+    public IEnumerator SnappingToAnAim_DoesNotLean()
+    {
+        yield return Hold(1);
+        _player.FaceDirection(Vector3.back);
+
+        float most = 0f;
+        yield return Hold(20, () => most = Mathf.Max(most, Vector3.Angle(Vector3.up, _model.up)));
+
+        Assert.Less(most, 0.1f, "an attack snapping to its aim is not a running turn");
+    }
+
+    [UnityTest]
+    public IEnumerator DisablingThePlayerMidTurn_StandsTheModelUp()
+    {
+        yield return Hold(TurnOverFrames, Key.W);
+        yield return Hold(6, Key.D);
+        Assert.Greater(LeanToTheRight(), 1f, "the turn has to be leaning for this to mean anything");
+
+        _player.enabled = false;
+        yield return Hold(2);
+
+        Assert.AreEqual(0f, LeanToTheRight(), 0.1f, "the shop disables the player: the model must not stay tilted");
+    }
+
     // ---- helpers ------------------------------------------------------------------------------
+
+    /// <summary>Degrees the model tips to its own right (negative = left).</summary>
+    private float LeanToTheRight() => Mathf.Asin(Mathf.Clamp(-_model.right.y, -1f, 1f)) * Mathf.Rad2Deg;
+
+    private IEnumerator Hold(int frames, System.Action eachFrame, params Key[] keys)
+    {
+        InputSystem.QueueStateEvent(_keyboard, new KeyboardState(keys));
+        for (int i = 0; i < frames; i++)
+        {
+            yield return null;
+            eachFrame();
+        }
+    }
 
     /// <summary>Holds exactly these keys (none = all released) for some frames of game logic.</summary>
     private IEnumerator Hold(int frames, params Key[] keys)
@@ -148,6 +208,10 @@ public class PlayerTurnPlayModeTests
         // A copy, so enabling and disabling the actions never touches the project's asset.
         InputActionAsset actions = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputAssetPath));
         _created.Add(actions);
+
+        _model = new GameObject("Model").transform;
+        _model.SetParent(go.transform, false);
+        _model.gameObject.AddComponent<ModelTurnSmoother>();
 
         Player player = go.AddComponent<Player>();
         SetField(player, "config", config);

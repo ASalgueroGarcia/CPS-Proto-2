@@ -221,6 +221,7 @@ public class Player : MonoBehaviour
     {
         // Tick stops while disabled (shop zoom), so the footsteps have to be stopped here.
         Sfx.Loop(Locomotion, SoundId.PlayerRun, false);
+        if (Locomotion != null) Locomotion.StopLean(); // the same goes for a lean caught mid-turn
 
         if (moveAction != null && moveAction.action != null) moveAction.action.Disable();
         if (dashAction != null && dashAction.action != null) dashAction.action.Disable();

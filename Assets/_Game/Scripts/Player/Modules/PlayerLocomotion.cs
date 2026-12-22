@@ -35,6 +35,10 @@ public class PlayerLocomotion : MonoBehaviour
     /// <summary>Two keys let go within this time (s) count as let go together.</summary>
     private const float DiagonalReleaseWindow = 0.1f;
 
+    /// <summary>How far the model is tipped into the current turn (degrees, positive = right).</summary>
+    private float _lean;
+    private ILeanListener[] _leanListeners = System.Array.Empty<ILeanListener>();
+
     /// <summary>
     /// How fast a knockback can throw the player upwards (m/s). With the project's gravity
     /// of 25 m/s^2 this caps the lift at about 0.5 m - a hop, not a launch into the sky.
@@ -51,6 +55,7 @@ public class PlayerLocomotion : MonoBehaviour
         _player = player;
         if (modelTransform == null) modelTransform = player.transform;
         _originalRotation = modelTransform.localRotation;
+        _leanListeners = player.GetComponentsInChildren<ILeanListener>(true);
     }
 
     public void Tick()
@@ -58,13 +63,16 @@ public class PlayerLocomotion : MonoBehaviour
         if (Controller == null || !Controller.enabled)
         {
             Sfx.Loop(this, SoundId.PlayerRun, false);
+            StopLean();
             return;
         }
 
         float gravity = _player.gravity;
         Player.PlayerState state = _player.currentState;
 
+        float yawBefore = transform.eulerAngles.y;
         TickTurn(state);
+        TickLean(Mathf.DeltaAngle(yawBefore, transform.eulerAngles.y));
 
         // Stick to ground
         if (Controller.isGrounded && _verticalVelocity < 0)
@@ -189,6 +197,30 @@ public class PlayerLocomotion : MonoBehaviour
             transform.rotation = target;
             _facingTarget = Vector3.zero;
         }
+    }
+
+    /// <summary>
+    /// Tips the model into the turn, like a runner taking a corner: the faster the run and the
+    /// turn, the more it leans. Only running turns count, so an attack snapping to its aim doesn't.
+    /// </summary>
+    private void TickLean(float turnedDegrees)
+    {
+        if (Time.deltaTime <= 0f || _player.Config == null) return;
+
+        PlayerConfig config = _player.Config;
+        float turn = Mathf.Clamp(turnedDegrees / Time.deltaTime / config.fullLeanTurnSpeed, -1f, 1f);
+        float run = Mathf.Clamp01(_currentSpeed / Mathf.Max(_player.speed, 0.1f));
+
+        SetLean(Mathf.Lerp(_lean, turn * run * config.maxTurnLean, 1f - Mathf.Exp(-config.leanResponse * Time.deltaTime)));
+    }
+
+    /// <summary>Stands the model up at once, for when the player stops ticking.</summary>
+    public void StopLean() => SetLean(0f);
+
+    private void SetLean(float degrees)
+    {
+        _lean = degrees;
+        foreach (ILeanListener listener in _leanListeners) listener.SetLean(degrees);
     }
 
     /// <summary>Remembers a diagonal when only one of its two keys is let go.</summary>
