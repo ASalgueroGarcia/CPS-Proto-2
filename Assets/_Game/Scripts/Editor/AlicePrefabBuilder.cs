@@ -201,6 +201,8 @@ public static class AlicePrefabBuilder
             enemySo.FindProperty("attackStrategyComponent").objectReferenceValue = aliceAttack;
             if (launchSettings != null)
                 enemySo.FindProperty("launchSettings").objectReferenceValue = launchSettings;
+            // A boss is never killed outright by being knocked into a pit.
+            enemySo.FindProperty("immuneToPitFalls").boolValue = true;
             enemySo.ApplyModifiedPropertiesWithoutUndo();
 
             SetLayerRecursively(root, enemyLayer);

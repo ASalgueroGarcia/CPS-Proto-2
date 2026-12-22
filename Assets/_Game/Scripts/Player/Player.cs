@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using Core.Utils;
 
 
@@ -351,7 +352,7 @@ public class Player : MonoBehaviour
     {
         if (!PressedThisFrame(attackAction)) return false;
 
-        Weapon.OnAttackInput();
+        Weapon.OnAttackInput(ResolveAttackAim(attackAction));
         return true;
     }
 
@@ -363,8 +364,64 @@ public class Player : MonoBehaviour
 
         if (Weapon?.CurrentWeapon != null && !Weapon.CurrentWeapon.CanUseSpecial) return false;
 
-        Weapon.OnHeavyAttackInput();
+        Weapon.OnHeavyAttackInput(ResolveAttackAim(specialAttackAction));
         return true;
+    }
+
+    /// <summary>
+    /// Where the attack that was just pressed points. Keyboard and mouse aim at the cursor:
+    /// swinging along the last WASD move made it hard to tell where a hit would land. A pad
+    /// has no cursor, so it aims with the move stick. Zero keeps the way the player faces:
+    /// a keyboard-and-mouse press with no usable cursor never falls back to WASD.
+    /// </summary>
+    private Vector3 ResolveAttackAim(InputActionReference action)
+    {
+        bool keyboardOrMouse = action != null && action.action != null && PressedOnKeyboardOrMouse(action.action);
+        Vector3 cursorAim = Vector3.zero;
+        bool hasCursorAim = keyboardOrMouse && TryGetCursorAim(out cursorAim);
+
+        return PlayerAimRules.AttackAim(keyboardOrMouse, hasCursorAim, cursorAim, ReadMoveInput());
+    }
+
+    private bool TryGetCursorAim(out Vector3 direction)
+    {
+        direction = Vector3.zero;
+        Camera cam = Camera.main;
+        Mouse mouse = Mouse.current;
+        if (cam == null || mouse == null) return false;
+
+        Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        return PlayerAimRules.TryGetCursorDirection(ray, transform.position, out direction);
+    }
+
+    private static bool PressedOnKeyboardOrMouse(InputAction action)
+    {
+        InputControl active = action.activeControl;
+        if (active != null) return IsKeyboardOrMouse(active.device);
+
+        // A tap shorter than one input update leaves activeControl null: look for the
+        // binding that went down this frame instead.
+        foreach (InputControl control in action.controls)
+        {
+            if (control is ButtonControl button && button.wasPressedThisFrame)
+                return IsKeyboardOrMouse(control.device);
+        }
+
+        return Gamepad.current == null;
+    }
+
+    private static bool IsKeyboardOrMouse(InputDevice device) => device is Keyboard || device is Mouse;
+
+    /// <summary>
+    /// Turns the player to face a flat direction at once. The swing and its push follow the
+    /// facing, so the turn has to land before the attack starts, not ease in over frames.
+    /// </summary>
+    public void FaceDirection(Vector3 direction)
+    {
+        Vector3 flat = new Vector3(direction.x, 0f, direction.z);
+        if (flat.sqrMagnitude < 0.0001f) return;
+
+        transform.rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
     }
 
 #endregion
