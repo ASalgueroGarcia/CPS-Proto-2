@@ -226,6 +226,17 @@ public class Health : MonoBehaviour
 #endregion
 #region Death
 
+    /// <summary>
+    /// Ends this body outright, whatever its HP or i-frames: for deaths that are not a hit,
+    /// like an enemy knocked into a pit. Goes through the same death as damage, so drops,
+    /// wave counts and sounds still happen.
+    /// </summary>
+    public void Kill()
+    {
+        SetHealth(0f);
+        Die();
+    }
+
     private void Die()
     {
         if (isDying) return;

@@ -29,7 +29,7 @@ public class PowerUpData : ScriptableObject
         NormalAttackDamageMultiplier = 27,
         NormalAttackComboStep= 30,
         CritChanceMultiplier = 31,
-        NormalKnockbackAttack = 36,
+        KnockbackIntoPits = 36, // knocked-back enemies can fall into pits (it used to unlock the knockback itself)
 
         // SPEED & MOVEMENT
         NormalSpeed = 3,
