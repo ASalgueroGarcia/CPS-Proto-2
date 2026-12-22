@@ -186,6 +186,10 @@ public class Player : MonoBehaviour
             }
         }
 
+        // Read here and not in the states: dashing and the heavy attack ignore the move input,
+        // but a direction tapped during them is still the last one the player asked for.
+        if (!IsPaused && !InputLocked) Locomotion.RememberInput(ReadMoveInput());
+
         _currentStateInstance?.Tick();
 
         Locomotion.Tick();
