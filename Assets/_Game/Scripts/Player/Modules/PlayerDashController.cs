@@ -47,9 +47,11 @@ public class PlayerDashController : MonoBehaviour
     {
         _player.PitFall?.RecordSafePositionBeforeDash();
 
-        _dashDirection = moveDirection != Vector3.zero ? moveDirection : _player.transform.forward;
+        _dashDirection = ResolveDirection(moveDirection);
         _dashTimer = _player.dashDuration * _dashDistanceMultiplier;
         _dashDirection.y = 0;
+        // The turn is instant: easing it in left the player dashing one way and looking another.
+        _player.transform.rotation = Quaternion.LookRotation(_dashDirection, Vector3.up);
         _dashHitTargets.Clear();
 
         Sfx.Play(SoundId.PlayerDash);
@@ -77,6 +79,18 @@ public class PlayerDashController : MonoBehaviour
         _player.Locomotion.SetMoveDirection(_dashDirection * _player.dashSpeed);
         DamageEnemiesAlongDash();
         _dashTimer -= Time.deltaTime;
+    }
+
+    /// <summary>
+    /// The direction held right now, or else the last one the player asked for. The facing is
+    /// only for a player who has not moved yet: an attack can leave them looking elsewhere.
+    /// </summary>
+    private Vector3 ResolveDirection(Vector3 moveDirection)
+    {
+        if (moveDirection != Vector3.zero) return moveDirection;
+
+        Vector3 lastInput = _player.Locomotion.LastInputDirection;
+        return lastInput != Vector3.zero ? lastInput : _player.transform.forward;
     }
 
     public bool IsDashFinished()

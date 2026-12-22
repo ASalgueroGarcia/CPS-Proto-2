@@ -266,8 +266,20 @@ public class PlayerLocomotion : MonoBehaviour
             _inputDirection = Vector3.zero;
         }
 
+        RememberInput(input);
+
         if (Animator != null)
             Animator.SetBool(PlayerAnimator.IsMovingHash, _inputDirection != Vector3.zero);
+    }
+
+    /// <summary>
+    /// Keeps the last direction the input pointed at, for a dash pressed with no direction held.
+    /// A resting input changes nothing.
+    /// </summary>
+    public void RememberInput(Vector2 input)
+    {
+        if (input != Vector2.zero)
+            LastInputDirection = new Vector3(input.x, 0f, input.y).normalized;
     }
 
     /// <summary>
@@ -336,6 +348,8 @@ public class PlayerLocomotion : MonoBehaviour
 #region Properties
 
     public Vector3 MoveDirection => _moveDirection;
+    /// <summary>Last direction the input pointed at, normalized. Zero until there is any input.</summary>
+    public Vector3 LastInputDirection { get; private set; }
     public float VerticalVelocity => _verticalVelocity;
     /// <summary>Speed the player is actually moving at right now (m/s).</summary>
     public float CurrentSpeed => _currentSpeed;
