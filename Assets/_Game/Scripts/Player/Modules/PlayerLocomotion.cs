@@ -26,6 +26,15 @@ public class PlayerLocomotion : MonoBehaviour
     private float _lungeRemaining = 0f;
     private Quaternion _originalRotation;
 
+    /// <summary>Flat direction the player is still turning to. Zero when there is no turn left.</summary>
+    private Vector3 _facingTarget = Vector3.zero;
+    /// <summary>Diagonal that lost one of its two keys, and when: see <see cref="FaceReleasedDiagonal"/>.</summary>
+    private Vector3 _brokenDiagonal = Vector3.zero;
+    private float _brokenDiagonalTime;
+
+    /// <summary>Two keys let go within this time (s) count as let go together.</summary>
+    private const float DiagonalReleaseWindow = 0.1f;
+
     /// <summary>
     /// How fast a knockback can throw the player upwards (m/s). With the project's gravity
     /// of 25 m/s^2 this caps the lift at about 0.5 m - a hop, not a launch into the sky.
@@ -54,6 +63,8 @@ public class PlayerLocomotion : MonoBehaviour
 
         float gravity = _player.gravity;
         Player.PlayerState state = _player.currentState;
+
+        TickTurn(state);
 
         // Stick to ground
         if (Controller.isGrounded && _verticalVelocity < 0)
@@ -148,10 +159,61 @@ public class PlayerLocomotion : MonoBehaviour
         _currentSpeed = 0f;
     }
 
+    /// <summary>
+    /// Asks the player to turn to a direction. The turn eases in over the next frames and always
+    /// finishes, even if the key that asked for it is already up.
+    /// </summary>
     public void UpdateRotation(Vector3 direction)
     {
-        if (direction != Vector3.zero)
-            transform.forward = Vector3.Slerp(transform.forward, new Vector3(direction.x, 0, direction.z), Time.deltaTime * _player.Config.rotationSpeed);
+        Vector3 flat = new Vector3(direction.x, 0f, direction.z);
+        if (flat != Vector3.zero) _facingTarget = flat.normalized;
+    }
+
+    private void TickTurn(Player.PlayerState state)
+    {
+        if (_facingTarget == Vector3.zero) return;
+
+        // Attacks and dashes own the facing: a turn left over from before must not resume after them.
+        if (state != Player.PlayerState.Idle && state != Player.PlayerState.Moving)
+        {
+            _facingTarget = Vector3.zero;
+            return;
+        }
+
+        Quaternion target = Quaternion.LookRotation(_facingTarget, Vector3.up);
+        transform.rotation = Quaternion.Slerp(transform.rotation, target, Time.deltaTime * _player.Config.rotationSpeed);
+
+        // The ease never quite arrives by itself.
+        if (Quaternion.Angle(transform.rotation, target) < 0.5f)
+        {
+            transform.rotation = target;
+            _facingTarget = Vector3.zero;
+        }
+    }
+
+    /// <summary>Remembers a diagonal when only one of its two keys is let go.</summary>
+    private void TrackDiagonal(Vector3 previous, Vector3 current)
+    {
+        if (current == previous) return;
+
+        bool wasDiagonal = previous.x != 0f && previous.z != 0f;
+        bool isStraight = current.x == 0f || current.z == 0f;
+        bool keptOneKey = wasDiagonal && isStraight && Vector3.Dot(previous, current) > 0f;
+
+        _brokenDiagonal = keptOneKey ? previous : Vector3.zero;
+        _brokenDiagonalTime = Time.time;
+    }
+
+    /// <summary>
+    /// Two fingers never lift on the same frame, so letting go of a diagonal ends with a moment of
+    /// a single key. Finishing the turn to that key would make it impossible to stay facing diagonally.
+    /// </summary>
+    private void FaceReleasedDiagonal()
+    {
+        if (_brokenDiagonal != Vector3.zero && Time.time - _brokenDiagonalTime <= DiagonalReleaseWindow)
+            UpdateRotation(_brokenDiagonal);
+
+        _brokenDiagonal = Vector3.zero;
     }
 
     /// <param name="rotate">False while attacking: the swing keeps the facing it was aimed with.</param>
@@ -161,11 +223,14 @@ public class PlayerLocomotion : MonoBehaviour
         // so the player accelerates into a run and coasts to a stop instead of snapping.
         if (input != Vector2.zero)
         {
+            Vector3 previous = _inputDirection;
             _inputDirection = new Vector3(input.x, 0, input.y).normalized;
+            TrackDiagonal(previous, _inputDirection);
             if (rotate) UpdateRotation(_inputDirection);
         }
         else
         {
+            if (rotate) FaceReleasedDiagonal();
             _inputDirection = Vector3.zero;
         }
 
