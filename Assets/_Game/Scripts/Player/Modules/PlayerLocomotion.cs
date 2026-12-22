@@ -332,6 +332,8 @@ public class PlayerLocomotion : MonoBehaviour
 
     public void ResetToIdle()
     {
+        _facingTarget = Vector3.zero;
+        _brokenDiagonal = Vector3.zero;
         _moveDirection = Vector3.zero;
         _inputDirection = Vector3.zero;
         _currentSpeed = 0f;

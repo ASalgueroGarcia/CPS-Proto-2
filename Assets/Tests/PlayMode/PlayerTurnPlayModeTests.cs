@@ -163,6 +163,20 @@ public class PlayerTurnPlayModeTests
         Assert.AreEqual(0f, LeanToTheRight(), 0.1f, "the shop disables the player: the model must not stay tilted");
     }
 
+    [UnityTest]
+    public IEnumerator ResetToIdle_DropsPendingTurnAndDiagonal()
+    {
+        yield return Hold(1);
+        _player.Locomotion.UpdateFromInput(new Vector2(1f, 1f));
+        _player.Locomotion.UpdateFromInput(Vector2.right);
+        _player.Locomotion.ResetToIdle();
+        _player.Locomotion.UpdateFromInput(Vector2.zero);
+
+        yield return Hold(TurnOverFrames);
+
+        AssertFaces(Vector3.forward, "a reset must discard both the pending turn and released diagonal");
+    }
+
     // ---- helpers ------------------------------------------------------------------------------
 
     /// <summary>Degrees the model tips to its own right (negative = left).</summary>
