@@ -81,14 +81,14 @@ public class DashFacingPlayModeTests
     public IEnumerator AnInputTappedDuringADash_IsTheLastInputForTheNextOne()
     {
         yield return Press(Key.D, Key.Space);
-        yield return Press(Key.W);
-        Assert.AreEqual(Player.PlayerState.Dashing, _player.currentState, "W has to be tapped while the dash still runs");
+        yield return Press(Key.S);
+        Assert.AreEqual(Player.PlayerState.Dashing, _player.currentState, "S has to be tapped while the dash still runs");
         yield return Press();
         yield return new WaitForSeconds(DashOverSeconds);
 
         yield return Press(Key.Space);
 
-        AssertPointsAt(Vector3.forward, _player.Dash.CurrentDirection, "the tap during the first dash is the last input");
+        AssertPointsAt(Vector3.back, _player.Dash.CurrentDirection, "the tap during the first dash is the last input");
     }
 
     [UnityTest]
