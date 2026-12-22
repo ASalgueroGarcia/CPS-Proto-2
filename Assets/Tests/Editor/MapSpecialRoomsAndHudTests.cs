@@ -72,6 +72,65 @@ public class MapSpecialRoomsAndHudTests
     }
 
     [Test]
+    public void MapHudView_stacks_inspect_above_legend_without_overlap()
+    {
+        GameObject canvas = new GameObject("TestMapCanvas", typeof(RectTransform));
+        spawned.Add(canvas);
+        RectTransform root = canvas.GetComponent<RectTransform>();
+        root.sizeDelta = new Vector2(1920f, 1080f);
+
+        MapHudView view = canvas.AddComponent<MapHudView>();
+        view.EnsureBuilt(root);
+        view.ShowInspect(2, NodeTypeEnum.Combat);
+
+        RectTransform inspect = view.Inspect.rectTransform;
+        RectTransform legend = view.Legend.rectTransform;
+        float inspectBottom = inspect.anchoredPosition.y;
+        float legendTop = legend.anchoredPosition.y + legend.sizeDelta.y;
+        Assert.That(inspectBottom, Is.GreaterThan(legendTop),
+            "The inspect line must clear the legend box.");
+        Assert.That(view.Inspect.text, Does.Contain("Fight"));
+
+        string legendText = MapHudView.FormatLegend();
+        Assert.That(legendText, Does.Not.Contain("▲").And.Not.Contain("■")
+            .And.Not.Contain("♦").And.Not.Contain("♣"), "Legend must not use glyphs missing from the HUD font.");
+    }
+
+    [Test]
+    public void MapNode_you_are_here_label_sits_beside_the_node()
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MapNodePrefabPath);
+        GameObject instance = Object.Instantiate(prefab);
+        spawned.Add(instance);
+
+        Node node = instance.GetComponent<Node>();
+        node.Init(0, 0, NodeTypeEnum.Combat, _ => { }, _ => { });
+
+        RectTransform labelRect = node.Label.rectTransform;
+        float nodeSize = ((RectTransform)instance.transform).sizeDelta.y;
+        Assert.That(node.Label.text, Does.StartWith("YOU ARE HERE"));
+        Assert.That(labelRect.anchoredPosition.x, Is.LessThanOrEqualTo(-nodeSize * 0.5f),
+            "Label keeps an arrow gap to the left of the node.");
+        Assert.That(labelRect.anchoredPosition.y, Is.EqualTo(0f).Within(0.01f),
+            "Label is vertically centred on the node instead of hanging under it.");
+        Assert.That(node.Label.alignment, Is.EqualTo(TMPro.TextAlignmentOptions.Right));
+
+        node.SetLook(Color.white, Color.white, Node.YouAreHereColor, showRing: true, interactable: true, current: true);
+
+        Assert.That(node.Label.gameObject.activeSelf, Is.True, "The caption shows on the current node.");
+        Assert.That(node.Label.fontStyle & TMPro.FontStyles.Bold, Is.EqualTo(TMPro.FontStyles.Bold),
+            "The caption is bold so it stands out from the map art.");
+        Color highlight = node.Label.color;
+        Assert.That(highlight, Is.Not.EqualTo(Color.white), "The caption is highlighted, not plain white.");
+        Assert.That(highlight.r, Is.GreaterThan(highlight.b), "The highlight stays in the warm gold family.");
+        Assert.That(highlight.g, Is.GreaterThan(highlight.b), "The highlight stays in the warm gold family.");
+        Assert.That(node.Label.fontSize, Is.GreaterThanOrEqualTo(nodeSize * 0.15f), "The caption keeps its emphasis size.");
+
+        node.SetLook(Color.white, Color.white, Node.YouAreHereColor, showRing: true, interactable: true, current: false);
+        Assert.That(node.Label.gameObject.activeSelf, Is.False, "Only the current node carries the caption.");
+    }
+
+    [Test]
     public void SpecialRoom_rest_and_health_heal_once_and_mark_prop_spent()
     {
         GameObject playerObj = new GameObject("TestPlayer");

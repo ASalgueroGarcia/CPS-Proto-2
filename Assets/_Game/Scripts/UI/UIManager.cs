@@ -251,8 +251,8 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
             deathCanvas.SetActive(false);
         }
 
-        InputPromptLabel.AddTo(specialPrompt);
-        InputPromptLabel.AddTo(attackPrompt, InputPromptLabel.PadButton.West);
+        InputPromptLabel.AddTo(specialPrompt, "Special", "<Gamepad>/buttonNorth");
+        InputPromptLabel.AddTo(attackPrompt, "Attack", "<Gamepad>/buttonSouth");
 
         if (pauseAction != null)
         {

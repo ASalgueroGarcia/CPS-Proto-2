@@ -45,8 +45,8 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
 
     // Defaults used when the Inspector _comboSteps array is empty.
     // Matches the original GetScissorsStepResult switch behavior.
-    // Knockback is 0 on the light attacks: enemies are not pushed by default, an item
-    // grants that. The heavy attack keeps its own knockback (specialKnockbackForce).
+    // The push comes from the weapon (ScissorsWeaponData.knockBackForce); a step's Knockback
+    // is only extra on top of it. The heavy attack has its own (specialKnockbackForce).
     private static readonly ScissorsComboResult[] _defaultComboSteps = new[]
     {
         new ScissorsComboResult
@@ -89,7 +89,6 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     private float _normalDamageItemMultiplier=1f;
     private float _comboStepDamageB = 0f;
     private float _critChanceItemMultiplier = 1f;
-    private float _NormalKnockbackAttackB  = 0f;
     private bool _wasHit = false;
     private float _currentDamage;
     private float _currentCritChance;
@@ -195,7 +194,7 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
 
         _currentDamage = _data.weaponBaseDamage * result.DamageMultiplier * _normalDamageItemMultiplier * cD;
         _currentCritChance = Mathf.Clamp01((_data.baseCritChance + result.CritBonus) * _critChanceItemMultiplier);
-        _currentKnockback = result.Knockback + _NormalKnockbackAttackB * step.Index;
+        _currentKnockback = Knockback + result.Knockback;
         
         PlayStepSound(result);
 
@@ -216,14 +215,15 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     }
 
     /// <summary>
-    /// Pushes the player forward along the current facing. The distance is the spec, so the
-    /// push is not tied to the animation: it finishes on its own.
+    /// Pushes the player forward along the current facing, which the attack input has just
+    /// turned towards the aim. The distance is the spec, so the push is not tied to the
+    /// animation: it finishes on its own.
     /// </summary>
     private void StartLunge()
     {
         if (_player == null || _player.Locomotion == null || _data == null) return;
 
-        _player.Locomotion.StartLunge(transform.root.forward, _data.lungeDistance);
+        _player.Locomotion.StartLunge(PlayerTransform.forward, _data.lungeDistance);
     }
 
     public void OnHeavyAttackInput()
@@ -246,7 +246,7 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
         // The heavy attack spins in place, so it nudges the player forward, not a full lunge.
         if (_player != null && _player.Locomotion != null && _data != null)
         {
-            _player.Locomotion.StartLunge(transform.root.forward, _data.lungeDistance * SpecialLungeFactor);
+            _player.Locomotion.StartLunge(PlayerTransform.forward, _data.lungeDistance * SpecialLungeFactor);
         }
     }
 
@@ -287,11 +287,6 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     public void SetCritChanceMultiplier(float m)
     {
         _critChanceItemMultiplier = Mathf.Max(0f, m);
-    }
-
-    public void SetLightAttackKnockback(float k)
-    {
-        _NormalKnockbackAttackB = Mathf.Max(0f, k);
     }
 
     public void ExecuteHeavyDamage()
@@ -566,7 +561,9 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
     public bool CanUseSpecial => _specialTimer <= 0f;
 
     public float GetDamage() => _data != null ? _data.weaponBaseDamage : 0f;
-    public float GetKnockBackForce() => _data != null ? _data.knockBackForce : 0f;
+
+    /// <summary>How hard a light attack pushes the enemies it hits. 0 = they stay in place.</summary>
+    public float Knockback => _data != null ? Mathf.Max(0f, _data.knockBackForce) : 0f;
 
     // Internal accessors for ScissorsWeaponGizmos
     internal bool ShowSpecialGizmo

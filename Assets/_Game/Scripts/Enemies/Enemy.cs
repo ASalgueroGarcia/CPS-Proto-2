@@ -19,6 +19,9 @@ public class Enemy : MonoBehaviour
     [Header("Knockback")]
     [Tooltip("Leave empty to keep the plain Health knockback with no wall launch.")]
     [SerializeField] private EnemyLaunchSettings launchSettings;
+    [Tooltip("Bosses tick this: with the knockback item a push into a pit kills the enemy outright, which must never end a boss fight.")]
+    [SerializeField] private bool immuneToPitFalls;
+    public bool ImmuneToPitFalls => immuneToPitFalls;
 
     [Header("State Tracker")]
     public EnemyState currentState = EnemyState.Patrol;

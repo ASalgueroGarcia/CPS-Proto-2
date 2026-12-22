@@ -154,14 +154,15 @@ public class PlayerLocomotion : MonoBehaviour
             transform.forward = Vector3.Slerp(transform.forward, new Vector3(direction.x, 0, direction.z), Time.deltaTime * _player.Config.rotationSpeed);
     }
 
-    public void UpdateFromInput(Vector2 input)
+    /// <param name="rotate">False while attacking: the swing keeps the facing it was aimed with.</param>
+    public void UpdateFromInput(Vector2 input, bool rotate = true)
     {
         // The input gives a direction and a target speed; the current speed ramps towards it,
         // so the player accelerates into a run and coasts to a stop instead of snapping.
         if (input != Vector2.zero)
         {
             _inputDirection = new Vector3(input.x, 0, input.y).normalized;
-            UpdateRotation(_inputDirection);
+            if (rotate) UpdateRotation(_inputDirection);
         }
         else
         {

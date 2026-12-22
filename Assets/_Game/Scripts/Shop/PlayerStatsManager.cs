@@ -328,6 +328,7 @@ public class PlayerStatsManager : MonoBehaviour
         disableHealthDrops = false;
         Enemy.ResetEnemyCoinLoot();
         Enemy.ResetEnemyTicketLoot();
+        EnemyKnockback.KnockIntoPits = false;
         EnemyDamageModifier.Reset();
         EnemyHealthModifier.Reset();
         trapInm = false;
