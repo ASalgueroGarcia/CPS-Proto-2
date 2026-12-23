@@ -26,7 +26,7 @@ public abstract class DebugWindow : EditorWindow
     protected static T OpenWindow<T>(string title) where T : DebugWindow
     {
         T window = GetWindow<T>(title);
-        window.minSize = new Vector2(420f, 320f);
+        window.minSize = new Vector2(280f, 220f);
         return window;
     }
 
@@ -46,10 +46,14 @@ public abstract class DebugWindow : EditorWindow
         _notice = DebugUi.Text(string.Empty, "notice", "hidden");
         root.Add(_notice);
 
-        var body = new VisualElement();
-        body.AddToClassList("debug-body");
-        root.Add(body);
-        Build(body);
+        var scroll = new ScrollView(ScrollViewMode.Vertical)
+        {
+            horizontalScrollerVisibility = ScrollerVisibility.Hidden
+        };
+        scroll.AddToClassList("debug-scroll");
+        scroll.contentContainer.AddToClassList("debug-body");
+        root.Add(scroll);
+        Build(scroll);
 
         Tick();
         root.schedule.Execute(Tick).Every(RefreshMs);

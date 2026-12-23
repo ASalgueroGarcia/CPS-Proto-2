@@ -24,15 +24,11 @@ public class RoomsWindow : DebugWindow
 
     protected override void Build(VisualElement body)
     {
-        var scroll = new ScrollView();
-        scroll.AddToClassList("grow");
-        body.Add(scroll);
-
         _play = DebugUi.Button("Play from map", RoomJumper.PlayFromMap,
             "Enters Play Mode on the map regardless of open scene. Does not touch any save slot", "primary");
-        scroll.Add(_play);
+        body.Add(_play);
 
-        VisualElement settings = DebugUi.Card(scroll, "Room setup");
+        VisualElement settings = DebugUi.Card(body, "Room setup");
         _row = new SliderInt("Map row", 1, MapGrid.Rows) { value = 1, showInputField = true, tooltip = "Higher row = higher difficulty" };
         _scene = new SliderInt("Act scene", 1, ProgressRules.ScenesPerAct) { value = 1, showInputField = true };
         _layouts.Clear();
@@ -41,7 +37,7 @@ public class RoomsWindow : DebugWindow
         settings.Add(_scene);
         settings.Add(_layout);
 
-        _rooms = DebugUi.Card(scroll, "Jump to room");
+        _rooms = DebugUi.Card(body, "Jump to room");
         _rooms.Add(DebugUi.Row(JumpButton("Empty test room", RoomChoice.Empty, "No waves: ideal for testing enemies and items", "primary")));
         _rooms.Add(DebugUi.Row(
             JumpButton("Combat", RoomChoice.Combat),
@@ -56,7 +52,7 @@ public class RoomsWindow : DebugWindow
             JumpButton("Deal", RoomChoice.Deal),
             JumpButton("Narrative", RoomChoice.Narrative)));
 
-        _tools = DebugUi.Card(scroll, "Current room");
+        _tools = DebugUi.Card(body, "Current room");
         _tools.Add(DebugUi.Row(
             DebugUi.Button("Kill wave", () => RoomJumper.KillWave(), "Test enemies remain"),
             DebugUi.Button("Back to map", RoomJumper.BackToMap)));

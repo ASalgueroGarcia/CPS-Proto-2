@@ -4,6 +4,10 @@
     background-color: #F0E2C6;
     color: #3A2A1E;
     flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .debug .unity-label,
@@ -28,20 +32,25 @@
 .debug .debug-title {
     color: #F0E2C6;
     font-size: 22px;
+    margin-right: 8px;
+    flex-shrink: 0;
     -unity-font-definition: url("project://database/Assets/TextMesh Pro/Fonts/InstrumentSerif-Regular.ttf");
 }
 
 .time-bar {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
+    flex-shrink: 1;
+    min-width: 0;
 }
 
 .debug .time-bar .unity-button {
     background-color: #70080D;
     border-color: #70080D;
     color: #F0E2C6;
-    margin: 0 0 0 3px;
-    padding: 2px 7px;
+    margin: 2px 3px 2px 0;
+    padding: 2px 6px;
     min-height: 22px;
 }
 
@@ -71,8 +80,16 @@
 
 /* ---- blocks ---- */
 
+.debug-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
 .debug-body {
     flex-grow: 1;
+    flex-shrink: 0;
     padding: 8px 10px;
 }
 
@@ -84,12 +101,14 @@
     padding: 8px;
     margin-bottom: 8px;
     flex-shrink: 0;
+    min-width: 0;
 }
 
 .debug .card-title {
     color: #70080D;
     font-size: 16px;
     margin-bottom: 4px;
+    white-space: normal;
     -unity-font-definition: url("project://database/Assets/TextMesh Pro/Fonts/InstrumentSerif-Regular.ttf");
 }
 
@@ -102,11 +121,29 @@
     flex-direction: row;
     align-items: center;
     flex-wrap: wrap;
+    min-width: 0;
 }
 
 .grow {
     flex-grow: 1;
     flex-shrink: 1;
+    min-width: 0;
+}
+
+.field-grow {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 100px;
+}
+
+.slider-grow {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 80px;
+}
+
+.no-shrink {
+    flex-shrink: 0;
 }
 
 /* ---- controls ---- */
@@ -120,6 +157,31 @@
     margin: 2px 4px 2px 0;
     padding: 3px 10px;
     min-height: 24px;
+    white-space: normal;
+}
+
+.debug .unity-base-field {
+    min-width: 0;
+    flex-shrink: 1;
+}
+
+.debug .unity-base-field__label {
+    min-width: 84px;
+    flex-shrink: 1;
+    white-space: normal;
+}
+
+.debug .unity-base-slider__input {
+    min-width: 72px;
+}
+
+.debug .unity-toggle > .unity-toggle__input {
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.debug .unity-toggle__text {
+    white-space: normal;
 }
 
 .debug .unity-button:hover {
@@ -205,12 +267,20 @@
 
 /* ---- items ---- */
 
+.item-list {
+    min-height: 120px;
+    max-height: 360px;
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
 .item-row {
     flex-direction: row;
     align-items: center;
     padding: 4px 6px;
     border-bottom-width: 1px;
     border-bottom-color: #E3D3AE;
+    min-width: 0;
 }
 
 .item-row:hover {
@@ -222,25 +292,40 @@
 }
 
 .item-icon {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     margin-right: 8px;
     flex-shrink: 0;
+}
+
+.item-text {
+    min-width: 0;
+    overflow: hidden;
+    margin-right: 6px;
 }
 
 .debug .item-name {
     -unity-font-style: bold;
     font-size: 13px;
+    white-space: normal;
+}
+
+.debug .item-effects {
+    font-size: 11px;
+    white-space: normal;
 }
 
 .debug .item-price {
-    width: 40px;
+    width: 32px;
+    flex-shrink: 0;
     -unity-text-align: middle-right;
-    margin-right: 8px;
+    margin-right: 6px;
 }
 
 .debug .unity-button.switch {
-    width: 48px;
+    width: 44px;
+    flex-shrink: 0;
+    padding: 2px 4px;
     margin-right: 0;
 }
 
@@ -248,20 +333,28 @@
 
 .stat-row {
     flex-direction: row;
+    align-items: center;
     min-height: 18px;
+    min-width: 0;
 }
 
 .stat-name {
-    width: 150px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
+    margin-right: 6px;
 }
 
 .debug .stat-base {
-    width: 70px;
+    width: 58px;
+    flex-shrink: 0;
     -unity-text-align: middle-right;
 }
 
 .debug .stat-now {
-    width: 90px;
+    width: 72px;
+    flex-shrink: 0;
     -unity-text-align: middle-right;
     -unity-font-style: bold;
 }
@@ -273,16 +366,16 @@
 /* ---- enemies ---- */
 
 .debug .unity-button.enemy-card {
-    width: 92px;
-    height: 108px;
+    width: 88px;
+    height: 104px;
     padding: 4px;
     align-items: center;
     justify-content: space-between;
 }
 
 .enemy-picture {
-    width: 72px;
-    height: 72px;
+    width: 68px;
+    height: 68px;
 }
 
 .debug .enemy-card .unity-label {
@@ -297,10 +390,12 @@
 
 .enemy-row {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     padding: 3px 6px;
     border-left-width: 3px;
     border-left-color: rgba(0, 0, 0, 0);
+    min-width: 0;
 }
 
 .enemy-row:hover {
@@ -313,16 +408,28 @@
 }
 
 .enemy-hp {
-    width: 130px;
-    margin-right: 8px;
+    width: 112px;
+    flex-shrink: 0;
+    margin-right: 6px;
 }
 
 .enemy-name {
-    width: 110px;
+    min-width: 84px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    white-space: normal;
+    margin-right: 6px;
 }
 
 .enemy-state {
-    width: 80px;
+    min-width: 62px;
+    flex-shrink: 0;
+    margin-right: 6px;
+}
+
+.enemy-damage {
+    min-width: 90px;
+    white-space: normal;
 }
 
 .enemy-list {

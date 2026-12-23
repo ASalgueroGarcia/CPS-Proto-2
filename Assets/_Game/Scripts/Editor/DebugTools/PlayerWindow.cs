@@ -28,19 +28,15 @@ public class PlayerWindow : DebugWindow
 
     protected override void Build(VisualElement body)
     {
-        var scroll = new ScrollView();
-        scroll.AddToClassList("grow");
-        body.Add(scroll);
+        BuildCheats(DebugUi.Card(body, "Cheats"));
 
-        BuildCheats(DebugUi.Card(scroll, "Cheats"));
-
-        VisualElement live = DebugUi.Card(scroll, "Player tuning");
+        VisualElement live = DebugUi.Card(body, "Player tuning");
         live.Add(DebugUi.Toggle("Apply live in Play Mode", PlayerTuningSync.Enabled, on => PlayerTuningSync.Enabled = on,
             "Also applies edits made in the standard Inspector"));
         live.Add(DebugUi.Text("Active items stay applied on top of your edits. These are the real assets: saving keeps changes for everyone.", "muted"));
 
         _assets.Clear();
-        foreach (ScriptableObject asset in PlayerTuning.Assets) BuildAsset(scroll, asset);
+        foreach (ScriptableObject asset in PlayerTuning.Assets) BuildAsset(body, asset);
     }
 
     protected override string Refresh()
@@ -77,7 +73,7 @@ public class PlayerWindow : DebugWindow
     private void BuildCheats(VisualElement card)
     {
         _health = new Slider(0f, 1f);
-        _health.AddToClassList("grow");
+        _health.AddToClassList("slider-grow");
         _health.RegisterValueChangedCallback(change =>
         {
             Player player = PlayerTuning.CurrentPlayer;
@@ -85,6 +81,7 @@ public class PlayerWindow : DebugWindow
             if (player != null) player.playerHealth.currentHealth = Mathf.Max(1f, change.newValue);
         });
         _healthText = DebugUi.Text("-", "stat-now");
+        _healthText.style.marginRight = 6;
         _invincible = DebugUi.Toggle("Invincible", false, on => PlayerCheats.Invincible = on);
         _noWaits = DebugUi.Toggle("No dash / special cooldown", false, on => PlayerCheats.NoWaits = on);
 

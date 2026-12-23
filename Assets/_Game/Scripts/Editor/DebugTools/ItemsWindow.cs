@@ -41,13 +41,13 @@ public class ItemsWindow : DebugWindow
     {
         var search = new TextField { value = _search, tooltip = "Search by name or effect" };
         search.textEdition.placeholder = "Search...";
-        search.AddToClassList("grow");
+        search.AddToClassList("field-grow");
         search.RegisterValueChangedCallback(change =>
         {
             _search = change.newValue;
             Filter();
         });
-        _count = DebugUi.Text(string.Empty);
+        _count = DebugUi.Text(string.Empty, "no-shrink");
         body.Add(DebugUi.Row(search, _count));
 
         var options = new List<(int, string, string)> { (AllFamilies, "All", null) };
@@ -64,11 +64,12 @@ public class ItemsWindow : DebugWindow
             DebugUi.Button("Disable visible", () => SetVisible(false)));
         body.Add(_bulk);
 
-        _list = new ScrollView();
+        _list = new ScrollView(ScrollViewMode.Vertical)
+        {
+            horizontalScrollerVisibility = ScrollerVisibility.Hidden
+        };
         _list.AddToClassList("card");
-        _list.style.flexShrink = 1;
-        _list.style.flexGrow = 1;
-        _list.style.minHeight = 120;
+        _list.AddToClassList("item-list");
         body.Add(_list);
 
         BuildStats(DebugUi.Card(body, "Stats: base vs current"));
@@ -168,8 +169,9 @@ public class ItemsWindow : DebugWindow
 
             var text = new VisualElement();
             text.AddToClassList("grow");
+            text.AddToClassList("item-text");
             text.Add(DebugUi.Text(ItemFamilies.NameOf(item), "item-name"));
-            text.Add(DebugUi.Text(ItemFamilies.EffectsOf(item), "muted"));
+            text.Add(DebugUi.Text(ItemFamilies.EffectsOf(item), "muted", "item-effects"));
             // Clicking the name shows the asset, to tune its values in the Inspector.
             text.RegisterCallback<ClickEvent>(_ =>
             {
@@ -257,7 +259,7 @@ public class ItemsWindow : DebugWindow
     {
         var buildName = new TextField { tooltip = "Build name" };
         buildName.textEdition.placeholder = "Name...";
-        buildName.AddToClassList("grow");
+        buildName.AddToClassList("field-grow");
 
         _saveBuild = DebugUi.Button("Save active", () =>
         {

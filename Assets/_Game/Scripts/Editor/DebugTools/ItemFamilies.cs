@@ -78,8 +78,23 @@ public static class ItemFamilies
         var parts = new List<string>();
         foreach (PowerUpEffect effect in item.effects)
         {
-            if (effect != null) parts.Add($"{effect.type} {effect.value:0.##}");
+            if (effect != null) parts.Add($"{SplitWords(effect.type.ToString())} {effect.value:0.##}");
         }
         return string.Join(", ", parts);
+    }
+
+    // Spaces camelCase enum names so narrow windows can wrap them cleanly on word boundaries.
+    private static string SplitWords(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return string.Empty;
+        var result = new System.Text.StringBuilder(name.Length + 6);
+        for (int i = 0; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (i > 0 && char.IsUpper(c) && (char.IsLower(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1]))))
+                result.Append(' ');
+            result.Append(c);
+        }
+        return result.ToString();
     }
 }

@@ -44,15 +44,11 @@ public class EnemiesWindow : DebugWindow
 
     protected override void Build(VisualElement body)
     {
-        var scroll = new ScrollView();
-        scroll.AddToClassList("grow");
-        body.Add(scroll);
-
-        BuildSpawn(DebugUi.Card(scroll, "Spawn"));
-        BuildBehaviour(DebugUi.Card(scroll, "Behaviour"));
-        BuildList(DebugUi.Card(scroll, "Enemies in room"));
+        BuildSpawn(DebugUi.Card(body, "Spawn"));
+        BuildBehaviour(DebugUi.Card(body, "Behaviour"));
+        BuildList(DebugUi.Card(body, "Enemies in room"));
         _tuning = new EnemyTuningPanel(Respawn);
-        DebugUi.Card(scroll, "Tuning").Add(_tuning);
+        DebugUi.Card(body, "Tuning").Add(_tuning);
     }
 
     protected override string Refresh()
@@ -201,7 +197,10 @@ public class EnemiesWindow : DebugWindow
     {
         _empty = DebugUi.Text("No enemies yet.", "muted");
         card.Add(_empty);
-        _list = new ScrollView();
+        _list = new ScrollView(ScrollViewMode.Vertical)
+        {
+            horizontalScrollerVisibility = ScrollerVisibility.Hidden
+        };
         _list.AddToClassList("enemy-list");
         card.Add(_list);
         _rows.Clear();
@@ -275,7 +274,7 @@ public class EnemiesWindow : DebugWindow
         public readonly EnemyDebugControl Control;
         private readonly ProgressBar _health = new ProgressBar();
         private readonly Label _state = DebugUi.Text(string.Empty, "enemy-state");
-        private readonly Label _damage = DebugUi.Text(string.Empty, "grow");
+        private readonly Label _damage = DebugUi.Text(string.Empty, "grow", "enemy-damage");
 
         public EnemyRow(Enemy enemy, EnemyDebugControl control, string name, System.Action onPick)
         {
