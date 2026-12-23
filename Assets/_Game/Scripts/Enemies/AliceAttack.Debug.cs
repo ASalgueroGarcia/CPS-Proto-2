@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 public sealed partial class AliceAttack : IEnemyAttackList
 {
-    private static readonly string[] DebugNames = { "Guadaña", "Pistola de té", "Golpe al suelo", "Invocar", "Enterrarse" };
+    private static readonly string[] DebugNames = { "Scythe", "Tea Gun", "Ground Slam", "Summon", "Burrow" };
     private static readonly AlicePhase[] DebugPhases =
     {
         AlicePhase.ScytheAttack, AlicePhase.TeaGunAttack, AlicePhase.SlammingAttack, AlicePhase.Summoning, AlicePhase.Teleporting

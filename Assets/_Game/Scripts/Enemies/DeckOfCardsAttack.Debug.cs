@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 public partial class DeckOfCardsAttack : IEnemyAttackList
 {
-    private static readonly string[] DebugNames = { "Sacar una carta" };
+    private static readonly string[] DebugNames = { "Draw Card" };
 
     public string[] AttackNames => DebugNames;
     public float AttackReach => cardSpawnRadius;

@@ -16,7 +16,7 @@ public enum EnemyDebugMode
 }
 
 /// <summary>
-/// Holds one enemy still for testing (Tools/Debug/Enemigos), starts its attacks on demand and
+/// Holds one enemy still for testing (Tools/Debug/Enemies), starts its attacks on demand and
 /// measures the damage it takes. Added in Play Mode only, never saved in a prefab.
 /// Runs before Enemy, so a statue that knockback has just re-enabled freezes before it acts.
 /// </summary>

@@ -32,26 +32,26 @@ public class EnemyTuningPanel : VisualElement
 
         if (enemy == null)
         {
-            Add(DebugUi.Text("Elige un enemigo de la lista para ver sus números.", "muted"));
+            Add(DebugUi.Text("Select an enemy from the list to view its numbers.", "muted"));
             return;
         }
 
-        _save = DebugUi.Button("Guardar en el prefab", () => EnemyPrefabSaver.SaveToPrefab(_enemy, _prefab),
-            "Solo escribe los números que has cambiado", "primary");
-        Button respawn = DebugUi.Button("Recrear", () => _respawn(_enemy),
-            "Lo crea otra vez con estos números. Hace falta para los que solo se leen al aparecer");
+        _save = DebugUi.Button("Save to prefab", () => EnemyPrefabSaver.SaveToPrefab(_enemy, _prefab),
+            "Writes only the modified fields", "primary");
+        Button respawn = DebugUi.Button("Respawn", () => _respawn(_enemy),
+            "Respawns the enemy with these values (needed for spawn-only settings)");
         respawn.SetEnabled(EnemyDebugGroup.IsTestEnemy(enemy) && prefab != null);
         Add(DebugUi.Row(_save, respawn));
 
-        AddFields("Enemigo", EnemyPrefabSaver.EnemyProperties(enemy), Retune);
-        AddFields("Ataque", EnemyPrefabSaver.StrategyProperties(enemy), null);
+        AddFields("Enemy", EnemyPrefabSaver.EnemyProperties(enemy), Retune);
+        AddFields("Attack", EnemyPrefabSaver.StrategyProperties(enemy), null);
 
         _asset = EnemyPrefabSaver.SettingsAssetOf(enemy);
         if (_asset == null) return;
         ScriptableObject asset = _asset;
         Add(DebugUi.Text(asset.name, "card-title"));
-        Add(DebugUi.Text("Es un asset compartido: cambia a todos los de su tipo, también al salir de Play.", "muted"));
-        _saveAsset = DebugUi.Button("Guardar asset", () => AssetDatabase.SaveAssetIfDirty(asset), null, "primary");
+        Add(DebugUi.Text("Shared asset: affects all enemies of this type and persists after exiting Play Mode.", "muted"));
+        _saveAsset = DebugUi.Button("Save asset", () => AssetDatabase.SaveAssetIfDirty(asset), null, "primary");
         Add(DebugUi.Row(_saveAsset));
         Add(DebugUi.Fields(new SerializedObject(asset)));
     }
@@ -62,7 +62,7 @@ public class EnemyTuningPanel : VisualElement
 
         int changed = _prefab != null ? EnemyPrefabSaver.CountChanges(_enemy, _prefab.GetComponent<Enemy>()) : 0;
         _save.SetEnabled(changed > 0);
-        _save.text = changed > 0 ? $"Guardar en el prefab ({changed})" : "Guardar en el prefab";
+        _save.text = changed > 0 ? $"Save to prefab ({changed})" : "Save to prefab";
         if (_saveAsset != null) _saveAsset.SetEnabled(EditorUtility.IsDirty(_asset));
     }
 

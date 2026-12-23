@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 public partial class FlowerAttack : IEnemyAttackList
 {
-    private static readonly string[] DebugNames = { "Mordisco", "Disparo", "Polen", "Enterrarse" };
+    private static readonly string[] DebugNames = { "Bite", "Shot", "Pollen", "Burrow" };
     private static readonly FlowerAction[] DebugActions =
     {
         FlowerAction.Bite, FlowerAction.NormalShot, FlowerAction.PollinatingShot, FlowerAction.Burrow

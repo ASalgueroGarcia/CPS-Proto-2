@@ -34,7 +34,7 @@ public class DebugToolsPlayModeTests
         yield return null;
         if (PlayerStatsManager.Instance != null) PlayerStatsManager.Instance.ResetAllThePlayerStats();
 
-        yield return Enter(RoomChoice.Vacia);
+        yield return Enter(RoomChoice.Empty);
     }
 
     [UnityTearDown]
@@ -279,7 +279,7 @@ public class DebugToolsPlayModeTests
         data.maxHealth += 30f;
         PlayerTuningSync.ApplyChanges();
 
-        yield return Enter(RoomChoice.Vacia);
+        yield return Enter(RoomChoice.Empty);
         yield return null;
         Assert.AreEqual(21f, _player.speed, 0.001f);
         Assert.AreEqual(maxHp + 30f, _player.playerHealth.maxHealth, 0.001f);

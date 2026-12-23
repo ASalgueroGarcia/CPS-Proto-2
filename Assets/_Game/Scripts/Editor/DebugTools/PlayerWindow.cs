@@ -21,10 +21,10 @@ public class PlayerWindow : DebugWindow
     private Button _coins;
     private Button _tickets;
 
-    protected override string Heading => "Jugador";
+    protected override string Heading => "Player";
 
-    [MenuItem("Tools/Debug/Jugador")]
-    private static void Open() => OpenWindow<PlayerWindow>("Jugador");
+    [MenuItem("Tools/Debug/Player")]
+    private static void Open() => OpenWindow<PlayerWindow>("Player");
 
     protected override void Build(VisualElement body)
     {
@@ -32,12 +32,12 @@ public class PlayerWindow : DebugWindow
         scroll.AddToClassList("grow");
         body.Add(scroll);
 
-        BuildCheats(DebugUi.Card(scroll, "Trucos"));
+        BuildCheats(DebugUi.Card(scroll, "Cheats"));
 
-        VisualElement live = DebugUi.Card(scroll, "Números del jugador");
-        live.Add(DebugUi.Toggle("Aplicar al instante en Play", PlayerTuningSync.Enabled, on => PlayerTuningSync.Enabled = on,
-            "También vale para lo que cambies en el Inspector normal"));
-        live.Add(DebugUi.Text("Los items activos se mantienen encima de lo que cambies. Son los assets de verdad: lo que guardes queda para todos.", "muted"));
+        VisualElement live = DebugUi.Card(scroll, "Player tuning");
+        live.Add(DebugUi.Toggle("Apply live in Play Mode", PlayerTuningSync.Enabled, on => PlayerTuningSync.Enabled = on,
+            "Also applies edits made in the standard Inspector"));
+        live.Add(DebugUi.Text("Active items stay applied on top of your edits. These are the real assets: saving keeps changes for everyone.", "muted"));
 
         _assets.Clear();
         foreach (ScriptableObject asset in PlayerTuning.Assets) BuildAsset(scroll, asset);
@@ -62,7 +62,7 @@ public class PlayerWindow : DebugWindow
         _coins.SetEnabled(stats != null);
         _tickets.SetEnabled(run);
         _money.Set(stats == null ? string.Empty
-            : $"{stats.CurrentCoins} botones" + (run ? string.Empty : ". Los tickets necesitan una partida empezada desde el menú."));
+            : $"{stats.CurrentCoins} buttons" + (run ? string.Empty : ". Tickets require an active run started from the menu."));
 
         foreach ((ScriptableObject asset, Button undo, Button save) in _assets)
         {
@@ -70,8 +70,8 @@ public class PlayerWindow : DebugWindow
             save.SetEnabled(asset != null && EditorUtility.IsDirty(asset));
         }
 
-        if (!IsPlaying) return "Dale a Play para usar los trucos. Los números se pueden editar ya.";
-        return player == null ? "No hay jugador ahora mismo. Los cambios de números llegarán en la próxima sala." : null;
+        if (!IsPlaying) return "Enter Play Mode to use cheats. Tuning assets can already be edited.";
+        return player == null ? "No player right now. Tuning changes will apply in the next room." : null;
     }
 
     private void BuildCheats(VisualElement card)
@@ -85,18 +85,18 @@ public class PlayerWindow : DebugWindow
             if (player != null) player.playerHealth.currentHealth = Mathf.Max(1f, change.newValue);
         });
         _healthText = DebugUi.Text("-", "stat-now");
-        _invincible = DebugUi.Toggle("Invencible", false, on => PlayerCheats.Invincible = on);
-        _noWaits = DebugUi.Toggle("Dash y especial sin espera", false, on => PlayerCheats.NoWaits = on);
+        _invincible = DebugUi.Toggle("Invincible", false, on => PlayerCheats.Invincible = on);
+        _noWaits = DebugUi.Toggle("No dash / special cooldown", false, on => PlayerCheats.NoWaits = on);
 
         _cheats = new VisualElement();
-        _cheats.Add(DebugUi.Row(DebugUi.Text("Vida"), _health, _healthText,
-            DebugUi.Button("Curar", () => PlayerTuning.CurrentPlayer.playerHealth.ResetHealth())));
+        _cheats.Add(DebugUi.Row(DebugUi.Text("Health"), _health, _healthText,
+            DebugUi.Button("Heal", () => PlayerTuning.CurrentPlayer.playerHealth.ResetHealth())));
         _cheats.Add(DebugUi.Row(_invincible, _noWaits));
         card.Add(_cheats);
 
-        _coins = DebugUi.Button($"+{CoinsPerClick} botones", () => PlayerStatsManager.Instance.AddCoins(CoinsPerClick));
+        _coins = DebugUi.Button($"+{CoinsPerClick} buttons", () => PlayerStatsManager.Instance.AddCoins(CoinsPerClick));
         _tickets = DebugUi.Button($"+{TicketsPerClick} tickets", () => Services.Run.AddTickets(TicketsPerClick),
-            "Se guardan en la ranura al terminar la partida, como los normales");
+            "Saved to the slot at run end, just like normal tickets");
         card.Add(DebugUi.Row(_coins, _tickets));
         _money = DebugUi.Text(string.Empty, "muted");
         card.Add(_money);
@@ -105,8 +105,8 @@ public class PlayerWindow : DebugWindow
     private void BuildAsset(VisualElement parent, ScriptableObject asset)
     {
         VisualElement card = DebugUi.Card(parent, asset.name);
-        Button undo = DebugUi.Button("Deshacer cambios", () => PlayerTuningSync.Restore(asset), "Vuelve a como estaba al darle a Play por última vez");
-        Button save = DebugUi.Button("Guardar", () => AssetDatabase.SaveAssetIfDirty(asset), "Escribe el asset en disco", "primary");
+        Button undo = DebugUi.Button("Undo changes", () => PlayerTuningSync.Restore(asset), "Reverts to the values when Play Mode last started");
+        Button save = DebugUi.Button("Save", () => AssetDatabase.SaveAssetIfDirty(asset), "Writes the asset to disk", "primary");
         card.Add(DebugUi.Row(undo, save));
         card.Add(DebugUi.Fields(new SerializedObject(asset)));
         _assets.Add((asset, undo, save));

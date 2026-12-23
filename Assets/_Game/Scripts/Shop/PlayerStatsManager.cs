@@ -351,7 +351,7 @@ public class PlayerStatsManager : MonoBehaviour
         baseDashSpeed = currentDashSpeed;
     }
 
-    // TUNING IN PLAY MODE (Tools/Debug/Jugador): the assets are edited, the run keeps its items.
+    // TUNING IN PLAY MODE (Tools/Debug/Player): the assets are edited, the run keeps its items.
 
     public float GetBaseStat(PlayerBaseStat stat)
     {

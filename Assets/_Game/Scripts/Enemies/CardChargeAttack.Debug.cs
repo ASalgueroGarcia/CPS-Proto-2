@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 public partial class CardChargeAttack : IEnemyAttackList
 {
-    private static readonly string[] DebugNames = { "Embestida" };
+    private static readonly string[] DebugNames = { "Charge" };
 
     public string[] AttackNames => DebugNames;
     public float AttackReach => chargeRange;

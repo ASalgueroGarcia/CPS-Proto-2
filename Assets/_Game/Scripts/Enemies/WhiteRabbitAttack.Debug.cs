@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 public partial class WhiteRabbitAttack : IEnemyAttackList
 {
-    private static readonly string[] DebugNames = { "Reloj", "Bomba" };
+    private static readonly string[] DebugNames = { "Watch", "Bomb" };
 
     public string[] AttackNames => DebugNames;
     public float AttackReach => GetComponent<Enemy>().Settings.attackRange;

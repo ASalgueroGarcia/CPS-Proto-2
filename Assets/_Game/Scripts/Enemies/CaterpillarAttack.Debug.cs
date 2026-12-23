@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 public partial class CaterpillarAttack : IEnemyAttackList
 {
-    private static readonly string[] DebugNames = { "Golpe" };
+    private static readonly string[] DebugNames = { "Slam" };
 
     public string[] AttackNames => DebugNames;
     public float AttackReach => settings != null ? settings.attackRange : 0f;

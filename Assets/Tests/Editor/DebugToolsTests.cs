@@ -81,13 +81,13 @@ public class DebugToolsTests
         switch (choice)
         {
             case RoomChoice.Elite: Assert.IsTrue(room.IsElite); break;
-            case RoomChoice.Jefe: Assert.AreEqual(scene == 2 ? RoomType.Boss : RoomType.MiniBoss, room.Room); break;
-            case RoomChoice.Tienda: Assert.AreEqual(RoomType.Shop, room.Room); break;
-            case RoomChoice.Vida: Assert.AreEqual(SpecialRoomKind.Health, room.SpecialRoom); break;
-            case RoomChoice.Tesoro: Assert.AreEqual(SpecialRoomKind.Treasure, room.SpecialRoom); break;
-            case RoomChoice.Descanso: Assert.AreEqual(SpecialRoomKind.Rest, room.SpecialRoom); break;
-            case RoomChoice.Trato: Assert.AreEqual(SpecialRoomKind.Deal, room.SpecialRoom); break;
-            case RoomChoice.Historia: Assert.AreEqual(SpecialRoomKind.Narrative, room.SpecialRoom); break;
+            case RoomChoice.Boss: Assert.AreEqual(scene == 2 ? RoomType.Boss : RoomType.MiniBoss, room.Room); break;
+            case RoomChoice.Shop: Assert.AreEqual(RoomType.Shop, room.Room); break;
+            case RoomChoice.Health: Assert.AreEqual(SpecialRoomKind.Health, room.SpecialRoom); break;
+            case RoomChoice.Treasure: Assert.AreEqual(SpecialRoomKind.Treasure, room.SpecialRoom); break;
+            case RoomChoice.Rest: Assert.AreEqual(SpecialRoomKind.Rest, room.SpecialRoom); break;
+            case RoomChoice.Deal: Assert.AreEqual(SpecialRoomKind.Deal, room.SpecialRoom); break;
+            case RoomChoice.Narrative: Assert.AreEqual(SpecialRoomKind.Narrative, room.SpecialRoom); break;
         }
     }
 }

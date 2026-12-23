@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using UnityEditor;
 using UnityEngine.UIElements;
 
@@ -12,12 +13,12 @@ public class TimeBar : VisualElement
     {
         AddToClassList("time-bar");
 
-        _pause = DebugUi.Button("Pausa", () => EditorApplication.isPaused = !EditorApplication.isPaused, "Congela el juego entero");
+        _pause = DebugUi.Button("Pause", () => EditorApplication.isPaused = !EditorApplication.isPaused, "Freeze the entire game");
         Add(_pause);
-        Add(DebugUi.Button("Paso", EditorApplication.Step, "Avanza un fotograma y se queda en pausa"));
+        Add(DebugUi.Button("Step", EditorApplication.Step, "Advance one frame and stay paused"));
 
         _speeds = new ChoiceBar<float>(DebugTime.SetSpeed,
-            Array.ConvertAll(DebugTime.Speeds, speed => (speed, $"x{speed:0.##}", (string)null)));
+            Array.ConvertAll(DebugTime.Speeds, speed => (speed, "x" + speed.ToString("0.##", CultureInfo.InvariantCulture), (string)null)));
         Add(_speeds);
 
         schedule.Execute(Refresh).Every(100);

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using static PowerUpData;
 
-public enum ItemFamily { Ataque, Especial, Dash, Vida, Enemigos, Otros }
+public enum ItemFamily { Attack, Special, Dash, Health, Enemies, Other }
 
 /// <summary>Sorts the items by what they change, for the filters of the items window.</summary>
 public static class ItemFamilies
@@ -19,7 +19,7 @@ public static class ItemFamilies
             case PowerUpType.CritChanceMultiplier:
             case PowerUpType.KnockbackIntoPits:
             case PowerUpType.ComboDisk:
-                return ItemFamily.Ataque;
+                return ItemFamily.Attack;
 
             case PowerUpType.SpecialDamage:
             case PowerUpType.Stun:
@@ -28,7 +28,7 @@ public static class ItemFamilies
             case PowerUpType.HeavyAttackRangeMultiplier:
             case PowerUpType.HeavyAttackAOE:
             case PowerUpType.HeavyAttackExplosion:
-                return ItemFamily.Especial;
+                return ItemFamily.Special;
 
             case PowerUpType.DashSpeed:
             case PowerUpType.DashDamage:
@@ -43,7 +43,7 @@ public static class ItemFamilies
             case PowerUpType.DisableHealthDrops:
             case PowerUpType.HealOnComboFinisherKill:
             case PowerUpType.HealOnHeavyAttackKill:
-                return ItemFamily.Vida;
+                return ItemFamily.Health;
 
             case PowerUpType.EnemyLoot:
             case PowerUpType.EnemySpawn:
@@ -51,17 +51,17 @@ public static class ItemFamilies
             case PowerUpType.EnemyHealthMultiplier:
             case PowerUpType.EnemyDamage:
             case PowerUpType.EnemyTicketDropLoot:
-                return ItemFamily.Enemigos;
+                return ItemFamily.Enemies;
 
             default:
-                return ItemFamily.Otros;
+                return ItemFamily.Other;
         }
     }
 
     /// <summary>An item with several effects belongs to the family of each.</summary>
     public static bool Has(PowerUpData item, ItemFamily family)
     {
-        if (item.effects == null || item.effects.Length == 0) return family == ItemFamily.Otros;
+        if (item.effects == null || item.effects.Length == 0) return family == ItemFamily.Other;
         foreach (PowerUpEffect effect in item.effects)
         {
             if (effect != null && Of(effect.type) == family) return true;
@@ -74,7 +74,7 @@ public static class ItemFamilies
 
     public static string EffectsOf(PowerUpData item)
     {
-        if (item.effects == null || item.effects.Length == 0) return "(sin efectos)";
+        if (item.effects == null || item.effects.Length == 0) return "(no effects)";
         var parts = new List<string>();
         foreach (PowerUpEffect effect in item.effects)
         {

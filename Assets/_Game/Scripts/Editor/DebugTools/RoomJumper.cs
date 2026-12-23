@@ -5,7 +5,7 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>What the rooms window can open: the map's node types, the rooms they hide, and an empty one.</summary>
-public enum RoomChoice { Combate, Elite, Jefe, Tienda, Vida, Tesoro, Misterio, Descanso, Trato, Historia, Vacia }
+public enum RoomChoice { Combat, Elite, Boss, Shop, Health, Treasure, Mystery, Rest, Deal, Narrative, Empty }
 
 /// <summary>Opens any room without playing up to it, planned the same way as the map does.</summary>
 [InitializeOnLoad]
@@ -30,7 +30,7 @@ public static class RoomJumper
 
     /// <summary>True for the rooms that are fought in one of the combat layouts.</summary>
     public static bool UsesLayout(RoomChoice choice) =>
-        choice == RoomChoice.Combate || choice == RoomChoice.Elite || choice == RoomChoice.Vacia;
+        choice == RoomChoice.Combat || choice == RoomChoice.Elite || choice == RoomChoice.Empty;
 
     /// <summary>Starts Play Mode on the map, whatever scene is open. No run begins, so no save slot is touched.</summary>
     public static void PlayFromMap()
@@ -50,7 +50,7 @@ public static class RoomJumper
         PlannedRoom room = Plan(choice, row, scene);
         Action<WaveManager> setup = room.HasSetup ? room.Apply : null;
         // With no wave manager nothing spawns, and the door opens as it does in the shop.
-        if (choice == RoomChoice.Vacia) setup = waves => Object.DestroyImmediate(waves);
+        if (choice == RoomChoice.Empty) setup = waves => Object.DestroyImmediate(waves);
 
         LeaveMapNode();
         SceneController.Instance.LoadLevel(room.Room, setup, row, true, room.IsElite, room.SpecialRoom, room.Rewards,
@@ -81,23 +81,23 @@ public static class RoomJumper
     {
         switch (choice)
         {
-            case RoomChoice.Combate: return FirstRoom(NodeTypeEnum.Combat, row, scene);
+            case RoomChoice.Combat: return FirstRoom(NodeTypeEnum.Combat, row, scene);
             case RoomChoice.Elite: return FirstRoom(NodeTypeEnum.Elite, row, scene);
-            case RoomChoice.Jefe: return FirstRoom(NodeTypeEnum.FinalFight, row, scene);
-            case RoomChoice.Tienda: return FirstRoom(NodeTypeEnum.Shop, row, scene);
-            case RoomChoice.Vida: return FirstRoom(NodeTypeEnum.Health, row, scene);
-            case RoomChoice.Tesoro: return FirstRoom(NodeTypeEnum.Treasure, row, scene);
-            case RoomChoice.Misterio: return FirstRoom(NodeTypeEnum.Mystery, row, scene);
+            case RoomChoice.Boss: return FirstRoom(NodeTypeEnum.FinalFight, row, scene);
+            case RoomChoice.Shop: return FirstRoom(NodeTypeEnum.Shop, row, scene);
+            case RoomChoice.Health: return FirstRoom(NodeTypeEnum.Health, row, scene);
+            case RoomChoice.Treasure: return FirstRoom(NodeTypeEnum.Treasure, row, scene);
+            case RoomChoice.Mystery: return FirstRoom(NodeTypeEnum.Mystery, row, scene);
 
             // These only come up by chance inside other nodes, so they are built as the planner does.
-            case RoomChoice.Descanso:
+            case RoomChoice.Rest:
                 return new PlannedRoom(RoomType.Treasure,
                     new RoomRewards(currency: 0, healthDropChance: 1f, healAmount: LoadConfig().rooms.restRoomHeal),
                     specialRoom: SpecialRoomKind.Rest);
-            case RoomChoice.Trato:
+            case RoomChoice.Deal:
                 return new PlannedRoom(RoomType.Treasure, FirstRoom(NodeTypeEnum.Treasure, row, scene).Rewards,
                     specialRoom: SpecialRoomKind.Deal);
-            case RoomChoice.Historia:
+            case RoomChoice.Narrative:
                 return new PlannedRoom(RoomType.Treasure, new RoomRewards(currency: 0, healthDropChance: 0f),
                     specialRoom: SpecialRoomKind.Narrative);
             default:

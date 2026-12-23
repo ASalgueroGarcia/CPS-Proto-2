@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 /// <summary>Opens any room in one click, and an empty one to test enemies in peace.</summary>
 public class RoomsWindow : DebugWindow
 {
-    private const string AnyLayout = "Al azar, como en el mapa";
+    private const string AnyLayout = "Random (same as map)";
 
     private readonly List<GameObject> _layouts = new List<GameObject>();
     private Button _play;
@@ -17,10 +17,10 @@ public class RoomsWindow : DebugWindow
     private SliderInt _row;
     private SliderInt _scene;
 
-    protected override string Heading => "Salas";
+    protected override string Heading => "Rooms";
 
-    [MenuItem("Tools/Debug/Salas")]
-    private static void Open() => OpenWindow<RoomsWindow>("Salas");
+    [MenuItem("Tools/Debug/Rooms")]
+    private static void Open() => OpenWindow<RoomsWindow>("Rooms");
 
     protected override void Build(VisualElement body)
     {
@@ -28,38 +28,38 @@ public class RoomsWindow : DebugWindow
         scroll.AddToClassList("grow");
         body.Add(scroll);
 
-        _play = DebugUi.Button("Jugar desde el mapa", RoomJumper.PlayFromMap,
-            "Entra en Play en el mapa, sea cual sea la escena abierta. No toca ninguna partida guardada", "primary");
+        _play = DebugUi.Button("Play from map", RoomJumper.PlayFromMap,
+            "Enters Play Mode on the map regardless of open scene. Does not touch any save slot", "primary");
         scroll.Add(_play);
 
-        VisualElement settings = DebugUi.Card(scroll, "Cómo es la sala");
-        _row = new SliderInt("Fila del mapa", 1, MapGrid.Rows) { value = 1, showInputField = true, tooltip = "Más arriba, más difícil" };
-        _scene = new SliderInt("Escena del acto", 1, ProgressRules.ScenesPerAct) { value = 1, showInputField = true };
+        VisualElement settings = DebugUi.Card(scroll, "Room setup");
+        _row = new SliderInt("Map row", 1, MapGrid.Rows) { value = 1, showInputField = true, tooltip = "Higher row = higher difficulty" };
+        _scene = new SliderInt("Act scene", 1, ProgressRules.ScenesPerAct) { value = 1, showInputField = true };
         _layouts.Clear();
-        _layout = new DropdownField("Layout", new List<string> { AnyLayout }, 0) { tooltip = "Para Combate, Élite y la sala vacía" };
+        _layout = new DropdownField("Layout", new List<string> { AnyLayout }, 0) { tooltip = "Used for Combat, Elite, and Empty test rooms" };
         settings.Add(_row);
         settings.Add(_scene);
         settings.Add(_layout);
 
-        _rooms = DebugUi.Card(scroll, "Ir a una sala");
-        _rooms.Add(DebugUi.Row(JumpButton("Sala vacía de pruebas", RoomChoice.Vacia, "Sin oleadas: para probar enemigos e items", "primary")));
+        _rooms = DebugUi.Card(scroll, "Jump to room");
+        _rooms.Add(DebugUi.Row(JumpButton("Empty test room", RoomChoice.Empty, "No waves: ideal for testing enemies and items", "primary")));
         _rooms.Add(DebugUi.Row(
-            JumpButton("Combate", RoomChoice.Combate),
-            JumpButton("Élite", RoomChoice.Elite),
-            JumpButton("Jefe", RoomChoice.Jefe, "En la última escena del acto es el jefe final"),
-            JumpButton("Tienda", RoomChoice.Tienda),
-            JumpButton("Vida", RoomChoice.Vida),
-            JumpButton("Tesoro", RoomChoice.Tesoro)));
+            JumpButton("Combat", RoomChoice.Combat),
+            JumpButton("Elite", RoomChoice.Elite),
+            JumpButton("Boss", RoomChoice.Boss, "On the last scene of an act, loads the final boss"),
+            JumpButton("Shop", RoomChoice.Shop),
+            JumpButton("Health", RoomChoice.Health),
+            JumpButton("Treasure", RoomChoice.Treasure)));
         _rooms.Add(DebugUi.Row(
-            JumpButton("Misterio", RoomChoice.Misterio, "Sale al azar, como en el mapa"),
-            JumpButton("Descanso", RoomChoice.Descanso),
-            JumpButton("Trato", RoomChoice.Trato),
-            JumpButton("Historia", RoomChoice.Historia)));
+            JumpButton("Mystery", RoomChoice.Mystery, "Picks randomly, just like the map"),
+            JumpButton("Rest", RoomChoice.Rest),
+            JumpButton("Deal", RoomChoice.Deal),
+            JumpButton("Narrative", RoomChoice.Narrative)));
 
-        _tools = DebugUi.Card(scroll, "Sala actual");
+        _tools = DebugUi.Card(scroll, "Current room");
         _tools.Add(DebugUi.Row(
-            DebugUi.Button("Matar la oleada", () => RoomJumper.KillWave(), "Los enemigos de prueba se quedan"),
-            DebugUi.Button("Volver al mapa", RoomJumper.BackToMap)));
+            DebugUi.Button("Kill wave", () => RoomJumper.KillWave(), "Test enemies remain"),
+            DebugUi.Button("Back to map", RoomJumper.BackToMap)));
     }
 
     protected override string Refresh()
@@ -69,9 +69,9 @@ public class RoomsWindow : DebugWindow
         _tools.SetEnabled(RoomJumper.CanJump);
         ListLayouts();
 
-        if (!IsPlaying) return "Dale a \"Jugar desde el mapa\" para poder saltar de sala.";
-        if (SceneController.Instance == null) return "Esta escena no tiene mapa. Para el juego y dale a \"Jugar desde el mapa\".";
-        return Player.IsPaused ? "Cierra la tienda o el menú de pausa para cambiar de sala." : null;
+        if (!IsPlaying) return "Click \"Play from map\" to jump between rooms.";
+        if (SceneController.Instance == null) return "This scene has no map. Stop Play Mode and click \"Play from map\".";
+        return Player.IsPaused ? "Close the shop or pause menu to switch rooms." : null;
     }
 
     private Button JumpButton(string text, RoomChoice choice, string hint = null, string style = null) =>

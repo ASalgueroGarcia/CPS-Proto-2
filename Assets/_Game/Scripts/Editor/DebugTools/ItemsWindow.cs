@@ -39,8 +39,8 @@ public class ItemsWindow : DebugWindow
 
     protected override void Build(VisualElement body)
     {
-        var search = new TextField { value = _search, tooltip = "Busca por nombre o por efecto" };
-        search.textEdition.placeholder = "Buscar...";
+        var search = new TextField { value = _search, tooltip = "Search by name or effect" };
+        search.textEdition.placeholder = "Search...";
         search.AddToClassList("grow");
         search.RegisterValueChangedCallback(change =>
         {
@@ -50,7 +50,7 @@ public class ItemsWindow : DebugWindow
         _count = DebugUi.Text(string.Empty);
         body.Add(DebugUi.Row(search, _count));
 
-        var options = new List<(int, string, string)> { (AllFamilies, "Todos", null) };
+        var options = new List<(int, string, string)> { (AllFamilies, "All", null) };
         foreach (ItemFamily family in Enum.GetValues(typeof(ItemFamily))) options.Add(((int)family, family.ToString(), null));
         _families = new ChoiceBar<int>(family =>
         {
@@ -60,8 +60,8 @@ public class ItemsWindow : DebugWindow
         body.Add(_families);
 
         _bulk = DebugUi.Row(
-            DebugUi.Button("Activar los que se ven", () => SetVisible(true)),
-            DebugUi.Button("Quitar los que se ven", () => SetVisible(false)));
+            DebugUi.Button("Enable visible", () => SetVisible(true)),
+            DebugUi.Button("Disable visible", () => SetVisible(false)));
         body.Add(_bulk);
 
         _list = new ScrollView();
@@ -71,7 +71,7 @@ public class ItemsWindow : DebugWindow
         _list.style.minHeight = 120;
         body.Add(_list);
 
-        BuildStats(DebugUi.Card(body, "Stats: base y ahora"));
+        BuildStats(DebugUi.Card(body, "Stats: base vs current"));
         BuildBuilds(DebugUi.Card(body, "Builds"));
         FillList();
     }
@@ -87,15 +87,15 @@ public class ItemsWindow : DebugWindow
             row.Show(on, CanChange);
         }
 
-        _count.Set($"{owned}/{_rows.Count} activos");
+        _count.Set($"{owned}/{_rows.Count} active");
         _bulk.SetEnabled(CanChange);
         _saveBuild.SetEnabled(owned > 0);
         _builds.SetEnabled(CanChange);
         foreach (StatRow row in _stats) row.Refresh();
 
-        if (!IsPlaying) return "Dale a Play y entra en una sala para activar items.";
-        if (stats == null) return "Todavía no hay jugador en la partida.";
-        return CanChange ? null : "Los items solo se pueden cambiar dentro de una sala.";
+        if (!IsPlaying) return "Enter Play Mode and load a room to toggle items.";
+        if (stats == null) return "No player in the scene yet.";
+        return CanChange ? null : "Items can only be toggled inside a room.";
     }
 
     // ---- list -------------------------------------------------------------------------------
@@ -206,19 +206,19 @@ public class ItemsWindow : DebugWindow
             card.Add(row);
         }
 
-        Add("Velocidad", "0.##", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.Speed), p.speed));
-        Add("Daño del combo", "0.#", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.NormalDamage), p.WeaponBaseDamage * w.NormalDamageMultiplier));
-        Add("Prob. de crítico", "0.#%", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.CritChance), p.BaseCritChance * w.CritChanceMultiplier));
-        Add("Espera entre golpes", "0.## s", (s, p, w) => (w.Data.attackCooldown, w.Data.attackCooldown * w.NormalCooldownMultiplier));
-        Add("Daño del especial", "0.#", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.NormalDamage) * 2f, p.WeaponBaseDamage * 2f * w.SpecialDamageMultiplier));
-        Add("Alcance del especial", "0.## m", (s, p, w) => (w.Data.specialRange, w.Data.specialRange * w.SpecialRangeMultiplier));
-        Add("Espera del especial", "0.# s", (s, p, w) => (w.Data.specialCooldown, w.Data.specialCooldown * w.SpecialCooldownMultiplier));
-        Add("Distancia del dash", "0.## m", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.DashSpeed) * p.dashDuration, p.dashSpeed * p.dashDuration * p.Dash.DistanceMultiplier));
-        Add("Espera del dash", "0.## s", (s, p, w) => (0f, p.Dash.Cooldown));
-        Add("Daño del dash", "0.#", (s, p, w) => (0f, p.Dash.Damage));
-        Add("Vida máxima", "0", (s, p, w) => (p.Data.maxHealth, p.playerHealth.maxHealth));
-        Add("Vida de enemigos", "0%", (s, p, w) => (1f, EnemyHealthModifier.m));
-        Add("Daño de enemigos", "0%", (s, p, w) => (1f, EnemyDamageModifier.m));
+        Add("Speed", "0.##", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.Speed), p.speed));
+        Add("Combo damage", "0.#", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.NormalDamage), p.WeaponBaseDamage * w.NormalDamageMultiplier));
+        Add("Crit chance", "0.#%", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.CritChance), p.BaseCritChance * w.CritChanceMultiplier));
+        Add("Attack cooldown", "0.## s", (s, p, w) => (w.Data.attackCooldown, w.Data.attackCooldown * w.NormalCooldownMultiplier));
+        Add("Special damage", "0.#", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.NormalDamage) * 2f, p.WeaponBaseDamage * 2f * w.SpecialDamageMultiplier));
+        Add("Special range", "0.## m", (s, p, w) => (w.Data.specialRange, w.Data.specialRange * w.SpecialRangeMultiplier));
+        Add("Special cooldown", "0.# s", (s, p, w) => (w.Data.specialCooldown, w.Data.specialCooldown * w.SpecialCooldownMultiplier));
+        Add("Dash distance", "0.## m", (s, p, w) => (s.GetBaseStat(PlayerBaseStat.DashSpeed) * p.dashDuration, p.dashSpeed * p.dashDuration * p.Dash.DistanceMultiplier));
+        Add("Dash cooldown", "0.## s", (s, p, w) => (0f, p.Dash.Cooldown));
+        Add("Dash damage", "0.#", (s, p, w) => (0f, p.Dash.Damage));
+        Add("Max health", "0", (s, p, w) => (p.Data.maxHealth, p.playerHealth.maxHealth));
+        Add("Enemy health", "0%", (s, p, w) => (1f, EnemyHealthModifier.m));
+        Add("Enemy damage", "0%", (s, p, w) => (1f, EnemyDamageModifier.m));
     }
 
     private class StatRow : VisualElement
@@ -255,16 +255,16 @@ public class ItemsWindow : DebugWindow
 
     private void BuildBuilds(VisualElement card)
     {
-        var buildName = new TextField { tooltip = "Nombre de la build" };
-        buildName.textEdition.placeholder = "Nombre...";
+        var buildName = new TextField { tooltip = "Build name" };
+        buildName.textEdition.placeholder = "Name...";
         buildName.AddToClassList("grow");
 
-        _saveBuild = DebugUi.Button("Guardar lo activo", () =>
+        _saveBuild = DebugUi.Button("Save active", () =>
         {
             if (string.IsNullOrWhiteSpace(buildName.value) || Stats == null) return;
             ItemBuildStore.instance.Put(buildName.value.Trim(), Stats.InventoryItems);
             FillBuilds();
-        }, "Guarda los items activos con ese nombre, solo en tu ordenador");
+        }, "Save active items under this name locally");
 
         _builds = DebugUi.Row();
         card.Add(DebugUi.Row(buildName, _saveBuild));
@@ -277,16 +277,16 @@ public class ItemsWindow : DebugWindow
         _builds.Clear();
         foreach (ItemBuildStore.ItemBuild build in ItemBuildStore.instance.builds)
         {
-            _builds.Add(DebugUi.Button($"{build.name} ({build.itemGuids.Count})", () => LoadBuild(build), "Deja activos solo estos items"));
-            _builds.Add(DebugUi.Button("Borrar", () =>
+            _builds.Add(DebugUi.Button($"{build.name} ({build.itemGuids.Count})", () => LoadBuild(build), "Enable only these items"));
+            _builds.Add(DebugUi.Button("Delete", () =>
             {
                 ItemBuildStore.instance.Delete(build);
                 FillBuilds();
-            }, $"Borra la build {build.name}"));
+            }, $"Delete build {build.name}"));
         }
 
         if (_builds.childCount == 0)
-            _builds.Add(DebugUi.Text("Activa items, ponles nombre y guárdalos para repetir la prueba.", "muted"));
+            _builds.Add(DebugUi.Text("Enable items, name them, and save to repeat this setup.", "muted"));
     }
 
     private void LoadBuild(ItemBuildStore.ItemBuild build)

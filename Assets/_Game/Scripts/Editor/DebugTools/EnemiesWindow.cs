@@ -37,10 +37,10 @@ public class EnemiesWindow : DebugWindow
     private Enemy _attacksOf;
     private EnemyTuningPanel _tuning;
 
-    protected override string Heading => "Enemigos";
+    protected override string Heading => "Enemies";
 
-    [MenuItem("Tools/Debug/Enemigos")]
-    private static void Open() => OpenWindow<EnemiesWindow>("Enemigos");
+    [MenuItem("Tools/Debug/Enemies")]
+    private static void Open() => OpenWindow<EnemiesWindow>("Enemies");
 
     protected override void Build(VisualElement body)
     {
@@ -48,11 +48,11 @@ public class EnemiesWindow : DebugWindow
         scroll.AddToClassList("grow");
         body.Add(scroll);
 
-        BuildSpawn(DebugUi.Card(scroll, "Crear"));
-        BuildBehaviour(DebugUi.Card(scroll, "Comportamiento"));
-        BuildList(DebugUi.Card(scroll, "Enemigos en la sala"));
+        BuildSpawn(DebugUi.Card(scroll, "Spawn"));
+        BuildBehaviour(DebugUi.Card(scroll, "Behaviour"));
+        BuildList(DebugUi.Card(scroll, "Enemies in room"));
         _tuning = new EnemyTuningPanel(Respawn);
-        DebugUi.Card(scroll, "Números").Add(_tuning);
+        DebugUi.Card(scroll, "Tuning").Add(_tuning);
     }
 
     protected override string Refresh()
@@ -73,8 +73,8 @@ public class EnemiesWindow : DebugWindow
         _tuning.Show(_focused, PrefabOf(_focused));
         _tuning.Refresh();
 
-        if (!IsPlaying) return "Dale a Play y entra en una sala. La más cómoda es la sala vacía de Tools/Debug/Salas.";
-        if (player == null) return "No hay jugador: entra en una sala.";
+        if (!IsPlaying) return "Enter Play Mode and load a room. The easiest is the empty test room in Tools/Debug/Rooms.";
+        if (player == null) return "No player found: enter a room.";
         return _problem;
     }
 
@@ -97,16 +97,16 @@ public class EnemiesWindow : DebugWindow
         if (_prefab == null && _cards.Count > 0) _prefab = _cards[0].prefab;
         card.Add(cards);
 
-        var count = new SliderInt("Cuántos", 1, 10) { value = _count, showInputField = true };
+        var count = new SliderInt("Count", 1, 10) { value = _count, showInputField = true };
         count.RegisterValueChangedCallback(change => _count = change.newValue);
-        var distance = new Slider("A cuántos metros", 2f, 15f) { value = _distance, showInputField = true };
+        var distance = new Slider("Distance (m)", 2f, 15f) { value = _distance, showInputField = true };
         distance.RegisterValueChangedCallback(change => _distance = change.newValue);
         card.Add(count);
         card.Add(distance);
 
         _spawn = DebugUi.Row(
-            DebugUi.Button("Crear delante de mí", SpawnPicked, "No cuentan para la sala y no sueltan nada", "primary"),
-            DebugUi.Button("Quitar los de prueba", () =>
+            DebugUi.Button("Spawn in front", SpawnPicked, "Does not count for room clear and drops no loot", "primary"),
+            DebugUi.Button("Clear test enemies", () =>
             {
                 if (EnemyDebugGroup.Current != null) EnemyDebugGroup.Current.Clear();
             }));
@@ -143,7 +143,7 @@ public class EnemiesWindow : DebugWindow
             _focused = control.Enemy;
         }
 
-        _problem = made == _count ? null : $"Solo cabían {made} de {_count}: no hay suelo ahí delante. Gira o acércalos.";
+        _problem = made == _count ? null : $"Only {made} of {_count} fit: no floor ahead. Turn around or move them closer.";
     }
 
     private void Respawn(Enemy enemy)
@@ -172,18 +172,18 @@ public class EnemiesWindow : DebugWindow
     private void BuildBehaviour(VisualElement card)
     {
         _modes = new ChoiceBar<EnemyDebugMode>(mode => _mode = mode,
-            (EnemyDebugMode.Statue, "Estatua", "Ni se mueve ni ataca. Recibe golpes y empujones"),
-            (EnemyDebugMode.Anchored, "Anclado", "Ataca desde su sitio y vuelve a él"),
-            (EnemyDebugMode.Normal, "Normal", "Como en el juego"));
+            (EnemyDebugMode.Statue, "Statue", "Neither moves nor attacks. Still takes hits and knockback"),
+            (EnemyDebugMode.Anchored, "Anchored", "Attacks from its spot and returns to it"),
+            (EnemyDebugMode.Normal, "Normal", "Default game behaviour"));
         _scopes = new ChoiceBar<bool>(whole => _wholeRoom = whole,
-            (false, "Solo los de prueba", null),
-            (true, "Todos los de la sala", null));
+            (false, "Test enemies only", null),
+            (true, "All in room", null));
 
         card.Add(_modes);
         card.Add(_scopes);
         card.Add(DebugUi.Row(
-            DebugUi.Toggle("Inmortales", _immortal, on => _immortal = on, "Al quedarse sin vida la recuperan toda"),
-            DebugUi.Toggle("Ver rangos", _ranges, on => _ranges = on, "Dorado: te detecta. Rojo: ataca. Crema: deja de perseguirte")));
+            DebugUi.Toggle("Immortal", _immortal, on => _immortal = on, "Refills full HP upon reaching zero"),
+            DebugUi.Toggle("Show ranges", _ranges, on => _ranges = on, "Gold: detection. Red: attack. Cream: chase leash")));
     }
 
     private void ApplyBehaviour(EnemyDebugControl control)
@@ -199,7 +199,7 @@ public class EnemiesWindow : DebugWindow
 
     private void BuildList(VisualElement card)
     {
-        _empty = DebugUi.Text("No hay ninguno todavía.", "muted");
+        _empty = DebugUi.Text("No enemies yet.", "muted");
         card.Add(_empty);
         _list = new ScrollView();
         _list.AddToClassList("enemy-list");
@@ -207,10 +207,10 @@ public class EnemiesWindow : DebugWindow
         _rows.Clear();
 
         _actions = DebugUi.Row(
-            DebugUi.Button("Curar", () => _focused.Health.ResetHealth()),
-            DebugUi.Button("Matar", () => _focused.Health.Kill()),
-            DebugUi.Button("Medidor a cero", () => EnemyDebugControl.For(_focused).Meter.Reset()),
-            DebugUi.Button("Ver en la escena", () => Selection.activeGameObject = _focused.gameObject));
+            DebugUi.Button("Heal", () => _focused.Health.ResetHealth()),
+            DebugUi.Button("Kill", () => _focused.Health.Kill()),
+            DebugUi.Button("Reset meter", () => EnemyDebugControl.For(_focused).Meter.Reset()),
+            DebugUi.Button("Select in scene", () => Selection.activeGameObject = _focused.gameObject));
         card.Add(_actions);
         _attacks = DebugUi.Row();
         card.Add(_attacks);
@@ -223,19 +223,19 @@ public class EnemiesWindow : DebugWindow
         _attacks.Clear();
         if (_focused == null)
         {
-            _attacks.Add(DebugUi.Text("Elige uno para lanzar sus ataques.", "muted"));
+            _attacks.Add(DebugUi.Text("Select an enemy to trigger its attacks.", "muted"));
             return;
         }
 
         EnemyDebugControl control = EnemyDebugControl.For(_focused);
-        _attacks.Add(DebugUi.Text("Atacar ya:"));
+        _attacks.Add(DebugUi.Text("Trigger attack:"));
         for (int i = 0; i < control.AttackNames.Length; i++)
         {
             int index = i;
             _attacks.Add(DebugUi.Button(control.AttackNames[i], () =>
             {
                 if (control != null) control.StartAttack(index);
-            }, "Con su aviso normal. Una estatua lo hace una vez y se vuelve a parar"));
+            }, "Uses its normal telegraph. A statue performs it once and freezes again"));
         }
     }
 
@@ -286,7 +286,7 @@ public class EnemiesWindow : DebugWindow
             _health.AddToClassList("enemy-hp");
             Add(_health);
             Add(_state);
-            _damage.tooltip = "Último golpe, total y daño por segundo de la última ráfaga";
+            _damage.tooltip = "Last hit, total damage, and DPS of the latest burst";
             Add(_damage);
             RegisterCallback<ClickEvent>(_ => onPick());
         }
@@ -300,19 +300,19 @@ public class EnemiesWindow : DebugWindow
             _state.Set(StateOf(Enemy, Control));
 
             EnemyDamageMeter meter = Control.Meter;
-            _damage.Set(meter.Hits == 0 ? "sin golpes" : $"{meter.LastHit:0.#} · total {meter.Total:0.#} · {meter.DamagePerSecond:0.#}/s");
+            _damage.Set(meter.Hits == 0 ? "no hits" : $"{meter.LastHit:0.#} · total {meter.Total:0.#} · {meter.DamagePerSecond:0.#}/s");
         }
 
         private static string StateOf(Enemy enemy, EnemyDebugControl control)
         {
-            if (control.IsAttacking) return "Atacando";
-            if (!enemy.enabled) return "Quieto";
+            if (control.IsAttacking) return "Attacking";
+            if (!enemy.enabled) return "Frozen";
             switch (enemy.currentState)
             {
-                case Enemy.EnemyState.Patrol: return "Patrulla";
-                case Enemy.EnemyState.Alert: return "Alerta";
-                case Enemy.EnemyState.Attack: return "Persigue";
-                default: return "Espera";
+                case Enemy.EnemyState.Patrol: return "Patrol";
+                case Enemy.EnemyState.Alert: return "Alert";
+                case Enemy.EnemyState.Attack: return "Chasing";
+                default: return "Idle";
             }
         }
     }
