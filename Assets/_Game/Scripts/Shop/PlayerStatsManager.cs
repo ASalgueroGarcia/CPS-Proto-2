@@ -1,6 +1,9 @@
 using UnityEngine;
 using System.Collections.Generic;
 
+/// <summary>The stats the items build on, which the designers tune in the player's assets.</summary>
+public enum PlayerBaseStat { Speed, DashSpeed, NormalDamage, CritChance }
+
 // PLAYER MANAGER FOR THE STATS OF THE PLAYER W THE ITEMS TOO.
 public class PlayerStatsManager : MonoBehaviour
 {
@@ -346,6 +349,74 @@ public class PlayerStatsManager : MonoBehaviour
         baseCritChance = currentCritChance;
         baseSpeed = currentSpeed;
         baseDashSpeed = currentDashSpeed;
+    }
+
+    // TUNING IN PLAY MODE (Tools/Debug/Jugador): the assets are edited, the run keeps its items.
+
+    public float GetBaseStat(PlayerBaseStat stat)
+    {
+        switch (stat)
+        {
+            case PlayerBaseStat.Speed: return baseSpeed;
+            case PlayerBaseStat.DashSpeed: return baseDashSpeed;
+            case PlayerBaseStat.NormalDamage: return baseNormalDamage;
+            default: return baseCritChance;
+        }
+    }
+
+    /// <summary>
+    /// Moves a base stat and keeps what the run added on top. Works between rooms too: the next
+    /// player gets it. False when no player was captured yet, so there is no base to move.
+    /// </summary>
+    public bool SetBaseStat(PlayerBaseStat stat, float value)
+    {
+        if (!_hasStats) return false;
+
+        switch (stat)
+        {
+            case PlayerBaseStat.Speed:
+                // The speed items are percentages, so the bonus scales with the base.
+                currentSpeed = Mathf.Approximately(baseSpeed, 0f) ? value : currentSpeed * (value / baseSpeed);
+                baseSpeed = value;
+                if (playerController != null) playerController.speed = currentSpeed;
+                break;
+            case PlayerBaseStat.DashSpeed:
+                currentDashSpeed += value - baseDashSpeed;
+                baseDashSpeed = value;
+                if (playerController != null) playerController.dashSpeed = currentDashSpeed;
+                break;
+            case PlayerBaseStat.NormalDamage:
+                currentNormalDamage += value - baseNormalDamage;
+                baseNormalDamage = value;
+                if (playerController != null) playerController.WeaponBaseDamage = currentNormalDamage;
+                break;
+            case PlayerBaseStat.CritChance:
+                currentCritChance += value - baseCritChance;
+                baseCritChance = value;
+                if (playerController != null) playerController.BaseCritChance = currentCritChance;
+                break;
+        }
+        return true;
+    }
+
+    /// <summary>Moves the max HP by an amount, with or without a player alive. New HP comes filled; HP taken away never kills.</summary>
+    public bool ShiftMaxHealth(float amount)
+    {
+        if (!_hasStats) return false;
+
+        float max = Mathf.Max(1f, maxHealth + amount);
+        float current = Mathf.Clamp(currentHealth + Mathf.Max(0f, amount), 1f, max);
+        if (healthPlayer != null)
+        {
+            healthPlayer.maxHealth = max;
+            healthPlayer.currentHealth = current;
+        }
+        else
+        {
+            maxHealth = max;
+            currentHealth = current;
+        }
+        return true;
     }
 
     // DEBUG / TAKING ITEMS AWAY.

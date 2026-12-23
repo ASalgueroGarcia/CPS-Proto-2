@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class MapBehaviour : MonoBehaviour
+public partial class MapBehaviour : MonoBehaviour
 {
     [Header("Layout")]
     [SerializeField] private RectTransform nodeArea;

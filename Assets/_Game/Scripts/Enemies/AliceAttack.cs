@@ -8,7 +8,7 @@ using UnityEngine.AI;
 /// Bridges <see cref="AliceStateMachine"/> with <see cref="Enemy"/>, <see cref="Health"/>,
 /// <see cref="NavMeshAgent"/>, <see cref="IEnemySpawner"/>, and <see cref="AliceVisualTelegraphs"/>.
 /// </summary>
-public sealed class AliceAttack : MonoBehaviour,
+public sealed partial class AliceAttack : MonoBehaviour,
     IEnemyAttackStrategy,
     IEnemyAttackStateExitHandler,
     IEnemySpawner,
