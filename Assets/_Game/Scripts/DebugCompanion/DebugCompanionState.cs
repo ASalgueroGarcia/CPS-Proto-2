@@ -44,9 +44,18 @@ public sealed class DebugCompanionState
     private readonly Dictionary<string, string> _playerOverrides = new Dictionary<string, string>();
     private readonly Dictionary<string, byte[]> _iconCache = new Dictionary<string, byte[]>();
 
+    private string _lanUrl = string.Empty;
+    private string _pin = string.Empty;
+
     public DebugCompanionState(DebugCompanionTime time)
     {
         _time = time;
+    }
+
+    public void SetConnectionInfo(string lanUrl, string pin)
+    {
+        _lanUrl = lanUrl ?? string.Empty;
+        _pin = pin ?? string.Empty;
     }
 
     public DebugCompanionCatalog Catalog
@@ -118,6 +127,8 @@ public sealed class DebugCompanionState
         var snapshot = new StateDto
         {
             sceneName = SceneManager.GetActiveScene().name,
+            lanUrl = _lanUrl,
+            pin = _pin,
             hasPlayer = player != null,
             hasMap = hasMap,
             isGamePaused = Player.IsPaused,
@@ -1091,6 +1102,8 @@ public sealed class DebugCompanionState
     private class StateDto
     {
         public string sceneName;
+        public string lanUrl;
+        public string pin;
         public bool hasPlayer;
         public bool hasMap;
         public bool isGamePaused;

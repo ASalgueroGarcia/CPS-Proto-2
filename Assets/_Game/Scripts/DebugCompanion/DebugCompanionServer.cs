@@ -1,8 +1,12 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,25 +14,46 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Local HTTP server for Development Builds (and optional Editor testing) exposing the external
-/// browser companion panel on http://127.0.0.1:7777/. All Unity API calls run on the main thread.
+/// Local + LAN HTTP server for Development Builds (and optional Editor testing) exposing the
+/// external browser companion panel. Uses <see cref="TcpListener"/> on <see cref="IPAddress.Any"/>
+/// so phones/tablets on the same Wi-Fi can connect without requiring Windows administrator rights.
+/// Loopback requests (same device) need no PIN; remote devices must provide the session 6-digit PIN.
+/// Pressing F12 opens the panel and displays a 10-second top banner in-game with the LAN URL and PIN.
 /// </summary>
 public sealed class DebugCompanionServer : MonoBehaviour
 {
     public const int DefaultPort = 7777;
+    public const float BannerDurationSeconds = 10f;
     private const int PortScanCount = 10;
+    private const int MaxHeaderBytes = 16 * 1024;
+    private const int MaxBodyBytes = 1024 * 1024;
 
     private readonly ConcurrentQueue<Action> _mainThread = new ConcurrentQueue<Action>();
-    private HttpListener _listener;
+    private TcpListener _listener;
     private Thread _worker;
     private volatile bool _running;
+
+    private float _bannerUntil = -1f;
+    private string _bannerText = string.Empty;
+    private GUIStyle _bannerTitleStyle;
+    private GUIStyle _bannerSubStyle;
+    private Texture2D _redTex;
+    private Texture2D _goldTex;
 
     public static DebugCompanionServer Instance { get; private set; }
     public DebugCompanionTime TimeControl { get; private set; }
     public DebugCompanionState State { get; private set; }
     public int Port { get; private set; }
+    public string Pin { get; private set; } = string.Empty;
+    public string LanIp { get; private set; } = string.Empty;
     public string Url => Port > 0 ? $"http://127.0.0.1:{Port}/" : string.Empty;
-    public bool IsRunning => _running && _listener != null && _listener.IsListening;
+    public string LanUrl => Port > 0 && !string.IsNullOrEmpty(LanIp) ? $"http://{LanIp}:{Port}/" : Url;
+    public bool IsRunning => _running && _listener != null;
+    public bool IsBannerVisible => _bannerUntil > Time.realtimeSinceStartup;
+    public string BannerText => _bannerText;
+
+    /// <summary>Test hook: treats loopback requests as remote so PlayMode tests can verify PIN rejection.</summary>
+    public bool RequirePinEvenForLocal { get; set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoStartInDevelopmentBuild()
@@ -62,6 +87,37 @@ public sealed class DebugCompanionServer : MonoBehaviour
         Instance = null;
     }
 
+    /// <summary>Opens the panel in the local browser and shows the 10-second top banner with LAN URL and PIN.</summary>
+    public void OpenPanelAndShowBanner(bool openBrowser = true)
+    {
+        if (!IsRunning) BindAndListen(DefaultPort);
+        if (!IsRunning) return;
+
+        ShowBanner(BannerDurationSeconds);
+        if (openBrowser) Application.OpenURL(Url);
+    }
+
+    public void ShowBanner(float seconds = BannerDurationSeconds)
+    {
+        _bannerText = $"Debug Web Panel opened  |  LAN: {LanUrl}  |  PIN: {Pin}";
+        _bannerUntil = Time.realtimeSinceStartup + Mathf.Max(0.1f, seconds);
+    }
+
+    public static bool IsAuthorized(bool isLocal, string providedPin, string expectedPin)
+    {
+        if (isLocal) return true;
+        if (string.IsNullOrEmpty(expectedPin) || string.IsNullOrEmpty(providedPin)) return false;
+        return string.Equals(providedPin.Trim(), expectedPin, StringComparison.Ordinal);
+    }
+
+    public static string GeneratePin()
+    {
+        byte[] bytes = new byte[4];
+        using (RandomNumberGenerator rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
+        int value = (int)(BitConverter.ToUInt32(bytes, 0) % 9000u) + 1000;
+        return value.ToString();
+    }
+
     private void Awake()
     {
         TimeControl = new DebugCompanionTime();
@@ -73,9 +129,30 @@ public sealed class DebugCompanionServer : MonoBehaviour
         DrainMainThread();
         State.Tick();
 
-        // F12 opens the companion panel in the default browser during a Development Build.
+        // F12 opens the companion panel in the default browser and shows the 10-second banner with the PIN.
         if (IsRunning && Keyboard.current != null && Keyboard.current.f12Key.wasPressedThisFrame)
-            Application.OpenURL(Url);
+            OpenPanelAndShowBanner(true);
+    }
+
+    private void OnGUI()
+    {
+        if (!IsBannerVisible) return;
+        EnsureBannerStyles();
+
+        float width = Mathf.Min(Screen.width - 24f, 680f);
+        float height = 64f;
+        float x = (Screen.width - width) * 0.5f;
+        float y = 12f;
+
+        var outer = new Rect(x, y, width, height);
+        GUI.DrawTexture(outer, _redTex);
+        GUI.DrawTexture(new Rect(x, y + height - 3f, width, 3f), _goldTex);
+        GUI.DrawTexture(new Rect(x, y, width, 2f), _goldTex);
+
+        GUI.Label(new Rect(x + 12f, y + 6f, width - 24f, 24f),
+            "Debug Web Panel opened", _bannerTitleStyle);
+        GUI.Label(new Rect(x + 12f, y + 32f, width - 24f, 24f),
+            $"LAN: {LanUrl}    |    PIN (other devices): {Pin}", _bannerSubStyle);
     }
 
     private void OnApplicationQuit() => Shutdown();
@@ -83,6 +160,8 @@ public sealed class DebugCompanionServer : MonoBehaviour
     private void OnDestroy()
     {
         Shutdown();
+        if (_redTex != null) Destroy(_redTex);
+        if (_goldTex != null) Destroy(_goldTex);
         if (Instance == this) Instance = null;
     }
 
@@ -93,26 +172,28 @@ public sealed class DebugCompanionServer : MonoBehaviour
         for (int offset = 0; offset < PortScanCount; offset++)
         {
             int candidate = preferredPort + offset;
-            var listener = new HttpListener();
-            listener.Prefixes.Add($"http://127.0.0.1:{candidate}/");
+            var listener = new TcpListener(IPAddress.Any, candidate);
             try
             {
                 listener.Start();
                 _listener = listener;
                 Port = candidate;
+                Pin = GeneratePin();
+                LanIp = DetectLanIp();
+                State.SetConnectionInfo(LanUrl, Pin);
                 _running = true;
                 _worker = new Thread(ListenLoop) { IsBackground = true, Name = "DebugCompanionHttp" };
                 _worker.Start();
-                Debug.Log($"[DebugCompanion] External panel ready at {Url} (press F12 to open)");
+                Debug.Log($"[DebugCompanion] Ready at {Url} (LAN: {LanUrl}, PIN: {Pin} — press F12 to open)");
                 return;
             }
-            catch (HttpListenerException)
+            catch (SocketException)
             {
-                try { listener.Close(); } catch { }
+                try { listener.Stop(); } catch { }
             }
         }
 
-        Debug.LogWarning($"[DebugCompanion] Could not bind a local port starting at {preferredPort}.");
+        Debug.LogWarning($"[DebugCompanion] Could not bind a port starting at {preferredPort}.");
     }
 
     private void Shutdown()
@@ -121,7 +202,6 @@ public sealed class DebugCompanionServer : MonoBehaviour
         if (_listener != null)
         {
             try { _listener.Stop(); } catch { }
-            try { _listener.Close(); } catch { }
             _listener = null;
         }
         Port = 0;
@@ -139,66 +219,192 @@ public sealed class DebugCompanionServer : MonoBehaviour
 
     private void ListenLoop()
     {
-        while (_running && _listener != null && _listener.IsListening)
+        while (_running && _listener != null)
         {
-            HttpListenerContext ctx;
-            try { ctx = _listener.GetContext(); }
+            TcpClient client;
+            try { client = _listener.AcceptTcpClient(); }
             catch { break; }
 
-            ThreadPool.QueueUserWorkItem(_ => HandleContext(ctx));
+            ThreadPool.QueueUserWorkItem(_ => HandleClient(client));
         }
     }
 
-    private void HandleContext(HttpListenerContext ctx)
+    private void HandleClient(TcpClient client)
     {
-        try
-        {
-            string path = ctx.Request.Url != null ? ctx.Request.Url.AbsolutePath : "/";
-            string method = ctx.Request.HttpMethod;
-
-            if (method == "GET" && (path == "/" || path == "/index.html"))
-            {
-                WriteBytes(ctx.Response, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(DebugCompanionUi.Html));
-                return;
-            }
-
-            if (method == "GET" && path == "/api/state")
-            {
-                string json = RunOnMainThread(() => State.BuildStateJson());
-                WriteBytes(ctx.Response, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                return;
-            }
-
-            if (method == "GET" && path == "/api/icon")
-            {
-                string itemName = ctx.Request.QueryString["name"];
-                byte[] png = RunOnMainThread(() => State.GetItemIconPng(itemName));
-                if (png == null) WriteBytes(ctx.Response, 404, "text/plain; charset=utf-8", Array.Empty<byte>());
-                else WriteBytes(ctx.Response, 200, "image/png", png);
-                return;
-            }
-
-            if (method == "POST" && path == "/api/action")
-            {
-                string body;
-                using (var reader = new StreamReader(ctx.Request.InputStream, ctx.Request.ContentEncoding ?? Encoding.UTF8))
-                    body = reader.ReadToEnd();
-                string json = RunOnMainThread(() => State.HandleActionJson(body));
-                WriteBytes(ctx.Response, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                return;
-            }
-
-            WriteBytes(ctx.Response, 404, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not found"));
-        }
-        catch (Exception ex)
+        using (client)
         {
             try
             {
-                WriteBytes(ctx.Response, 500, "application/json; charset=utf-8",
-                    Encoding.UTF8.GetBytes("{\"ok\":false,\"error\":\"" + ex.Message.Replace("\"", "'") + "\"}"));
+                client.ReceiveTimeout = 5000;
+                client.SendTimeout = 5000;
+
+                bool isLocal = false;
+                if (client.Client.RemoteEndPoint is IPEndPoint ep)
+                    isLocal = !RequirePinEvenForLocal && IsLoopbackAddress(ep.Address);
+
+                using (NetworkStream stream = client.GetStream())
+                {
+                    if (!TryReadRequest(stream, out string method, out string rawTarget, out Dictionary<string, string> headers, out string body))
+                        return;
+
+                    SplitPathAndQuery(rawTarget, out string path, out Dictionary<string, string> query);
+
+                    if (method == "GET" && (path == "/" || path == "/index.html"))
+                    {
+                        WriteResponse(stream, 200, "OK", "text/html; charset=utf-8", Encoding.UTF8.GetBytes(DebugCompanionUi.Html));
+                        return;
+                    }
+
+                    headers.TryGetValue("x-debug-pin", out string providedPin);
+                    if (string.IsNullOrEmpty(providedPin)) query.TryGetValue("pin", out providedPin);
+
+                    if (!IsAuthorized(isLocal, providedPin, Pin))
+                    {
+                        WriteResponse(stream, 401, "Unauthorized", "application/json; charset=utf-8",
+                            Encoding.UTF8.GetBytes("{\"ok\":false,\"error\":\"pin_required\"}"));
+                        return;
+                    }
+
+                    if (method == "GET" && path == "/api/state")
+                    {
+                        string json = RunOnMainThread(() => State.BuildStateJson());
+                        WriteResponse(stream, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
+                        return;
+                    }
+
+                    if (method == "GET" && path == "/api/icon")
+                    {
+                        query.TryGetValue("name", out string itemName);
+                        byte[] png = RunOnMainThread(() => State.GetItemIconPng(itemName));
+                        if (png == null) WriteResponse(stream, 404, "Not Found", "text/plain; charset=utf-8", Array.Empty<byte>());
+                        else WriteResponse(stream, 200, "OK", "image/png", png);
+                        return;
+                    }
+
+                    if (method == "POST" && path == "/api/action")
+                    {
+                        string json = RunOnMainThread(() => State.HandleActionJson(body));
+                        WriteResponse(stream, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
+                        return;
+                    }
+
+                    WriteResponse(stream, 404, "Not Found", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Not found"));
+                }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                try
+                {
+                    if (client.Connected)
+                    {
+                        WriteResponse(client.GetStream(), 500, "Internal Server Error", "application/json; charset=utf-8",
+                            Encoding.UTF8.GetBytes("{\"ok\":false,\"error\":\"" + ex.Message.Replace("\"", "'") + "\"}"));
+                    }
+                }
+                catch { }
+            }
         }
+    }
+
+    private static bool TryReadRequest(NetworkStream stream, out string method, out string target,
+        out Dictionary<string, string> headers, out string body)
+    {
+        method = target = body = string.Empty;
+        headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        var buffer = new MemoryStream();
+        byte[] chunk = new byte[1024];
+        int headerEnd = -1;
+
+        while (headerEnd < 0 && buffer.Length < MaxHeaderBytes)
+        {
+            int read = stream.Read(chunk, 0, chunk.Length);
+            if (read <= 0) return false;
+            buffer.Write(chunk, 0, read);
+            headerEnd = FindHeaderEnd(buffer.GetBuffer(), (int)buffer.Length);
+        }
+        if (headerEnd < 0) return false;
+
+        string headerText = Encoding.ASCII.GetString(buffer.GetBuffer(), 0, headerEnd);
+        string[] lines = headerText.Split(new[] { "\r\n" }, StringSplitOptions.None);
+        if (lines.Length == 0) return false;
+
+        string[] requestLine = lines[0].Split(' ');
+        if (requestLine.Length < 2) return false;
+        method = requestLine[0].ToUpperInvariant();
+        target = requestLine[1];
+
+        for (int i = 1; i < lines.Length; i++)
+        {
+            int colon = lines[i].IndexOf(':');
+            if (colon <= 0) continue;
+            string name = lines[i].Substring(0, colon).Trim().ToLowerInvariant();
+            string val = lines[i].Substring(colon + 1).Trim();
+            headers[name] = val;
+        }
+
+        int contentLength = 0;
+        if (headers.TryGetValue("content-length", out string lenStr))
+            int.TryParse(lenStr, out contentLength);
+        contentLength = Mathf.Clamp(contentLength, 0, MaxBodyBytes);
+
+        int bodyStart = headerEnd + 4;
+        int alreadyHave = (int)buffer.Length - bodyStart;
+        if (contentLength > 0)
+        {
+            byte[] bodyBytes = new byte[contentLength];
+            int copied = Math.Min(alreadyHave, contentLength);
+            if (copied > 0) Array.Copy(buffer.GetBuffer(), bodyStart, bodyBytes, 0, copied);
+            int offset = copied;
+            while (offset < contentLength)
+            {
+                int read = stream.Read(bodyBytes, offset, contentLength - offset);
+                if (read <= 0) break;
+                offset += read;
+            }
+            body = Encoding.UTF8.GetString(bodyBytes, 0, offset);
+        }
+        return true;
+    }
+
+    private static int FindHeaderEnd(byte[] buf, int length)
+    {
+        for (int i = 0; i <= length - 4; i++)
+        {
+            if (buf[i] == '\r' && buf[i + 1] == '\n' && buf[i + 2] == '\r' && buf[i + 3] == '\n')
+                return i;
+        }
+        return -1;
+    }
+
+    private static void SplitPathAndQuery(string rawTarget, out string path, out Dictionary<string, string> query)
+    {
+        query = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        int q = rawTarget.IndexOf('?');
+        path = q >= 0 ? rawTarget.Substring(0, q) : rawTarget;
+        if (q < 0 || q + 1 >= rawTarget.Length) return;
+
+        foreach (string pair in rawTarget.Substring(q + 1).Split('&'))
+        {
+            if (string.IsNullOrEmpty(pair)) continue;
+            int eq = pair.IndexOf('=');
+            if (eq < 0) query[Uri.UnescapeDataString(pair)] = string.Empty;
+            else query[Uri.UnescapeDataString(pair.Substring(0, eq))] = Uri.UnescapeDataString(pair.Substring(eq + 1).Replace('+', ' '));
+        }
+    }
+
+    private static void WriteResponse(NetworkStream stream, int status, string reason, string contentType, byte[] data)
+    {
+        string header =
+            $"HTTP/1.1 {status} {reason}\r\n" +
+            $"Content-Type: {contentType}\r\n" +
+            $"Content-Length: {data.Length}\r\n" +
+            "Cache-Control: no-store\r\n" +
+            "Connection: close\r\n\r\n";
+        byte[] headerBytes = Encoding.ASCII.GetBytes(header);
+        stream.Write(headerBytes, 0, headerBytes.Length);
+        if (data.Length > 0) stream.Write(data, 0, data.Length);
+        stream.Flush();
     }
 
     private T RunOnMainThread<T>(Func<T> func)
@@ -213,16 +419,62 @@ public sealed class DebugCompanionServer : MonoBehaviour
         return tcs.Task.Result;
     }
 
-    private static void WriteBytes(HttpListenerResponse response, int status, string contentType, byte[] data)
+    private static bool IsLoopbackAddress(IPAddress address)
     {
-        response.StatusCode = status;
-        response.ContentType = contentType;
-        response.Headers["Cache-Control"] = "no-store";
-        response.ContentLength64 = data.Length;
-        using (Stream output = response.OutputStream)
+        if (address == null) return false;
+        if (IPAddress.IsLoopback(address)) return true;
+        return address.IsIPv4MappedToIPv6 && IPAddress.IsLoopback(address.MapToIPv4());
+    }
+
+    private static string DetectLanIp()
+    {
+        try
         {
-            if (data.Length > 0) output.Write(data, 0, data.Length);
+            foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                foreach (UnicastIPAddressInformation addr in ni.GetIPProperties().UnicastAddresses)
+                {
+                    if (addr.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                    string ip = addr.Address.ToString();
+                    if (!ip.StartsWith("169.254.", StringComparison.Ordinal)) return ip;
+                }
+            }
         }
+        catch { }
+        return "127.0.0.1";
+    }
+
+    private void EnsureBannerStyles()
+    {
+        if (_bannerTitleStyle != null) return;
+
+        _redTex = MakeSolid(new Color(0.72f, 0.09f, 0.11f, 0.96f));
+        _goldTex = MakeSolid(new Color(0.78f, 0.61f, 0.27f, 1f));
+        _bannerTitleStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = 16,
+            fontStyle = FontStyle.Bold
+        };
+        _bannerTitleStyle.normal.textColor = new Color(0.94f, 0.89f, 0.78f, 1f);
+
+        _bannerSubStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = 14,
+            fontStyle = FontStyle.Bold
+        };
+        _bannerSubStyle.normal.textColor = new Color(0.98f, 0.89f, 0.62f, 1f);
+    }
+
+    private static Texture2D MakeSolid(Color color)
+    {
+        var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        tex.SetPixel(0, 0, color);
+        tex.Apply();
+        return tex;
     }
 
     private static bool HasFlag(string flag)

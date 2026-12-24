@@ -122,6 +122,54 @@ public class DebugCompanionPlayModeTests
         Assert.AreEqual(0.5f, Time.timeScale, 0.01f);
     }
 
+    [UnityTest]
+    public IEnumerator RemoteDevice_RequiresFourDigitPin_WhileBannerShowsPinForTenSeconds()
+    {
+        Assert.AreEqual(4, _server.Pin.Length);
+
+        // Banner triggers on OpenPanelAndShowBanner with LAN URL + PIN.
+        _server.OpenPanelAndShowBanner(openBrowser: false);
+        Assert.IsTrue(_server.IsBannerVisible);
+        StringAssert.Contains(_server.Pin, _server.BannerText);
+        StringAssert.Contains(_server.LanUrl, _server.BannerText);
+
+        // Simulate a remote device (non-loopback) hitting the server.
+        _server.RequirePinEvenForLocal = true;
+        try
+        {
+            // Root HTML stays reachable so the phone renders the PIN prompt.
+            yield return HttpGet(_server.Url);
+
+            // Missing PIN -> 401
+            using (UnityWebRequest noPin = UnityWebRequest.Get(_server.Url + "api/state"))
+            {
+                yield return noPin.SendWebRequest();
+                Assert.AreEqual(401, noPin.responseCode, "remote request without PIN must be rejected");
+            }
+
+            // Wrong PIN -> 401
+            using (UnityWebRequest wrongPin = UnityWebRequest.Get(_server.Url + "api/state"))
+            {
+                wrongPin.SetRequestHeader("X-Debug-Pin", "0000");
+                yield return wrongPin.SendWebRequest();
+                Assert.AreEqual(401, wrongPin.responseCode, "remote request with wrong PIN must be rejected");
+            }
+
+            // Correct PIN header -> 200
+            using (UnityWebRequest rightPin = UnityWebRequest.Get(_server.Url + "api/state"))
+            {
+                rightPin.SetRequestHeader("X-Debug-Pin", _server.Pin);
+                yield return rightPin.SendWebRequest();
+                Assert.AreEqual(200, rightPin.responseCode, "remote request with valid PIN succeeds");
+                StringAssert.Contains("\"hasMap\":true", rightPin.downloadHandler.text);
+            }
+        }
+        finally
+        {
+            _server.RequirePinEvenForLocal = false;
+        }
+    }
+
     private static IEnumerator HttpGet(string url, System.Action<string> onBody = null)
     {
         using (UnityWebRequest req = UnityWebRequest.Get(url))

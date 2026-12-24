@@ -198,6 +198,22 @@ dialog textarea {
   padding: 7px 12px; border-radius: 4px; font-size: 12.5px; display: none;
 }
 .toast.show { display: block; }
+.pin-overlay {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(58, 42, 30, 0.72);
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.pin-overlay.show { display: flex; }
+.pin-card {
+  background: var(--paper); border: 2px solid var(--gold); border-radius: 6px;
+  padding: 18px; width: 100%; max-width: 340px; text-align: center;
+}
+.pin-card h2 { margin: 0 0 6px; color: var(--maroon); font-size: 20px; }
+.pin-input {
+  width: 150px; text-align: center; font-size: 24px; letter-spacing: 6px;
+  font-weight: 700; margin: 10px 0;
+}
+.pin-err { color: var(--red); font-size: 12px; min-height: 16px; margin-bottom: 6px; }
 </style>
 </head>
 <body>
@@ -419,9 +435,20 @@ dialog textarea {
 </dialog>
 <div id=""toast"" class=""toast""></div>
 
+<div id=""pinOverlay"" class=""pin-overlay"">
+  <div class=""pin-card"">
+    <h2 class=""serif"">Enter 4-digit PIN</h2>
+    <div class=""muted"">Press <strong>F12</strong> in the game on your PC to show the PIN at the top of the screen.</div>
+    <input id=""pinInput"" class=""pin-input"" type=""text"" inputmode=""numeric"" maxlength=""4"" autocomplete=""off"" placeholder=""0000"">
+    <div id=""pinErr"" class=""pin-err""></div>
+    <button id=""btnUnlock"" class=""ui primary"" style=""width:100%"">Unlock</button>
+  </div>
+</div>
+
 <script>
 const FAMILIES = ['All', 'Attack', 'Special', 'Dash', 'Health', 'Enemies', 'Other'];
 const BUILDS_KEY = 'spectracle.debug.builds.v1';
+const PIN_KEY = 'spectracle.debug.pin.v1';
 
 let state = null;
 let activeTab = 'items';
@@ -431,8 +458,43 @@ let lastLayoutsKey = '';
 let lastEnemyFieldsKey = '';
 let lastPlayerAssetsKey = '';
 let busy = false;
+let sessionPin = new URLSearchParams(location.search).get('pin') || sessionStorage.getItem(PIN_KEY) || '';
+let pinLocked = false;
 
 const $ = id => document.getElementById(id);
+
+function authHeaders(extra) {
+  const h = Object.assign({}, extra || {});
+  if (sessionPin) h['X-Debug-Pin'] = sessionPin;
+  return h;
+}
+
+function showPinPrompt(msg) {
+  pinLocked = true;
+  $('pinErr').textContent = msg || '';
+  const ov = $('pinOverlay');
+  if (!ov.classList.contains('show')) {
+    ov.classList.add('show');
+    $('pinInput').focus();
+  }
+}
+
+function hidePinPrompt() {
+  pinLocked = false;
+  $('pinOverlay').classList.remove('show');
+  $('pinErr').textContent = '';
+}
+
+async function submitPin() {
+  const v = $('pinInput').value.trim();
+  if (v.length !== 4) { $('pinErr').textContent = 'Enter the 4-digit PIN.'; return; }
+  sessionPin = v;
+  sessionStorage.setItem(PIN_KEY, v);
+  pinLocked = false;
+  await poll(true);
+}
+$('btnUnlock').onclick = submitPin;
+$('pinInput').onkeydown = e => { if (e.key === 'Enter') submitPin(); };
 
 function showToast(msg) {
   const el = $('toast');
@@ -446,9 +508,10 @@ async function act(payload) {
   try {
     const res = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload)
     });
+    if (res.status === 401) { showPinPrompt('PIN required.'); return null; }
     const data = await res.json();
     if (!data.ok && data.error) showToast('Error: ' + data.error);
     await poll();
@@ -653,7 +716,7 @@ function renderItems() {
     icon.className = 'item-icon';
     if (it.hasIcon) {
       const img = document.createElement('img');
-      img.src = '/api/icon?name=' + encodeURIComponent(it.id);
+      img.src = '/api/icon?name=' + encodeURIComponent(it.id) + (sessionPin ? '&pin=' + encodeURIComponent(sessionPin) : '');
       img.onerror = () => { icon.textContent = it.name.slice(0, 2).toUpperCase(); };
       icon.appendChild(img);
     } else {
@@ -966,7 +1029,10 @@ function syncInput(inp, f) {
 }
 
 function renderAll() {
-  $('sceneTag').textContent = state.sceneName ? 'Scene: ' + state.sceneName : '';
+  const parts = [];
+  if (state.sceneName) parts.push('Scene: ' + state.sceneName);
+  if (state.lanUrl && state.pin) parts.push('LAN: ' + state.lanUrl + ' (PIN ' + state.pin + ')');
+  $('sceneTag').textContent = parts.join('  ·  ');
   $('btnPause').classList.toggle('on', state.paused);
   document.querySelectorAll('.time-bar .spd').forEach(b => {
     b.classList.toggle('on', Math.abs(parseFloat(b.dataset.s) - state.speed) < 0.01);
@@ -978,13 +1044,19 @@ function renderAll() {
   renderRooms();
 }
 
-async function poll() {
-  if (busy) return;
+async function poll(fromPinSubmit) {
+  if (busy || (pinLocked && !fromPinSubmit)) return;
   busy = true;
   try {
-    const res = await fetch('/api/state', { cache: 'no-store' });
+    const res = await fetch('/api/state', { cache: 'no-store', headers: authHeaders() });
+    if (res.status === 401) {
+      setConn(true);
+      showPinPrompt(fromPinSubmit ? 'Incorrect PIN.' : '');
+      return;
+    }
     if (!res.ok) throw new Error();
     state = await res.json();
+    hidePinPrompt();
     setConn(true);
     renderAll();
   } catch {

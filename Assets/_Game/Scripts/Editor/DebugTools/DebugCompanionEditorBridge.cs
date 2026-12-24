@@ -52,7 +52,7 @@ public sealed class DebugCompanionEditorBridge : IPreprocessBuildWithReport, IPo
     private static void StartAndOpen()
     {
         DebugCompanionServer server = DebugCompanionServer.StartServer();
-        if (server != null && server.IsRunning) Application.OpenURL(server.Url);
+        if (server != null && server.IsRunning) server.OpenPanelAndShowBanner(true);
     }
 
     // ---- build hooks ------------------------------------------------------------------------

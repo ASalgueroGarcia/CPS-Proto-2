@@ -49,6 +49,23 @@ public class DebugCompanionTests
     }
 
     [Test]
+    public void Pin_IsFourDigits_AndOnlyRequiredForRemoteDevices()
+    {
+        string pin = DebugCompanionServer.GeneratePin();
+        Assert.AreEqual(4, pin.Length);
+        Assert.IsTrue(int.TryParse(pin, out int n) && n >= 1000 && n <= 9999);
+
+        // Same device (loopback) never requires a PIN.
+        Assert.IsTrue(DebugCompanionServer.IsAuthorized(true, null, pin));
+        Assert.IsTrue(DebugCompanionServer.IsAuthorized(true, "0000", pin));
+
+        // Remote device requires the exact 4-digit PIN.
+        Assert.IsFalse(DebugCompanionServer.IsAuthorized(false, null, pin));
+        Assert.IsFalse(DebugCompanionServer.IsAuthorized(false, "0000", pin));
+        Assert.IsTrue(DebugCompanionServer.IsAuthorized(false, pin, pin));
+    }
+
+    [Test]
     public void WebUiHtml_ContainsAllFourTabsAndPaletteColours()
     {
         string html = DebugCompanionUi.Html;
@@ -59,6 +76,8 @@ public class DebugCompanionTests
         StringAssert.Contains("pane-enemies", html);
         StringAssert.Contains("pane-player", html);
         StringAssert.Contains("pane-rooms", html);
+        StringAssert.Contains("pinOverlay", html);
+        StringAssert.Contains("X-Debug-Pin", html);
         StringAssert.Contains("/api/state", html);
         StringAssert.Contains("/api/action", html);
     }
