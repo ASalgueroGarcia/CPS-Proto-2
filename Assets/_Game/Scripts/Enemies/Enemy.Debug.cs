@@ -1,5 +1,5 @@
-#if UNITY_EDITOR
-/// <summary>Hooks for the enemies debug window (Tools/Debug/Enemies). Editor only.</summary>
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+/// <summary>Hooks for the enemies debug window (Tools/Debug/Enemies) and dev build companion.</summary>
 public partial class Enemy
 {
     public IEnemyAttackStrategy AttackStrategy => attackStrategy;

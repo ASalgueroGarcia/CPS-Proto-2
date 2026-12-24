@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 public partial class CaterpillarAttack : IEnemyAttackList
 {
     private static readonly string[] DebugNames = { "Slam" };

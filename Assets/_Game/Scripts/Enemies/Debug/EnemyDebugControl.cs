@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using Core.Utils;
 using UnityEngine;
 using UnityEngine.AI;

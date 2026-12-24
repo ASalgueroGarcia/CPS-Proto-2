@@ -31,7 +31,8 @@ ones it lists. Nothing ever points up.
 | `Spectracle.Menus` | Core | |
 | `Spectracle.Core` | - | UGUI |
 | `Spectracle.Environment` | - | |
-| `Spectracle.DebugTools` (Editor only) | Map, Waves, Shop, Enemies, Player, Core | |
+| `Spectracle.DebugCompanion` (Editor + Dev Build) | Map, Waves, Shop, Enemies, Player, Core | Input System |
+| `Spectracle.DebugTools` (Editor only) | DebugCompanion, Map, Waves, Shop, Enemies, Player, Core | |
 | `Spectracle.Tests.Editor` | DebugTools, Map, Enemies, Menus, Waves, Core | NUnit, Test Runner, AI Navigation |
 
 Every reference in that table is used: removing any one of them breaks the build.

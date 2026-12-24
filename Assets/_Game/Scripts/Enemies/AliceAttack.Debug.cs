@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 public sealed partial class AliceAttack : IEnemyAttackList
 {
     private static readonly string[] DebugNames = { "Scythe", "Tea Gun", "Ground Slam", "Summon", "Burrow" };

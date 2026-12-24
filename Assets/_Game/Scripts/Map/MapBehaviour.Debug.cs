@@ -1,5 +1,5 @@
-#if UNITY_EDITOR
-/// <summary>Hook for the rooms debug window (Tools/Debug/Rooms). Editor only.</summary>
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+/// <summary>Hook for the rooms debug window (Tools/Debug/Rooms) and dev build companion.</summary>
 public partial class MapBehaviour
 {
     /// <summary>

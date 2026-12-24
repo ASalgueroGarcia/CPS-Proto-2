@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 public enum EnemyDebugMode
 {
     /// <summary>The enemy as it plays in the game.</summary>
