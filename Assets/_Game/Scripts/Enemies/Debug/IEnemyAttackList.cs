@@ -1,6 +1,6 @@
 #if UNITY_EDITOR
 /// <summary>
-/// The attacks of an enemy, for the debug window (Tools/Debug/Enemigos) to start on demand.
+/// The attacks of an enemy, for the debug window (Tools/Debug/Enemies) to start on demand.
 /// Each attack strategy implements it in its own *.Debug.cs file. Editor only.
 /// </summary>
 public interface IEnemyAttackList

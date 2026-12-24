@@ -4,9 +4,6 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-/// <summary>What the rooms window can open: the map's node types, the rooms they hide, and an empty one.</summary>
-public enum RoomChoice { Combat, Elite, Boss, Shop, Health, Treasure, Mystery, Rest, Deal, Narrative, Empty }
-
 /// <summary>Opens any room without playing up to it, planned the same way as the map does.</summary>
 [InitializeOnLoad]
 public static class RoomJumper
