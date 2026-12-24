@@ -3,18 +3,6 @@ using Core.Utils;
 using UnityEngine;
 using UnityEngine.AI;
 
-public enum EnemyDebugMode
-{
-    /// <summary>The enemy as it plays in the game.</summary>
-    Normal,
-
-    /// <summary>It attacks from its spot. Attacks that travel (a charge, a burrow) bring it back afterwards.</summary>
-    Anchored,
-
-    /// <summary>It neither moves nor attacks, but takes hits and knockback.</summary>
-    Statue
-}
-
 /// <summary>
 /// Holds one enemy still for testing (Tools/Debug/Enemies), starts its attacks on demand and
 /// measures the damage it takes. Added in Play Mode only, never saved in a prefab.

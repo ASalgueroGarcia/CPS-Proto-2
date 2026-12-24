@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -59,6 +61,72 @@ public class DebugToolsTests
         Assert.IsNotEmpty(items);
         foreach (PowerUpData item in items)
             Assert.IsTrue(families.Any(family => ItemFamilies.Has(item, family)), $"{item.name} is in no family");
+    }
+
+    [Test]
+    public void ItemBuilds_AreSavedInUserSettings()
+    {
+        string file = Path.GetFullPath("UserSettings/DebugItemBuilds.asset");
+        byte[] originalFile = File.Exists(file) ? File.ReadAllBytes(file) : null;
+        ItemBuildStore store = ItemBuildStore.instance;
+        var originalBuilds = new List<ItemBuildStore.ItemBuild>(store.builds);
+        const string name = "DebugToolsTests build";
+
+        try
+        {
+            PowerUpData item = AssetDatabase.FindAssets("t:" + nameof(PowerUpData))
+                .Select(guid => AssetDatabase.LoadAssetAtPath<PowerUpData>(AssetDatabase.GUIDToAssetPath(guid)))
+                .First(found => found != null);
+
+            store.Put(name, new[] { item });
+            Assert.IsTrue(File.Exists(file), "saved under UserSettings");
+            StringAssert.Contains(name, File.ReadAllText(file));
+
+            ItemBuildStore.ItemBuild saved = store.builds.Single(build => build.name == name);
+            CollectionAssert.AreEqual(new[] { item }, ItemBuildStore.ItemsOf(saved));
+
+            store.Delete(saved);
+            StringAssert.DoesNotContain(name, File.ReadAllText(file), "delete is saved too");
+        }
+        finally
+        {
+            store.builds.Clear();
+            store.builds.AddRange(originalBuilds);
+            if (originalFile != null) File.WriteAllBytes(file, originalFile);
+            else if (File.Exists(file)) File.Delete(file);
+        }
+    }
+
+    // ---- enemies ----------------------------------------------------------------------------
+
+    [Test]
+    public void SavingAnEnemy_WritesTheChangedNumbersToItsPrefab()
+    {
+        const string folder = "Assets/__DebugToolsTestsTmp";
+        const string source = "Assets/_Game/Prefabs/Enemies/Card_Soldier.prefab";
+        string copyPath = folder + "/Card_Soldier.prefab";
+
+        if (AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
+        AssetDatabase.CreateFolder("Assets", "__DebugToolsTestsTmp");
+        try
+        {
+            Assert.IsTrue(AssetDatabase.CopyAsset(source, copyPath), "prefab copied");
+            GameObject copy = AssetDatabase.LoadAssetAtPath<GameObject>(copyPath);
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(copy);
+            Enemy enemy = instance.GetComponent<Enemy>();
+            float before = enemy.Settings.speed;
+
+            enemy.Settings.speed = before + 3f;
+            Assert.Greater(EnemyPrefabSaver.SaveToPrefab(enemy, copy), 0, "the changed field is found");
+
+            GameObject saved = AssetDatabase.LoadAssetAtPath<GameObject>(copyPath);
+            Assert.AreEqual(before + 3f, saved.GetComponent<Enemy>().Settings.speed, 0.001f, "saved on disk");
+            Object.DestroyImmediate(instance);
+        }
+        finally
+        {
+            AssetDatabase.DeleteAsset(folder);
+        }
     }
 
     // ---- player -----------------------------------------------------------------------------
