@@ -1,8 +1,6 @@
 using System.Collections.Generic;
 using static PowerUpData;
 
-public enum ItemFamily { Attack, Special, Dash, Health, Enemies, Other }
-
 /// <summary>Sorts the items by what they change, for the filters of the items window.</summary>
 public static class ItemFamilies
 {

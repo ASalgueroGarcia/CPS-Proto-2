@@ -173,7 +173,9 @@ public class DebugToolsPlayModeTests
         int looks = 0;
         for (float end = Time.time + 6f; Time.time < end;)
         {
-            yield return null;
+            // WaitForFixedUpdate resumes after LateUpdate and before the next Update, so the
+            // check sees the anchor held at the end of the frame, not mid-frame movement.
+            yield return new WaitForFixedUpdate();
             if (control.IsAttacking) continue;
             looks++;
             Assert.Less(Flat(control.transform.position - anchor), 0.6f, "it only leaves its spot to attack");
@@ -285,6 +287,21 @@ public class DebugToolsPlayModeTests
         config.speed = 10f;
         PlayerTuningSync.ApplyChanges();
         Assert.AreEqual(15f, _player.speed, 0.001f);
+    }
+
+    [UnityTest]
+    public IEnumerator EditingTheSpeed_KeepsFlatAndPercentageItems()
+    {
+        yield return null;
+        PlayerConfig config = PlayerTuning.Assets.OfType<PlayerConfig>().Single();
+        PlayerTuningSync.Remember();
+        float baseSpeed = PlayerStatsManager.Instance.GetBaseStat(PlayerBaseStat.Speed);
+        PlayerStatsManager.Instance.MoreSpeed(2f);
+        PlayerStatsManager.Instance.MoreSpeedPercentage(0.5f);
+
+        config.speed = baseSpeed + 5f;
+        PlayerTuningSync.ApplyChanges();
+        Assert.AreEqual((baseSpeed + 7f) * 1.5f, _player.speed, 0.001f, "flat bonus stays flat and the percentage scales with the base");
     }
 
     [UnityTest]
