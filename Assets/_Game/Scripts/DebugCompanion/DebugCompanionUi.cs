@@ -438,7 +438,7 @@ dialog textarea {
 <div id=""pinOverlay"" class=""pin-overlay"">
   <div class=""pin-card"">
     <h2 class=""serif"">Enter 4-digit PIN</h2>
-    <div class=""muted"">Press <strong>F12</strong> in the game on your PC to show the PIN at the top of the screen.</div>
+    <div class=""muted"">Check the top banner in the game on your PC (<strong>F11</strong> toggles banner, <strong>F12</strong> toggles server).</div>
     <input id=""pinInput"" class=""pin-input"" type=""text"" inputmode=""numeric"" maxlength=""4"" autocomplete=""off"" placeholder=""0000"">
     <div id=""pinErr"" class=""pin-err""></div>
     <button id=""btnUnlock"" class=""ui primary"" style=""width:100%"">Unlock</button>

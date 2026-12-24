@@ -17,13 +17,13 @@ using UnityEngine.InputSystem;
 /// Local + LAN HTTP server for Development Builds (and optional Editor testing) exposing the
 /// external browser companion panel. Uses <see cref="TcpListener"/> on <see cref="IPAddress.Any"/>
 /// so phones/tablets on the same Wi-Fi can connect without requiring Windows administrator rights.
-/// Loopback requests (same device) need no PIN; remote devices must provide the session 6-digit PIN.
-/// Pressing F12 opens the panel and displays a 10-second top banner in-game with the LAN URL and PIN.
+/// Loopback requests (same device) need no PIN; remote devices must provide the session 4-digit PIN.
+/// While open, a permanent top banner displays the LAN URL and PIN (F11 hides/shows the banner,
+/// F12 closes or reopens the server).
 /// </summary>
 public sealed class DebugCompanionServer : MonoBehaviour
 {
     public const int DefaultPort = 7777;
-    public const float BannerDurationSeconds = 10f;
     private const int PortScanCount = 10;
     private const int MaxHeaderBytes = 16 * 1024;
     private const int MaxBodyBytes = 1024 * 1024;
@@ -32,8 +32,9 @@ public sealed class DebugCompanionServer : MonoBehaviour
     private TcpListener _listener;
     private Thread _worker;
     private volatile bool _running;
+    private int _preferredPort = DefaultPort;
 
-    private float _bannerUntil = -1f;
+    private bool _bannerVisible;
     private string _bannerText = string.Empty;
     private GUIStyle _bannerTitleStyle;
     private GUIStyle _bannerSubStyle;
@@ -49,7 +50,7 @@ public sealed class DebugCompanionServer : MonoBehaviour
     public string Url => Port > 0 ? $"http://127.0.0.1:{Port}/" : string.Empty;
     public string LanUrl => Port > 0 && !string.IsNullOrEmpty(LanIp) ? $"http://{LanIp}:{Port}/" : Url;
     public bool IsRunning => _running && _listener != null;
-    public bool IsBannerVisible => _bannerUntil > Time.realtimeSinceStartup;
+    public bool IsBannerVisible => IsRunning && _bannerVisible;
     public string BannerText => _bannerText;
 
     /// <summary>Test hook: treats loopback requests as remote so PlayMode tests can verify PIN rejection.</summary>
@@ -87,20 +88,40 @@ public sealed class DebugCompanionServer : MonoBehaviour
         Instance = null;
     }
 
-    /// <summary>Opens the panel in the local browser and shows the 10-second top banner with LAN URL and PIN.</summary>
+    /// <summary>Opens the server (if closed), shows the banner, and opens the local browser.</summary>
     public void OpenPanelAndShowBanner(bool openBrowser = true)
     {
-        if (!IsRunning) BindAndListen(DefaultPort);
+        if (!IsRunning) BindAndListen(_preferredPort);
         if (!IsRunning) return;
 
-        ShowBanner(BannerDurationSeconds);
+        ShowBanner();
         if (openBrowser) Application.OpenURL(Url);
     }
 
-    public void ShowBanner(float seconds = BannerDurationSeconds)
+    /// <summary>F12: closes the server if running, or starts it and opens the browser if stopped.</summary>
+    public void ToggleServer(bool openBrowserOnStart = true)
     {
-        _bannerText = $"Debug Web Panel opened  |  LAN: {LanUrl}  |  PIN: {Pin}";
-        _bannerUntil = Time.realtimeSinceStartup + Mathf.Max(0.1f, seconds);
+        if (IsRunning)
+        {
+            Shutdown();
+            Debug.Log("[DebugCompanion] Server closed (press F12 to reopen).");
+            return;
+        }
+
+        OpenPanelAndShowBanner(openBrowserOnStart);
+    }
+
+    /// <summary>F11: hides or shows the top banner while the server is running.</summary>
+    public void ToggleBanner()
+    {
+        if (!IsRunning) return;
+        _bannerVisible = !_bannerVisible;
+    }
+
+    public void ShowBanner()
+    {
+        _bannerText = $"Debug Web Panel ON  |  LAN: {LanUrl}  |  PIN: {Pin}";
+        _bannerVisible = true;
     }
 
     public static bool IsAuthorized(bool isLocal, string providedPin, string expectedPin)
@@ -127,11 +148,12 @@ public sealed class DebugCompanionServer : MonoBehaviour
     private void Update()
     {
         DrainMainThread();
-        State.Tick();
+        if (IsRunning) State.Tick();
 
-        // F12 opens the companion panel in the default browser and shows the 10-second banner with the PIN.
-        if (IsRunning && Keyboard.current != null && Keyboard.current.f12Key.wasPressedThisFrame)
-            OpenPanelAndShowBanner(true);
+        if (Keyboard.current == null) return;
+        // F12 toggles the server open/closed; F11 hides or shows the top banner.
+        if (Keyboard.current.f12Key.wasPressedThisFrame) ToggleServer(true);
+        else if (IsRunning && Keyboard.current.f11Key.wasPressedThisFrame) ToggleBanner();
     }
 
     private void OnGUI()
@@ -139,7 +161,7 @@ public sealed class DebugCompanionServer : MonoBehaviour
         if (!IsBannerVisible) return;
         EnsureBannerStyles();
 
-        float width = Mathf.Min(Screen.width - 24f, 680f);
+        float width = Mathf.Min(Screen.width - 24f, 700f);
         float height = 64f;
         float x = (Screen.width - width) * 0.5f;
         float y = 12f;
@@ -150,7 +172,7 @@ public sealed class DebugCompanionServer : MonoBehaviour
         GUI.DrawTexture(new Rect(x, y, width, 2f), _goldTex);
 
         GUI.Label(new Rect(x + 12f, y + 6f, width - 24f, 24f),
-            "Debug Web Panel opened", _bannerTitleStyle);
+            "Debug Web Panel ON  (F12: close server  |  F11: hide banner)", _bannerTitleStyle);
         GUI.Label(new Rect(x + 12f, y + 32f, width - 24f, 24f),
             $"LAN: {LanUrl}    |    PIN (other devices): {Pin}", _bannerSubStyle);
     }
@@ -168,6 +190,7 @@ public sealed class DebugCompanionServer : MonoBehaviour
     private void BindAndListen(int preferredPort)
     {
         if (IsRunning) return;
+        _preferredPort = preferredPort;
 
         for (int offset = 0; offset < PortScanCount; offset++)
         {
@@ -182,9 +205,10 @@ public sealed class DebugCompanionServer : MonoBehaviour
                 LanIp = DetectLanIp();
                 State.SetConnectionInfo(LanUrl, Pin);
                 _running = true;
+                ShowBanner();
                 _worker = new Thread(ListenLoop) { IsBackground = true, Name = "DebugCompanionHttp" };
                 _worker.Start();
-                Debug.Log($"[DebugCompanion] Ready at {Url} (LAN: {LanUrl}, PIN: {Pin} — press F12 to open)");
+                Debug.Log($"[DebugCompanion] Ready at {Url} (LAN: {LanUrl}, PIN: {Pin} — F12: toggle server, F11: toggle banner)");
                 return;
             }
             catch (SocketException)
@@ -199,12 +223,14 @@ public sealed class DebugCompanionServer : MonoBehaviour
     private void Shutdown()
     {
         _running = false;
+        _bannerVisible = false;
         if (_listener != null)
         {
             try { _listener.Stop(); } catch { }
             _listener = null;
         }
         Port = 0;
+        Pin = string.Empty;
         State?.ResetSession();
     }
 

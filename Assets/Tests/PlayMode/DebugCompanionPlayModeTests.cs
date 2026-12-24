@@ -123,15 +123,21 @@ public class DebugCompanionPlayModeTests
     }
 
     [UnityTest]
-    public IEnumerator RemoteDevice_RequiresFourDigitPin_WhileBannerShowsPinForTenSeconds()
+    public IEnumerator RemoteDevice_RequiresFourDigitPin_AndBannerAndServerToggleCleanly()
     {
         Assert.AreEqual(4, _server.Pin.Length);
 
-        // Banner triggers on OpenPanelAndShowBanner with LAN URL + PIN.
-        _server.OpenPanelAndShowBanner(openBrowser: false);
+        // Banner is permanently visible as soon as the server is running.
         Assert.IsTrue(_server.IsBannerVisible);
         StringAssert.Contains(_server.Pin, _server.BannerText);
         StringAssert.Contains(_server.LanUrl, _server.BannerText);
+
+        // F11 hides and shows the banner without stopping the server.
+        _server.ToggleBanner();
+        Assert.IsFalse(_server.IsBannerVisible);
+        Assert.IsTrue(_server.IsRunning);
+        _server.ToggleBanner();
+        Assert.IsTrue(_server.IsBannerVisible);
 
         // Simulate a remote device (non-loopback) hitting the server.
         _server.RequirePinEvenForLocal = true;
@@ -168,6 +174,17 @@ public class DebugCompanionPlayModeTests
         {
             _server.RequirePinEvenForLocal = false;
         }
+
+        // F12 closes the server and hides the banner, then reopens cleanly with a new PIN.
+        _server.ToggleServer(openBrowserOnStart: false);
+        Assert.IsFalse(_server.IsRunning);
+        Assert.IsFalse(_server.IsBannerVisible);
+
+        _server.ToggleServer(openBrowserOnStart: false);
+        Assert.IsTrue(_server.IsRunning);
+        Assert.IsTrue(_server.IsBannerVisible);
+        Assert.AreEqual(4, _server.Pin.Length);
+        yield return HttpGet(_server.Url + "api/state");
     }
 
     private static IEnumerator HttpGet(string url, System.Action<string> onBody = null)
