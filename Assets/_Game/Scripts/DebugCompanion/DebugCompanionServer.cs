@@ -38,8 +38,13 @@ public sealed class DebugCompanionServer : MonoBehaviour
     private string _bannerText = string.Empty;
     private GUIStyle _bannerTitleStyle;
     private GUIStyle _bannerSubStyle;
+    private GUIStyle _bannerHintStyle;
+    private GUIStyle _bannerButtonStyle;
     private Texture2D _redTex;
     private Texture2D _goldTex;
+    private Texture2D _maroonTex;
+    private Texture2D _qrTex;
+    private byte[] _qrPng;
 
     public static DebugCompanionServer Instance { get; private set; }
     public DebugCompanionTime TimeControl { get; private set; }
@@ -49,6 +54,8 @@ public sealed class DebugCompanionServer : MonoBehaviour
     public string LanIp { get; private set; } = string.Empty;
     public string Url => Port > 0 ? $"http://127.0.0.1:{Port}/" : string.Empty;
     public string LanUrl => Port > 0 && !string.IsNullOrEmpty(LanIp) ? $"http://{LanIp}:{Port}/" : Url;
+    public string QrUrl => Port > 0 && !string.IsNullOrEmpty(Pin) ? $"{LanUrl}?pin={Pin}" : LanUrl;
+    public Texture2D QrTexture => _qrTex;
     public bool IsRunning => _running && _listener != null;
     public bool IsBannerVisible => IsRunning && _bannerVisible;
     public string BannerText => _bannerText;
@@ -57,27 +64,32 @@ public sealed class DebugCompanionServer : MonoBehaviour
     public bool RequirePinEvenForLocal { get; set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void AutoStartInDevelopmentBuild()
+    private static void InstallListenerInDevelopmentBuild()
     {
 #if !UNITY_EDITOR && DEVELOPMENT_BUILD
         if (HasFlag("-no-debug-web")) return;
-        StartServer(ParsePortArg(DefaultPort));
+        EnsureHost(ParsePortArg(DefaultPort));
 #endif
     }
 
-    public static DebugCompanionServer StartServer(int preferredPort = DefaultPort)
+    /// <summary>Installs the persistent F12 listener without starting the server yet.</summary>
+    public static DebugCompanionServer EnsureHost(int preferredPort = DefaultPort)
     {
-        if (Instance != null && Instance.IsRunning) return Instance;
-
         if (Instance == null)
         {
             var host = new GameObject("~ DebugCompanionServer");
             DontDestroyOnLoad(host);
             Instance = host.AddComponent<DebugCompanionServer>();
         }
-
-        Instance.BindAndListen(preferredPort);
+        Instance._preferredPort = preferredPort;
         return Instance;
+    }
+
+    public static DebugCompanionServer StartServer(int preferredPort = DefaultPort)
+    {
+        DebugCompanionServer host = EnsureHost(preferredPort);
+        if (!host.IsRunning) host.BindAndListen(preferredPort);
+        return host;
     }
 
     public static void StopServer()
@@ -151,8 +163,8 @@ public sealed class DebugCompanionServer : MonoBehaviour
         if (IsRunning) State.Tick();
 
         if (Keyboard.current == null) return;
-        // F12 toggles the server open/closed; F11 hides or shows the top banner.
-        if (Keyboard.current.f12Key.wasPressedThisFrame) ToggleServer(true);
+        // F12 opens/closes the server (off by default); F11 hides or shows the top banner.
+        if (Keyboard.current.f12Key.wasPressedThisFrame) ToggleServer(false);
         else if (IsRunning && Keyboard.current.f11Key.wasPressedThisFrame) ToggleBanner();
     }
 
@@ -161,8 +173,10 @@ public sealed class DebugCompanionServer : MonoBehaviour
         if (!IsBannerVisible) return;
         EnsureBannerStyles();
 
-        float width = Mathf.Min(Screen.width - 24f, 700f);
-        float height = 64f;
+        const float qrSize = 116f;
+        const float pad = 10f;
+        float height = qrSize + pad * 2f;
+        float width = Mathf.Min(Screen.width - 24f, 640f);
         float x = (Screen.width - width) * 0.5f;
         float y = 12f;
 
@@ -171,10 +185,23 @@ public sealed class DebugCompanionServer : MonoBehaviour
         GUI.DrawTexture(new Rect(x, y + height - 3f, width, 3f), _goldTex);
         GUI.DrawTexture(new Rect(x, y, width, 2f), _goldTex);
 
-        GUI.Label(new Rect(x + 12f, y + 6f, width - 24f, 24f),
-            "Debug Web Panel ON  (F12: close server  |  F11: hide banner)", _bannerTitleStyle);
-        GUI.Label(new Rect(x + 12f, y + 32f, width - 24f, 24f),
-            $"LAN: {LanUrl}    |    PIN (other devices): {Pin}", _bannerSubStyle);
+        float textX = x + pad;
+        if (_qrTex != null)
+        {
+            GUI.DrawTexture(new Rect(x + pad, y + pad, qrSize, qrSize), _qrTex, ScaleMode.ScaleToFit, false);
+            textX += qrSize + 14f;
+        }
+
+        float textW = x + width - textX - pad;
+        GUI.Label(new Rect(textX, y + pad, textW, 24f),
+            "Debug Web Panel ON  (F12: close  |  F11: hide)", _bannerTitleStyle);
+        GUI.Label(new Rect(textX, y + pad + 26f, textW, 22f),
+            $"LAN: {LanUrl}    |    PIN: {Pin}", _bannerSubStyle);
+        GUI.Label(new Rect(textX, y + pad + 50f, textW, 22f),
+            $"PC: {Url} (no PIN)  —  Scan QR with phone to unlock", _bannerHintStyle);
+
+        if (GUI.Button(new Rect(textX, y + pad + 82f, 150f, 28f), "Open in PC browser", _bannerButtonStyle))
+            Application.OpenURL(Url);
     }
 
     private void OnApplicationQuit() => Shutdown();
@@ -184,6 +211,7 @@ public sealed class DebugCompanionServer : MonoBehaviour
         Shutdown();
         if (_redTex != null) Destroy(_redTex);
         if (_goldTex != null) Destroy(_goldTex);
+        if (_maroonTex != null) Destroy(_maroonTex);
         if (Instance == this) Instance = null;
     }
 
@@ -204,6 +232,7 @@ public sealed class DebugCompanionServer : MonoBehaviour
                 Pin = GeneratePin();
                 LanIp = DetectLanIp();
                 State.SetConnectionInfo(LanUrl, Pin);
+                RebuildQr();
                 _running = true;
                 ShowBanner();
                 _worker = new Thread(ListenLoop) { IsBackground = true, Name = "DebugCompanionHttp" };
@@ -220,6 +249,13 @@ public sealed class DebugCompanionServer : MonoBehaviour
         Debug.LogWarning($"[DebugCompanion] Could not bind a port starting at {preferredPort}.");
     }
 
+    private void RebuildQr()
+    {
+        if (_qrTex != null) Destroy(_qrTex);
+        _qrTex = DebugQrCode.CreateTexture(QrUrl, pixelsPerModule: 4, quietZone: 4);
+        _qrPng = _qrTex.EncodeToPNG();
+    }
+
     private void Shutdown()
     {
         _running = false;
@@ -229,6 +265,12 @@ public sealed class DebugCompanionServer : MonoBehaviour
             try { _listener.Stop(); } catch { }
             _listener = null;
         }
+        if (_qrTex != null)
+        {
+            Destroy(_qrTex);
+            _qrTex = null;
+        }
+        _qrPng = null;
         Port = 0;
         Pin = string.Empty;
         State?.ResetSession();
@@ -304,6 +346,14 @@ public sealed class DebugCompanionServer : MonoBehaviour
                         byte[] png = RunOnMainThread(() => State.GetItemIconPng(itemName));
                         if (png == null) WriteResponse(stream, 404, "Not Found", "text/plain; charset=utf-8", Array.Empty<byte>());
                         else WriteResponse(stream, 200, "OK", "image/png", png);
+                        return;
+                    }
+
+                    if (method == "GET" && path == "/api/qr")
+                    {
+                        byte[] qr = _qrPng;
+                        if (qr == null) WriteResponse(stream, 404, "Not Found", "text/plain; charset=utf-8", Array.Empty<byte>());
+                        else WriteResponse(stream, 200, "OK", "image/png", qr);
                         return;
                     }
 
@@ -478,21 +528,40 @@ public sealed class DebugCompanionServer : MonoBehaviour
 
         _redTex = MakeSolid(new Color(0.72f, 0.09f, 0.11f, 0.96f));
         _goldTex = MakeSolid(new Color(0.78f, 0.61f, 0.27f, 1f));
+        _maroonTex = MakeSolid(new Color(0.44f, 0.03f, 0.05f, 1f));
         _bannerTitleStyle = new GUIStyle(GUI.skin.label)
         {
-            alignment = TextAnchor.MiddleCenter,
-            fontSize = 16,
+            alignment = TextAnchor.MiddleLeft,
+            fontSize = 15,
             fontStyle = FontStyle.Bold
         };
         _bannerTitleStyle.normal.textColor = new Color(0.94f, 0.89f, 0.78f, 1f);
 
         _bannerSubStyle = new GUIStyle(GUI.skin.label)
         {
-            alignment = TextAnchor.MiddleCenter,
+            alignment = TextAnchor.MiddleLeft,
             fontSize = 14,
             fontStyle = FontStyle.Bold
         };
         _bannerSubStyle.normal.textColor = new Color(0.98f, 0.89f, 0.62f, 1f);
+
+        _bannerHintStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleLeft,
+            fontSize = 12
+        };
+        _bannerHintStyle.normal.textColor = new Color(0.94f, 0.89f, 0.78f, 0.9f);
+
+        _bannerButtonStyle = new GUIStyle(GUI.skin.button)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = 12,
+            fontStyle = FontStyle.Bold
+        };
+        _bannerButtonStyle.normal.background = _maroonTex;
+        _bannerButtonStyle.hover.background = _goldTex;
+        _bannerButtonStyle.normal.textColor = new Color(0.94f, 0.89f, 0.78f, 1f);
+        _bannerButtonStyle.hover.textColor = new Color(0.23f, 0.16f, 0.12f, 1f);
     }
 
     private static Texture2D MakeSolid(Color color)

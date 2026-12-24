@@ -179,12 +179,44 @@ public class DebugCompanionPlayModeTests
         _server.ToggleServer(openBrowserOnStart: false);
         Assert.IsFalse(_server.IsRunning);
         Assert.IsFalse(_server.IsBannerVisible);
+        Assert.IsNull(_server.QrTexture);
 
         _server.ToggleServer(openBrowserOnStart: false);
         Assert.IsTrue(_server.IsRunning);
         Assert.IsTrue(_server.IsBannerVisible);
         Assert.AreEqual(4, _server.Pin.Length);
+        Assert.IsNotNull(_server.QrTexture);
+        StringAssert.Contains("?pin=" + _server.Pin, _server.QrUrl);
+
+        // /api/qr serves a valid PNG image.
+        using (UnityWebRequest qrReq = UnityWebRequest.Get(_server.Url + "api/qr"))
+        {
+            yield return qrReq.SendWebRequest();
+            Assert.AreEqual(200, qrReq.responseCode);
+            byte[] data = qrReq.downloadHandler.data;
+            Assert.Greater(data.Length, 100);
+            Assert.AreEqual(0x89, data[0]);
+            Assert.AreEqual(0x50, data[1]);
+        }
+
         yield return HttpGet(_server.Url + "api/state");
+    }
+
+    [UnityTest]
+    public IEnumerator EnsureHost_StartsOffByDefault_UntilToggledOn()
+    {
+        DebugCompanionServer.StopServer();
+        yield return null;
+
+        DebugCompanionServer host = DebugCompanionServer.EnsureHost(17778);
+        Assert.IsFalse(host.IsRunning, "server must stay off by default until F12");
+        Assert.IsFalse(host.IsBannerVisible);
+
+        host.ToggleServer(openBrowserOnStart: false);
+        Assert.IsTrue(host.IsRunning);
+        Assert.IsTrue(host.IsBannerVisible);
+        Assert.IsNotNull(host.QrTexture);
+        _server = host;
     }
 
     private static IEnumerator HttpGet(string url, System.Action<string> onBody = null)

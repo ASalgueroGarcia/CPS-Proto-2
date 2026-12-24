@@ -66,6 +66,52 @@ public class DebugCompanionTests
     }
 
     [Test]
+    public void QrCode_EncodesLanUrlWithPin_WithValidFinderTimingAndDarkModule()
+    {
+        bool[,] v1 = DebugQrCode.Encode("http://1.2.3.4/");
+        Assert.AreEqual(21, v1.GetLength(0));
+
+        string url = "http://192.168.1.84:7777/?pin=4829";
+        bool[,] qr = DebugQrCode.Encode(url);
+        int size = qr.GetLength(0);
+        Assert.AreEqual(29, size, "34-byte URL fits in QR Version 3 (29x29)");
+
+        // Three 7x7 finder centers are dark, surrounded by light ring and dark border.
+        int[] origins = { 0, size - 7 };
+        foreach (int r0 in origins)
+        {
+            foreach (int c0 in origins)
+            {
+                if (r0 != 0 && c0 != 0) continue; // bottom-right has alignment pattern, not finder
+                Assert.IsTrue(qr[r0 + 3, c0 + 3], "finder center is dark");
+                Assert.IsFalse(qr[r0 + 1, c0 + 1], "finder inner ring is light");
+                Assert.IsTrue(qr[r0, c0], "finder outer border is dark");
+            }
+        }
+
+        // Fixed dark module and timing pattern.
+        Assert.IsTrue(qr[size - 8, 8], "fixed dark module");
+        Assert.IsTrue(qr[6, 8] && !qr[6, 9] && qr[6, 10], "horizontal timing alternates");
+        Assert.IsTrue(qr[8, 6] && !qr[9, 6] && qr[10, 6], "vertical timing alternates");
+
+        // Texture2D with 4-module quiet zone encodes cleanly to PNG.
+        Texture2D tex = DebugQrCode.CreateTexture(url, pixelsPerModule: 4, quietZone: 4);
+        try
+        {
+            Assert.AreEqual((size + 8) * 4, tex.width);
+            Assert.AreEqual(tex.width, tex.height);
+            byte[] png = tex.EncodeToPNG();
+            Assert.Greater(png.Length, 100);
+            Assert.AreEqual(0x89, png[0]);
+            Assert.AreEqual(0x50, png[1]);
+        }
+        finally
+        {
+            Object.DestroyImmediate(tex);
+        }
+    }
+
+    [Test]
     public void WebUiHtml_ContainsAllFourTabsAndPaletteColours()
     {
         string html = DebugCompanionUi.Html;

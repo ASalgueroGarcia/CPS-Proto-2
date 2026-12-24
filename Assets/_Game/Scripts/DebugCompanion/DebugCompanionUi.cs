@@ -240,6 +240,7 @@ dialog textarea {
   <button class=""tab"" data-tab=""rooms"">Rooms</button>
   <button class=""tab"" data-tab=""all"" title=""Show all four panels side by side on wide monitors"">All</button>
   <span class=""spacer""></span>
+  <button id=""btnQr"" class=""ui"" style=""margin-bottom:4px"" title=""Show QR code to connect from your phone"">Phone QR</button>
   <span id=""sceneTag"" class=""scene-tag""></span>
 </nav>
 
@@ -431,6 +432,15 @@ dialog textarea {
   <div class=""row"" style=""justify-content:flex-end;margin-top:8px"">
     <button id=""btnCopyExport"" class=""ui primary"">Copy JSON</button>
     <button id=""btnCloseExport"" class=""ui"">Close</button>
+  </div>
+</dialog>
+
+<dialog id=""qrDlg"" style=""max-width:340px;text-align:center"">
+  <h2 class=""serif"" style=""margin:0 0 8px;color:var(--maroon)"">Connect from phone</h2>
+  <img id=""qrImg"" alt=""QR code"" style=""width:220px;height:220px;image-rendering:pixelated;border:1px solid var(--border);border-radius:4px"">
+  <div id=""qrInfo"" class=""muted"" style=""margin-top:8px;word-break:break-all""></div>
+  <div class=""row"" style=""justify-content:center;margin-top:10px"">
+    <button id=""btnCloseQr"" class=""ui primary"">Close</button>
   </div>
 </dialog>
 <div id=""toast"" class=""toast""></div>
@@ -661,6 +671,13 @@ function openExport(title, json) {
   $('exportDlg').showModal();
 }
 $('btnCloseExport').onclick = () => $('exportDlg').close();
+$('btnQr').onclick = () => {
+  if (!state) return;
+  $('qrImg').src = '/api/qr?t=' + Date.now() + (sessionPin ? '&pin=' + encodeURIComponent(sessionPin) : '');
+  $('qrInfo').textContent = (state.lanUrl || '') + (state.pin ? '  ·  PIN: ' + state.pin : '');
+  $('qrDlg').showModal();
+};
+$('btnCloseQr').onclick = () => $('qrDlg').close();
 $('btnCopyExport').onclick = async () => {
   const txt = $('exportText').value;
   try { await navigator.clipboard.writeText(txt); showToast('Copied to clipboard'); }
