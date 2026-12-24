@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 /// <summary>
 /// The attacks of an enemy, for the debug window (Tools/Debug/Enemigos) to start on demand.
 /// Each attack strategy implements it in its own *.Debug.cs file. Editor only.

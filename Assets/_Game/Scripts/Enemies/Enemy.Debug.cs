@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 /// <summary>Hooks for the enemies debug window (Tools/Debug/Enemigos). Editor only.</summary>
 public partial class Enemy
 {
