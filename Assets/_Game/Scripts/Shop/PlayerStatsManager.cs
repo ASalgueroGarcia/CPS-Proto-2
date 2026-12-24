@@ -1,9 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
 
-/// <summary>The stats the items build on, which the designers tune in the player's assets.</summary>
-public enum PlayerBaseStat { Speed, DashSpeed, NormalDamage, CritChance }
-
 // PLAYER MANAGER FOR THE STATS OF THE PLAYER W THE ITEMS TOO.
 public class PlayerStatsManager : MonoBehaviour
 {
@@ -38,6 +35,9 @@ public class PlayerStatsManager : MonoBehaviour
     // SPEED.
     private float currentSpeed;
     private float currentDashSpeed;
+    // Speed items stack as x -> x * factor + flat, so changing the base can keep both bonuses.
+    private float speedBonusMultiplier = 1f;
+    private float speedFlatBonus;
     private float healthDropChanceBonus;
     private float enemyTrapDamageMultiplier = 1f;
     private bool disableHealthDrops;
@@ -218,6 +218,7 @@ public class PlayerStatsManager : MonoBehaviour
     public void MoreSpeed(float v)
     {
         currentSpeed += v;
+        speedFlatBonus += v;
         if (playerController != null)
         {
             playerController.speed = currentSpeed;
@@ -226,7 +227,10 @@ public class PlayerStatsManager : MonoBehaviour
 
     public void MoreSpeedPercentage(float percentage)
     {
-        currentSpeed *= 1f + percentage;
+        float factor = 1f + percentage;
+        currentSpeed *= factor;
+        speedBonusMultiplier *= factor;
+        speedFlatBonus *= factor;
         if (playerController != null)
         {
             playerController.speed = currentSpeed;
@@ -312,6 +316,8 @@ public class PlayerStatsManager : MonoBehaviour
         currentSpecialDamage = 20.0f;
         currentAttackSpeed = 1.0f;
         currentCoins = 0;
+        speedBonusMultiplier = 1f;
+        speedFlatBonus = 0f;
         ResetItemModifiers();
         inventoryItems = 0;
         listOfInventoryItems.Clear();
@@ -349,6 +355,8 @@ public class PlayerStatsManager : MonoBehaviour
         baseCritChance = currentCritChance;
         baseSpeed = currentSpeed;
         baseDashSpeed = currentDashSpeed;
+        speedBonusMultiplier = 1f;
+        speedFlatBonus = 0f;
     }
 
     // TUNING IN PLAY MODE (Tools/Debug/Player): the assets are edited, the run keeps its items.
@@ -375,9 +383,8 @@ public class PlayerStatsManager : MonoBehaviour
         switch (stat)
         {
             case PlayerBaseStat.Speed:
-                // The speed items are percentages, so the bonus scales with the base.
-                currentSpeed = Mathf.Approximately(baseSpeed, 0f) ? value : currentSpeed * (value / baseSpeed);
                 baseSpeed = value;
+                currentSpeed = baseSpeed * speedBonusMultiplier + speedFlatBonus;
                 if (playerController != null) playerController.speed = currentSpeed;
                 break;
             case PlayerBaseStat.DashSpeed:
@@ -451,6 +458,8 @@ public class PlayerStatsManager : MonoBehaviour
             currentSpecialDamage = baseSpecialDamage;
             currentCritChance = baseCritChance;
             currentSpeed = baseSpeed;
+            speedBonusMultiplier = 1f;
+            speedFlatBonus = 0f;
             currentDashSpeed = baseDashSpeed;
         }
         if (playerController != null)
