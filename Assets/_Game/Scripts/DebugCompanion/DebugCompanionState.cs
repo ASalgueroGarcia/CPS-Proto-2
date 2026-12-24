@@ -38,6 +38,7 @@ public sealed class DebugCompanionState
     // Player cheats & live tuning overrides that survive room reloads.
     private bool _invincible;
     private bool _noCooldowns;
+    private string _lastRoomChoice;
     private Player _lastPlayer;
     private readonly Dictionary<string, string> _playerBaseline = new Dictionary<string, string>();
     private readonly Dictionary<string, string> _playerOverrides = new Dictionary<string, string>();
@@ -96,6 +97,7 @@ public sealed class DebugCompanionState
         _time.Reset();
         _invincible = false;
         _noCooldowns = false;
+        _lastRoomChoice = null;
         Player player = FindPlayer();
         if (player != null && player.playerHealth != null) player.playerHealth.AlwaysInvulnerable = false;
         _playerOverrides.Clear();
@@ -210,6 +212,7 @@ public sealed class DebugCompanionState
                 // Rooms
                 case "loadMapScene": LoadMapScene(); return Ok();
                 case "jumpRoom": JumpRoom(req.name, req.row, req.scene, req.layout); return Ok();
+                case "applyLayout": ApplyLayout(req.row, req.scene, req.layout); return Ok();
                 case "killWave": KillWave(); return Ok();
                 case "backToMap": BackToMap(); return Ok();
 
@@ -735,6 +738,7 @@ public sealed class DebugCompanionState
     private void JumpRoom(string choice, int row, int scene, string layoutName)
     {
         if (SceneController.Instance == null || Player.IsPaused) return;
+        _lastRoomChoice = choice;
         row = Mathf.Clamp(row, 0, MapGrid.LastRow);
         scene = Mathf.Clamp(scene, 0, ProgressRules.ScenesPerAct - 1);
 
@@ -743,9 +747,7 @@ public sealed class DebugCompanionState
         if (string.Equals(choice, "Empty", StringComparison.OrdinalIgnoreCase))
             setup = waves => Object.DestroyImmediate(waves);
 
-        bool usesLayout = string.Equals(choice, "Combat", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(choice, "Elite", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(choice, "Empty", StringComparison.OrdinalIgnoreCase);
+        bool usesLayout = IsLayoutChoice(choice);
 
         GameObject layout = usesLayout && !string.IsNullOrEmpty(layoutName)
             ? SceneController.Instance.Layouts.FirstOrDefault(l => l.name == layoutName)
@@ -754,6 +756,20 @@ public sealed class DebugCompanionState
         LeaveMapNode();
         SceneController.Instance.LoadLevel(room.Room, setup, row, true, room.IsElite, room.SpecialRoom, room.Rewards, layout);
     }
+
+    private void ApplyLayout(int row, int scene, string layoutName)
+    {
+        if (SceneController.Instance == null || Player.IsPaused) return;
+        string choice = IsLayoutChoice(_lastRoomChoice)
+            ? _lastRoomChoice
+            : Object.FindFirstObjectByType<WaveManager>() != null ? "Combat" : "Empty";
+        JumpRoom(choice, row, scene, layoutName);
+    }
+
+    private static bool IsLayoutChoice(string choice) =>
+        string.Equals(choice, "Combat", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(choice, "Elite", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(choice, "Empty", StringComparison.OrdinalIgnoreCase);
 
     private PlannedRoom PlanRoom(string choice, int row, int scene)
     {
@@ -805,9 +821,10 @@ public sealed class DebugCompanionState
         }
     }
 
-    private static void BackToMap()
+    private void BackToMap()
     {
         if (SceneController.Instance == null || Player.IsPaused) return;
+        _lastRoomChoice = null;
         LeaveMapNode();
         SceneController.Instance.UnloadLevel();
     }

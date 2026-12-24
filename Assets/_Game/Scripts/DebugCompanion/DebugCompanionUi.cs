@@ -374,6 +374,7 @@ dialog textarea {
       <div class=""row"">
         <label style=""min-width:92px"">Layout</label>
         <select id=""roomLayout"" class=""grow""><option value="""">Random (same as map)</option></select>
+        <button id=""btnApplyLayout"" class=""ui primary"">Apply layout</button>
       </div>
     </div>
 
@@ -570,6 +571,12 @@ $('btnExportPlayer').onclick = async () => {
 
 // Rooms controls
 $('btnLoadMap').onclick = () => act({ type: 'loadMapScene' });
+$('btnApplyLayout').onclick = () => act({
+  type: 'applyLayout',
+  row: parseInt($('roomRow').value, 10) - 1,
+  scene: parseInt($('roomScene').value, 10) - 1,
+  layout: $('roomLayout').value
+});
 $('roomRow').oninput = e => { $('rowVal').textContent = e.target.value; };
 $('roomScene').oninput = e => { $('sceneVal').textContent = e.target.value; };
 document.querySelectorAll('.jump').forEach(b => {
@@ -915,6 +922,7 @@ function renderRooms() {
   $('roomRow').max = Math.max(1, state.mapRows || 8);
   $('roomScene').max = Math.max(1, state.scenesPerAct || 3);
   $('btnLoadMap').disabled = state.hasMap;
+  $('btnApplyLayout').disabled = !state.canJumpRooms;
   document.querySelectorAll('.jump').forEach(b => b.disabled = !state.canJumpRooms);
   $('btnKillWave').disabled = !state.canJumpRooms;
   $('btnBackMap').disabled = !state.canJumpRooms;

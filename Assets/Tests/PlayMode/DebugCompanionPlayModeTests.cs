@@ -99,7 +99,21 @@ public class DebugCompanionPlayModeTests
         yield return HttpPost(_server.Url + "api/action", "{\"type\":\"undoPlayerTuning\",\"asset\":\"PlayerConfig\"}");
         Assert.AreNotEqual(18f, player.speed, "speed restored by undo");
 
-        // 7. Pause and speed via HTTP
+        // 7. Apply a specific layout via HTTP while in Empty room
+        GameObject pickedLayout = SceneController.Instance.Layouts.Last();
+        yield return HttpPost(_server.Url + "api/action",
+            "{\"type\":\"applyLayout\",\"row\":0,\"scene\":0,\"layout\":\"" + pickedLayout.name + "\"}");
+        yield return WaitUntil(() =>
+        {
+            Player found = Object.FindFirstObjectByType<Player>();
+            return found != null && found != player && !found.InputLocked;
+        }, 10f);
+        Assert.IsNull(Object.FindFirstObjectByType<WaveManager>(), "applyLayout keeps Empty room mode");
+        Assert.IsTrue(
+            Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Any(t => t.name.StartsWith(pickedLayout.name)),
+            $"spawned layout {pickedLayout.name} via HTTP");
+
+        // 8. Pause and speed via HTTP
         yield return HttpPost(_server.Url + "api/action", "{\"type\":\"setSpeed\",\"number\":0.5}");
         Assert.AreEqual(0.5f, Time.timeScale, 0.01f);
         yield return HttpPost(_server.Url + "api/action", "{\"type\":\"setPaused\",\"flag\":true}");
