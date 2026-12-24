@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // the enemy spawner of the cards.
-public class DeckOfCardsAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemySoundProfile
+public partial class DeckOfCardsAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemySoundProfile
 {
     public EnemySounds Sounds => new EnemySounds(SoundId.DeckHit, SoundId.DeckDeath, idle: SoundId.DeckHover);
 

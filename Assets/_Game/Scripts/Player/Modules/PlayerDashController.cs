@@ -153,6 +153,9 @@ public class PlayerDashController : MonoBehaviour
 
     public Vector3 CurrentDirection => _dashDirection;
     public float DashTimer => _dashTimer;
+    public float DistanceMultiplier => _dashDistanceMultiplier;
+    public float Cooldown => _dashCooldown;
+    public float Damage => _dashDamage;
 
     private Health PlayerHealth => _player.playerHealth;
     private Animator Animator => _player.animator;
@@ -208,6 +211,9 @@ public class PlayerDashController : MonoBehaviour
                 _player.transform.position);
         }
     }
+
+    /// <summary>Lets the player dash again right away.</summary>
+    public void ClearCooldown() => _nextDashTime = 0f;
 
     public bool CanDash()
     {

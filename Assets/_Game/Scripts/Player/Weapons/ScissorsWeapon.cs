@@ -270,10 +270,19 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
             return;
         }
         _normalAttackCooldownItemMultiplier = n;
-        if (_data == null ||_combo == null)return;
+        RefreshTuning();
+    }
+
+    /// <summary>The combo keeps its own copy of the timings: call this after changing them in Data.</summary>
+    public void RefreshTuning()
+    {
+        if (_data == null || _combo == null) return;
 
         _combo = new WeaponComboSystem(_data.comboResetTime, _data.attackCooldown * _normalAttackCooldownItemMultiplier, _defaultComboSteps.Length);
     }
+
+    /// <summary>Makes the special attack ready again.</summary>
+    public void ClearCooldowns() => _specialTimer = 0f;
 
     public void SetNormalAttackDamageMultiplier(float m)
     {
@@ -522,6 +531,14 @@ public class ScissorsWeapon : MonoBehaviour, IWeapon
 #region Properties
 
     public ScissorsWeaponData Data => _data;
+
+    // What the items multiply (1 = no item).
+    public float NormalDamageMultiplier => _normalDamageItemMultiplier;
+    public float CritChanceMultiplier => _critChanceItemMultiplier;
+    public float NormalCooldownMultiplier => _normalAttackCooldownItemMultiplier;
+    public float SpecialDamageMultiplier => _specialDamageItemMultiplier;
+    public float SpecialRangeMultiplier => _specialRangeItemMultiplier;
+    public float SpecialCooldownMultiplier => _specialCooldownItemMultiplier;
 
     public string Name => "Scissors";
 

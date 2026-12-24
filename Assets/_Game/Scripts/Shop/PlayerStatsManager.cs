@@ -35,6 +35,9 @@ public class PlayerStatsManager : MonoBehaviour
     // SPEED.
     private float currentSpeed;
     private float currentDashSpeed;
+    // Speed items stack as x -> x * factor + flat, so changing the base can keep both bonuses.
+    private float speedBonusMultiplier = 1f;
+    private float speedFlatBonus;
     private float healthDropChanceBonus;
     private float enemyTrapDamageMultiplier = 1f;
     private bool disableHealthDrops;
@@ -215,6 +218,7 @@ public class PlayerStatsManager : MonoBehaviour
     public void MoreSpeed(float v)
     {
         currentSpeed += v;
+        speedFlatBonus += v;
         if (playerController != null)
         {
             playerController.speed = currentSpeed;
@@ -223,7 +227,10 @@ public class PlayerStatsManager : MonoBehaviour
 
     public void MoreSpeedPercentage(float percentage)
     {
-        currentSpeed *= 1f + percentage;
+        float factor = 1f + percentage;
+        currentSpeed *= factor;
+        speedBonusMultiplier *= factor;
+        speedFlatBonus *= factor;
         if (playerController != null)
         {
             playerController.speed = currentSpeed;
@@ -309,6 +316,8 @@ public class PlayerStatsManager : MonoBehaviour
         currentSpecialDamage = 20.0f;
         currentAttackSpeed = 1.0f;
         currentCoins = 0;
+        speedBonusMultiplier = 1f;
+        speedFlatBonus = 0f;
         ResetItemModifiers();
         inventoryItems = 0;
         listOfInventoryItems.Clear();
@@ -346,6 +355,75 @@ public class PlayerStatsManager : MonoBehaviour
         baseCritChance = currentCritChance;
         baseSpeed = currentSpeed;
         baseDashSpeed = currentDashSpeed;
+        speedBonusMultiplier = 1f;
+        speedFlatBonus = 0f;
+    }
+
+    // TUNING IN PLAY MODE (Tools/Debug/Player): the assets are edited, the run keeps its items.
+
+    public float GetBaseStat(PlayerBaseStat stat)
+    {
+        switch (stat)
+        {
+            case PlayerBaseStat.Speed: return baseSpeed;
+            case PlayerBaseStat.DashSpeed: return baseDashSpeed;
+            case PlayerBaseStat.NormalDamage: return baseNormalDamage;
+            default: return baseCritChance;
+        }
+    }
+
+    /// <summary>
+    /// Moves a base stat and keeps what the run added on top. Works between rooms too: the next
+    /// player gets it. False when no player was captured yet, so there is no base to move.
+    /// </summary>
+    public bool SetBaseStat(PlayerBaseStat stat, float value)
+    {
+        if (!_hasStats) return false;
+
+        switch (stat)
+        {
+            case PlayerBaseStat.Speed:
+                baseSpeed = value;
+                currentSpeed = baseSpeed * speedBonusMultiplier + speedFlatBonus;
+                if (playerController != null) playerController.speed = currentSpeed;
+                break;
+            case PlayerBaseStat.DashSpeed:
+                currentDashSpeed += value - baseDashSpeed;
+                baseDashSpeed = value;
+                if (playerController != null) playerController.dashSpeed = currentDashSpeed;
+                break;
+            case PlayerBaseStat.NormalDamage:
+                currentNormalDamage += value - baseNormalDamage;
+                baseNormalDamage = value;
+                if (playerController != null) playerController.WeaponBaseDamage = currentNormalDamage;
+                break;
+            case PlayerBaseStat.CritChance:
+                currentCritChance += value - baseCritChance;
+                baseCritChance = value;
+                if (playerController != null) playerController.BaseCritChance = currentCritChance;
+                break;
+        }
+        return true;
+    }
+
+    /// <summary>Moves the max HP by an amount, with or without a player alive. New HP comes filled; HP taken away never kills.</summary>
+    public bool ShiftMaxHealth(float amount)
+    {
+        if (!_hasStats) return false;
+
+        float max = Mathf.Max(1f, maxHealth + amount);
+        float current = Mathf.Clamp(currentHealth + Mathf.Max(0f, amount), 1f, max);
+        if (healthPlayer != null)
+        {
+            healthPlayer.maxHealth = max;
+            healthPlayer.currentHealth = current;
+        }
+        else
+        {
+            maxHealth = max;
+            currentHealth = current;
+        }
+        return true;
     }
 
     // DEBUG / TAKING ITEMS AWAY.
@@ -380,6 +458,8 @@ public class PlayerStatsManager : MonoBehaviour
             currentSpecialDamage = baseSpecialDamage;
             currentCritChance = baseCritChance;
             currentSpeed = baseSpeed;
+            speedBonusMultiplier = 1f;
+            speedFlatBonus = 0f;
             currentDashSpeed = baseDashSpeed;
         }
         if (playerController != null)

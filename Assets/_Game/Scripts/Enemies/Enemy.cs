@@ -5,7 +5,7 @@ using Core.Utils;
 [RequireComponent(typeof(Health))]
 [RequireComponent(typeof(NavMeshAgent))]
 [RequireComponent(typeof(EnemyVisualFeedback))]
-public class Enemy : MonoBehaviour
+public partial class Enemy : MonoBehaviour
 {
     public enum EnemyState { Patrol, Alert, Attack, Idle }
 
@@ -22,6 +22,9 @@ public class Enemy : MonoBehaviour
     [Tooltip("Bosses tick this: with the knockback item a push into a pit kills the enemy outright, which must never end a boss fight.")]
     [SerializeField] private bool immuneToPitFalls;
     public bool ImmuneToPitFalls => immuneToPitFalls;
+
+    /// <summary>Off for the test enemies of the debug window, so killing them gives no coins or tickets.</summary>
+    public bool DropsLoot { get; set; } = true;
 
     [Header("State Tracker")]
     public EnemyState currentState = EnemyState.Patrol;
@@ -354,8 +357,11 @@ public class Enemy : MonoBehaviour
 
     private void HandleDeath()
     {
-        DropCoins();
-        DropTickets();
+        if (DropsLoot)
+        {
+            DropCoins();
+            DropTickets();
+        }
         Debug.Log($"{gameObject.name} killed.");
         Destroy(gameObject, 0.1f);
     }

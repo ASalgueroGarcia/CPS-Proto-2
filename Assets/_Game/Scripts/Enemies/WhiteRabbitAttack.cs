@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-public class WhiteRabbitAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySoundProfile
+public partial class WhiteRabbitAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySoundProfile
 {
     public EnemySounds Sounds => new EnemySounds(SoundId.RabbitHit, SoundId.RabbitDeath);
 

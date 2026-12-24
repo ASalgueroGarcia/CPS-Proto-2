@@ -113,7 +113,7 @@ public struct AliceTickInput
 /// Encodes both behaviour-tree stages plus the Stage 1 -> Stage 2 health gate
 /// with zero per-frame allocations so all rules can be EditMode-verified.
 /// </summary>
-public sealed class AliceStateMachine
+public sealed partial class AliceStateMachine
 {
     private readonly AliceStateMachineConfig _config;
 
