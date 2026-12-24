@@ -11,6 +11,7 @@ public class RoomsWindow : DebugWindow
 
     private readonly List<GameObject> _layouts = new List<GameObject>();
     private Button _play;
+    private Button _applyLayout;
     private VisualElement _rooms;
     private VisualElement _tools;
     private DropdownField _layout;
@@ -33,9 +34,13 @@ public class RoomsWindow : DebugWindow
         _scene = new SliderInt("Act scene", 1, ProgressRules.ScenesPerAct) { value = 1, showInputField = true };
         _layouts.Clear();
         _layout = new DropdownField("Layout", new List<string> { AnyLayout }, 0) { tooltip = "Used for Combat, Elite, and Empty test rooms" };
+        _layout.AddToClassList("field-grow");
+        _applyLayout = DebugUi.Button("Apply layout", () => RoomJumper.ApplyLayout(_row.value - 1, _scene.value - 1, PickedLayout()),
+            "Reloads the room with the chosen layout (keeps Empty, Combat, or Elite)", "primary");
+        _applyLayout.AddToClassList("no-shrink");
         settings.Add(_row);
         settings.Add(_scene);
-        settings.Add(_layout);
+        settings.Add(DebugUi.Row(_layout, _applyLayout));
 
         _rooms = DebugUi.Card(body, "Jump to room");
         _rooms.Add(DebugUi.Row(JumpButton("Empty test room", RoomChoice.Empty, "No waves: ideal for testing enemies and items", "primary")));
@@ -61,6 +66,7 @@ public class RoomsWindow : DebugWindow
     protected override string Refresh()
     {
         _play.SetEnabled(!IsPlaying);
+        _applyLayout.SetEnabled(RoomJumper.CanJump);
         _rooms.SetEnabled(RoomJumper.CanJump);
         _tools.SetEnabled(RoomJumper.CanJump);
         ListLayouts();

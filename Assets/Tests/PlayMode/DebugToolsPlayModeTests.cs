@@ -77,6 +77,29 @@ public class DebugToolsPlayModeTests
     private static RoomChoice[] Rooms => (RoomChoice[])System.Enum.GetValues(typeof(RoomChoice));
 
     [UnityTest]
+    public IEnumerator ApplyingALayout_ReloadsTheRoom_WithThatLayout()
+    {
+        GameObject picked = SceneController.Instance.Layouts.Last();
+        Assert.IsNotNull(picked);
+
+        Player previous = _player;
+        RoomJumper.ApplyLayout(0, 0, picked);
+        yield return WaitUntil(() =>
+        {
+            Player found = Object.FindFirstObjectByType<Player>();
+            return found != null && found != previous;
+        }, 10f);
+        _player = Object.FindFirstObjectByType<Player>();
+        Assert.IsNotNull(_player);
+        yield return WaitUntil(() => !_player.InputLocked, 5f);
+
+        Assert.IsNull(Object.FindFirstObjectByType<WaveManager>(), "keeps the Empty test room mode");
+        Assert.IsTrue(
+            Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Any(t => t.name.StartsWith(picked.name)),
+            $"spawned layout {picked.name}");
+    }
+
+    [UnityTest]
     public IEnumerator KillingTheWave_LeavesTheTestEnemies()
     {
         EnemyDebugControl test = Spawn("Card_Soldier", 5f);

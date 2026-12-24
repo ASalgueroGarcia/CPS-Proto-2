@@ -14,11 +14,13 @@ public static class RoomJumper
     private const string MapScenePath = "Assets/_Game/Scenes/_MapScene.unity";
     private const string MapConfigPath = "Assets/_Game/Data/Map/MapConfig.asset";
     private const string StartedKey = "Spectracle.RoomJumper.Started";
+    private const string LastChoiceKey = "Spectracle.RoomJumper.LastChoice";
 
     static RoomJumper()
     {
         EditorApplication.playModeStateChanged += change =>
         {
+            if (change == PlayModeStateChange.EnteredEditMode) SessionState.EraseInt(LastChoiceKey);
             // Only our own start scene: the normal Play button must open the scene being edited again.
             if (change != PlayModeStateChange.EnteredEditMode || !SessionState.GetBool(StartedKey, false)) return;
             SessionState.EraseBool(StartedKey);
@@ -47,6 +49,7 @@ public static class RoomJumper
     {
         if (!CanJump) return;
 
+        SessionState.SetInt(LastChoiceKey, (int)choice);
         PlannedRoom room = Plan(choice, row, scene);
         Action<WaveManager> setup = room.HasSetup ? room.Apply : null;
         // With no wave manager nothing spawns, and the door opens as it does in the shop.
@@ -57,9 +60,23 @@ public static class RoomJumper
             UsesLayout(choice) ? layout : null);
     }
 
+    /// <summary>Reloads the current room with the chosen layout, preserving Empty/Combat/Elite when active.</summary>
+    public static void ApplyLayout(int row, int scene, GameObject layout)
+    {
+        if (!CanJump) return;
+
+        int saved = SessionState.GetInt(LastChoiceKey, -1);
+        RoomChoice choice;
+        if (saved >= 0 && UsesLayout((RoomChoice)saved)) choice = (RoomChoice)saved;
+        else choice = Object.FindFirstObjectByType<WaveManager>() != null ? RoomChoice.Combat : RoomChoice.Empty;
+
+        Jump(choice, row, scene, layout);
+    }
+
     public static void BackToMap()
     {
         if (!CanJump) return;
+        SessionState.EraseInt(LastChoiceKey);
         LeaveMapNode();
         SceneController.Instance.UnloadLevel();
     }
