@@ -1,0 +1,139 @@
+using System.Collections;
+using System.Linq;
+using System.Text;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+/// <summary>
+/// End-to-end PlayMode tests driving the real game through <see cref="DebugCompanionServer"/>'s
+/// local HTTP endpoints (GET /, GET /api/state, POST /api/action).
+/// </summary>
+public class DebugCompanionPlayModeTests
+{
+    private const string MapScene = "Assets/_Game/Scenes/_MapScene.unity";
+    private DebugCompanionServer _server;
+
+    [UnitySetUp]
+    public IEnumerator SetUp()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        AsyncOperation load = EditorSceneManager.LoadSceneAsyncInPlayMode(
+            MapScene, new LoadSceneParameters(LoadSceneMode.Single));
+        while (!load.isDone) yield return null;
+        yield return null;
+
+        if (PlayerStatsManager.Instance != null) PlayerStatsManager.Instance.ResetAllThePlayerStats();
+        _server = DebugCompanionServer.StartServer(17777);
+        Assert.IsTrue(_server != null && _server.IsRunning, "companion HTTP server started");
+    }
+
+    [UnityTearDown]
+    public IEnumerator TearDown()
+    {
+        DebugCompanionServer.StopServer();
+        _server = null;
+        Time.timeScale = 1f;
+        if (PlayerStatsManager.Instance != null) PlayerStatsManager.Instance.ResetAllThePlayerStats();
+        if (SceneController.Instance != null) SceneController.Instance.UnloadLevel();
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator RootEndpoint_ServesCompanionHtml_AndStateJson()
+    {
+        string html = null;
+        yield return HttpGet(_server.Url, body => html = body);
+        StringAssert.Contains("Spectracle Debug", html);
+        StringAssert.Contains("/api/action", html);
+
+        string json = null;
+        yield return HttpGet(_server.Url + "api/state", body => json = body);
+        StringAssert.Contains("\"hasMap\":true", json);
+        StringAssert.Contains("\"canJumpRooms\":true", json);
+    }
+
+    [UnityTest]
+    public IEnumerator HttpActions_JumpRoom_SpawnStatue_ToggleItem_AndTunePlayerLive()
+    {
+        // 1. Jump into Empty test room via HTTP
+        yield return HttpPost(_server.Url + "api/action", "{\"type\":\"jumpRoom\",\"name\":\"Empty\",\"row\":0,\"scene\":0,\"layout\":\"\"}");
+        yield return WaitUntil(() =>
+        {
+            Player found = Object.FindFirstObjectByType<Player>();
+            return found != null && !found.InputLocked;
+        }, 10f);
+
+        Player player = Object.FindFirstObjectByType<Player>();
+        Assert.IsNotNull(player, "Empty test room loaded with a player");
+
+        // 2. Spawn an enemy via HTTP in Statue mode
+        yield return HttpPost(_server.Url + "api/action", "{\"type\":\"spawnEnemy\",\"name\":\"Card_Soldier\",\"count\":1,\"number\":4}");
+        yield return new WaitForSeconds(0.2f);
+        Enemy spawned = Object.FindObjectsByType<Enemy>(FindObjectsSortMode.None).FirstOrDefault();
+        Assert.IsNotNull(spawned, "Card_Soldier spawned in front of player");
+        Assert.IsTrue(EnemyDebugGroup.IsTestEnemy(spawned));
+        Assert.IsFalse(spawned.DropsLoot);
+
+        // 3. Toggle an item via HTTP
+        string itemName = _server.State.Catalog.items[0].name;
+        yield return HttpPost(_server.Url + "api/action", "{\"type\":\"toggleItem\",\"name\":\"" + itemName + "\",\"flag\":true}");
+        Assert.IsTrue(PlayerStatsManager.Instance.HasPowerUp(_server.State.Catalog.items[0]), "item applied via HTTP");
+
+        // 4. Live-tune player speed via HTTP while keeping a +50% speed item bonus intact
+        PlayerStatsManager.Instance.MoreSpeedPercentage(0.5f);
+        yield return HttpPost(_server.Url + "api/action", "{\"type\":\"setPlayerField\",\"asset\":\"PlayerConfig\",\"field\":\"speed\",\"value\":\"12\"}");
+        Assert.AreEqual(18f, player.speed, 0.01f, "speed base changed to 12 while keeping +50% bonus");
+
+        // 5. Export player tuning JSON via HTTP
+        string exportResp = null;
+        yield return HttpPost(_server.Url + "api/action", "{\"type\":\"exportPlayerTuning\"}", body => exportResp = body);
+        StringAssert.Contains("\"ok\":true", exportResp);
+        StringAssert.Contains("PlayerConfig", exportResp);
+
+        // 6. Undo player tuning via HTTP
+        yield return HttpPost(_server.Url + "api/action", "{\"type\":\"undoPlayerTuning\",\"asset\":\"PlayerConfig\"}");
+        Assert.AreNotEqual(18f, player.speed, "speed restored by undo");
+
+        // 7. Pause and speed via HTTP
+        yield return HttpPost(_server.Url + "api/action", "{\"type\":\"setSpeed\",\"number\":0.5}");
+        Assert.AreEqual(0.5f, Time.timeScale, 0.01f);
+        yield return HttpPost(_server.Url + "api/action", "{\"type\":\"setPaused\",\"flag\":true}");
+        Assert.AreEqual(0f, Time.timeScale, 0.01f);
+        yield return HttpPost(_server.Url + "api/action", "{\"type\":\"setPaused\",\"flag\":false}");
+        Assert.AreEqual(0.5f, Time.timeScale, 0.01f);
+    }
+
+    private static IEnumerator HttpGet(string url, System.Action<string> onBody = null)
+    {
+        using (UnityWebRequest req = UnityWebRequest.Get(url))
+        {
+            yield return req.SendWebRequest();
+            Assert.AreEqual(UnityWebRequest.Result.Success, req.result, req.error);
+            onBody?.Invoke(req.downloadHandler.text);
+        }
+    }
+
+    private static IEnumerator HttpPost(string url, string json, System.Action<string> onBody = null)
+    {
+        using (var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
+        {
+            req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
+            req.downloadHandler = new DownloadHandlerBuffer();
+            req.SetRequestHeader("Content-Type", "application/json");
+            yield return req.SendWebRequest();
+            Assert.AreEqual(UnityWebRequest.Result.Success, req.result, req.error);
+            onBody?.Invoke(req.downloadHandler.text);
+        }
+    }
+
+    private static IEnumerator WaitUntil(System.Func<bool> condition, float seconds)
+    {
+        for (float end = Time.realtimeSinceStartup + seconds; !condition() && Time.realtimeSinceStartup < end;)
+            yield return null;
+    }
+}
