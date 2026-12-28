@@ -7,43 +7,31 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
     private const float FixedDt = 1f / 60f;
     private const int MaxStepsPerFrame = 4;
 
+    [Header("Style")]
+    [Tooltip("Designer-facing 0-1 feel profile (Weight, Stiffness, Movement, Breeze, Wave Speed). Uses Heavy Wool defaults if unassigned.")]
+    [SerializeField] private ScarfStyleConfig styleConfig;
+
+    [Header("Rigging & Collisions")]
     [SerializeField] private Transform scarfRoot; // Scarf_Start
-
-    [Header("Style and Wind")]
-    [SerializeField, Range(0f, 1f)] private float inertiaDamping = 0.75f; // 0 = full world whip, 1 = glued to character
-    [SerializeField] private float teleportThreshold = 1.5f;
-    [SerializeField] private float backFlowForce = 0.4f;
-    [SerializeField] private float moveBackFlowBoost = 2.4f;
-    [SerializeField] private float waveFrequency = 1.6f;
-    [SerializeField] private float waveSpatialFreq = 0.25f;
-    [SerializeField] private float waveSideAmplitude = 0.2f;
-    [SerializeField] private float moveWaveSideBoost = 1.0f;
-
-    [Header("Wool Scarf Physics (60 Hz)")]
-    [SerializeField] private float gravity = 28f;
-    [SerializeField, Range(0.05f, 0.7f)] private float damping = 0.425f;    // Velocity loss per 60Hz tick (higher = heavier/calmer)
-    [SerializeField, Range(0f, 0.4f)] private float stiffness = 0.13f;      // Wool body pull toward smooth draped curve per 60Hz tick
-    [SerializeField] private float maxStepDisplacement = 0.16f;             // Caps single-tick jump
-
-    [Header("Collisions")]
-    [SerializeField] private float scarfRadius = 0.045f;
-    [SerializeField] private float floorMargin = 0.08f;
+    [Tooltip("Spine_04 or Spine_End: defines the plane that prevents crossing into the chest.")]
+    [SerializeField] private Transform torsoRef;
     [SerializeField] private CapsuleCollider[] bodyColliders;
 
-    [Header("Anti-clipping")]
-    [SerializeField, Range(10f, 50f)] private float maxBendAngle = 20f;
-
-    [Header("Backstop")]
-    [Tooltip("Drag Spine_04 or Spine_End: defines the plane that prevents crossing into the chest.")]
-    [SerializeField] private Transform torsoRef;
+    [Header("Anti-Clipping & Safety")]
+    [SerializeField] private float scarfRadius = 0.045f;
+    [SerializeField] private float floorMargin = 0.08f;
     [SerializeField] private float backstopOffset = 0.12f;
     [SerializeField] private float backstopHalfWidth = 0.35f;
-
+    [SerializeField] private float teleportThreshold = 1.5f;
+    [SerializeField] private float maxStepDisplacement = 0.16f;
     [SerializeField] private bool debug;
 
+    public ScarfStyleConfig StyleConfig => styleConfig;
     public Transform ScarfRoot => scarfRoot;
     public Transform TorsoRef => torsoRef;
     public CapsuleCollider[] BodyColliders => bodyColliders;
+
+    public void SetStyleConfig(ScarfStyleConfig config) => styleConfig = config;
 
     private Transform[] _bones;
     private float[] _lengthsToNextBone;
@@ -148,17 +136,21 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
             _accumulator -= steps * FixedDt;
             if (_accumulator > FixedDt) _accumulator = 0f;
 
+            ScarfPhysicsSettings phys = styleConfig != null
+                ? styleConfig.Evaluate()
+                : ScarfStyleConfig.DefaultPhysics;
+
             float elapsedSim = steps * FixedDt;
             float rootSpeed = deltaSinceSim.magnitude / Mathf.Max(elapsedSim, FixedDt);
             float speed01 = Mathf.Clamp01(rootSpeed / 14f);
-            Vector3 stepCarry = (deltaSinceSim / steps) * inertiaDamping;
+            Vector3 stepCarry = (deltaSinceSim / steps) * phys.InertiaDamping;
 
             for (int s = 0; s < steps; s++)
             {
                 float alpha = (s + 1f) / steps;
                 Vector3 anchor0 = Vector3.Lerp(_simAnchor0, targetAnchor0, alpha);
                 Vector3 anchor1 = Vector3.Lerp(_simAnchor1, targetAnchor1, alpha);
-                StepKawaii60Hz(anchor0, anchor1, stepCarry, speed01);
+                StepKawaii60Hz(anchor0, anchor1, stepCarry, speed01, in phys);
             }
 
             _simAnchor0 = targetAnchor0;
@@ -227,7 +219,12 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
     /// Parent -> child sequential solve guarantees exact segment lengths (zero stretch),
     /// smooth heavy wool curves, zero collider clipping, and zero energy-pump instability.
     /// </summary>
-    private void StepKawaii60Hz(Vector3 anchor0, Vector3 anchor1, Vector3 stepCarry, float speed01)
+    private void StepKawaii60Hz(
+        Vector3 anchor0,
+        Vector3 anchor1,
+        Vector3 stepCarry,
+        float speed01,
+        in ScarfPhysicsSettings phys)
     {
         int count = _bones.Length;
         _simTime += FixedDt;
@@ -236,8 +233,8 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
         Vector3 backAxis = -transform.forward;
         Vector3 drapeDir = (Vector3.down + backAxis * (0.22f + 0.65f * speed01)).normalized;
 
-        float maxRad = maxBendAngle * Mathf.Deg2Rad;
-        float keepVel = 1f - damping;
+        float maxRad = phys.MaxBendAngle * Mathf.Deg2Rad;
+        float keepVel = 1f - phys.Damping;
         float dtSq = FixedDt * FixedDt;
 
         _positions[0] = anchor0;
@@ -259,11 +256,11 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
             // 2. Gravity + speed-scaled gentle backflow & broad slow wave
             float t = (float)(i - 1) / (count - 2);
             float waveMask = t * t;
-            float phase = _simTime * waveFrequency - i * waveSpatialFreq;
-            float activeWave = waveSideAmplitude + moveWaveSideBoost * speed01;
-            float activeBack = backFlowForce + moveBackFlowBoost * speed01;
+            float phase = _simTime * phys.WaveFrequency - i * phys.WaveSpatialFreq;
+            float activeWave = phys.WaveSideAmplitude + phys.MoveWaveSideBoost * speed01;
+            float activeBack = phys.BackFlowForce + phys.MoveBackFlowBoost * speed01;
 
-            Vector3 accel = Vector3.down * gravity
+            Vector3 accel = Vector3.down * phys.Gravity
                           + backAxis * (activeBack * t)
                           + rightAxis * (Mathf.Sin(phase) * activeWave * waveMask);
 
@@ -275,7 +272,7 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
                 ? drapeDir
                 : Vector3.Lerp(parentDir, drapeDir, 0.28f).normalized;
             Vector3 poseTarget = _positions[i - 1] + restDir * _lengthsToNextBone[i - 1];
-            next = Vector3.Lerp(next, poseTarget, stiffness);
+            next = Vector3.Lerp(next, poseTarget, phys.Stiffness);
 
             // 4. Collisions first (Backstop + Capsules + Floor)
             next = ResolvePointCollisions(next);
@@ -283,7 +280,7 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
             // 5. Top-down exact length + smooth angular limit (starts at i=3 so base drapes freely)
             Vector3 dir = (next - _positions[i - 1]).normalized;
             if (dir.sqrMagnitude < 1e-6f) dir = drapeDir;
-            if (i >= 3 && Vector3.Angle(parentDir, dir) > maxBendAngle)
+            if (i >= 3 && Vector3.Angle(parentDir, dir) > phys.MaxBendAngle)
                 dir = Vector3.RotateTowards(parentDir, dir, maxRad, 0f);
             next = _positions[i - 1] + dir * _lengthsToNextBone[i - 1];
 

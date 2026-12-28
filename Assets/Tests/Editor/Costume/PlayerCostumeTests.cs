@@ -13,6 +13,7 @@ public class PlayerCostumeTests
     private const string ModelFbx = "Assets/_Game/Art/Characters/Player/SARAH_Animations_V1.fbx";
     private const string ControllerPath = "Assets/_Game/Art/Characters/Player/AnimCtrl_Sarah.controller";
     private const string PrefabPath = "Assets/_Game/Prefabs/Player/Player.prefab";
+    private const string DefaultScarfStylePath = "Assets/_Game/Data/Player/ScarfStyle_HeavyWool.asset";
 
     // The controller is layered by weapon: the Base layer carries the unarmed clips and
     // the weapon has its own layer, picked with the AnimID parameter.
@@ -155,6 +156,8 @@ public class PlayerCostumeTests
         Assert.AreEqual(1, resolvers.Length, "exactly one ScarfBoneResolver on the player");
         var resolver = resolvers[0];
         Assert.IsTrue(resolver.enabled, "ScarfBoneResolver is disabled");
+        Assert.IsNotNull(resolver.StyleConfig, "ScarfBoneResolver.styleConfig is not assigned");
+        Assert.AreEqual(DefaultScarfStylePath, AssetDatabase.GetAssetPath(resolver.StyleConfig), "Player.prefab should use ScarfStyle_HeavyWool.asset");
         Assert.IsNotNull(resolver.ScarfRoot, "ScarfBoneResolver.scarfRoot is not assigned");
         Assert.AreEqual("Scarf_Start", resolver.ScarfRoot.name);
         Assert.IsNotNull(resolver.TorsoRef, "ScarfBoneResolver.torsoRef (backstop) is not assigned");
@@ -172,6 +175,33 @@ public class PlayerCostumeTests
     {
         public int Calls;
         public void OnTeleported() => Calls++;
+    }
+
+    [Test]
+    public void ScarfStyleConfig_DefaultsAndExtremesStayInSafeStabilityEnvelope()
+    {
+        var def = ScarfStyleConfig.DefaultPhysics;
+        Assert.AreEqual(28f, def.Gravity, 1e-4f);
+        Assert.AreEqual(0.425f, def.Damping, 1e-4f);
+        Assert.AreEqual(0.13f, def.Stiffness, 1e-4f);
+        Assert.AreEqual(20f, def.MaxBendAngle, 1e-4f);
+        Assert.AreEqual(0.75f, def.InertiaDamping, 1e-4f);
+        Assert.AreEqual(0.4f, def.BackFlowForce, 1e-4f);
+        Assert.AreEqual(2.4f, def.MoveBackFlowBoost, 1e-4f);
+        Assert.AreEqual(1.6f, def.WaveFrequency, 1e-4f);
+        Assert.AreEqual(0.25f, def.WaveSpatialFreq, 1e-4f);
+        Assert.AreEqual(0.2f, def.WaveSideAmplitude, 1e-4f);
+        Assert.AreEqual(1.0f, def.MoveWaveSideBoost, 1e-4f);
+
+        var min = ScarfStyleConfig.Evaluate(-5f, -5f, -5f, -5f, -5f);
+        var max = ScarfStyleConfig.Evaluate(5f, 5f, 5f, 5f, 5f);
+        foreach (var p in new[] { min, max })
+        {
+            Assert.GreaterOrEqual(p.Damping, 0.20f, "damping too low risks energy pump");
+            Assert.GreaterOrEqual(p.InertiaDamping, 0.60f, "inertiaDamping too low risks dash whip");
+            Assert.LessOrEqual(p.MaxBendAngle, 28f, "maxBendAngle too high risks sharp kinks");
+            Assert.GreaterOrEqual(p.Gravity, 16f, "gravity too low makes scarf float");
+        }
     }
 
     [Test]

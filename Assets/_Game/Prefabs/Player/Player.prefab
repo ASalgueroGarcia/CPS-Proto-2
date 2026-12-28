@@ -1215,21 +1215,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2af2d00ceb5665240aad81396fbe2900, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Spectracle.Costume::ScarfBoneResolver
+  styleConfig: {fileID: 11400000, guid: d4e7b20c9a1f48e3b5c62a91f8d3e407, type: 2}
   scarfRoot: {fileID: 710000000000000008}
-  inertiaDamping: 0.75
-  teleportThreshold: 1.5
-  backFlowForce: 0.4
-  moveBackFlowBoost: 2.4
-  waveFrequency: 1.6
-  waveSpatialFreq: 0.25
-  waveSideAmplitude: 0.2
-  moveWaveSideBoost: 1
-  gravity: 28
-  damping: 0.425
-  stiffness: 0.13
-  maxStepDisplacement: 0.16
-  scarfRadius: 0.045
-  floorMargin: 0.08
+  torsoRef: {fileID: 710000000000000007}
   bodyColliders:
   - {fileID: 710000000000000027}
   - {fileID: 710000000000000012}
@@ -1238,8 +1226,10 @@ MonoBehaviour:
   - {fileID: 710000000000000018}
   - {fileID: 710000000000000030}
   - {fileID: 710000000000000021}
-  maxBendAngle: 20
-  torsoRef: {fileID: 710000000000000007}
+  scarfRadius: 0.045
+  floorMargin: 0.08
   backstopOffset: 0.12
   backstopHalfWidth: 0.35
+  teleportThreshold: 1.5
+  maxStepDisplacement: 0.16
   debug: 0
