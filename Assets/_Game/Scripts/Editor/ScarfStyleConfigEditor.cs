@@ -12,10 +12,10 @@ public class ScarfStyleConfigEditor : Editor
         using (new EditorGUI.DisabledScope(true))
             EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Script"));
         EditorGUILayout.Space(4f);
-        DrawBody();
+        DrawBody(insideBox: false);
     }
 
-    internal void DrawBody()
+    internal void DrawBody(bool insideBox = true)
     {
         serializedObject.Update();
         DrawFeelSliders(serializedObject);
@@ -28,9 +28,12 @@ public class ScarfStyleConfigEditor : Editor
         if (!serializedObject.isEditingMultipleObjects)
         {
             EditorGUILayout.Space(6f);
-            _showDerived = EditorGUILayout.Foldout(_showDerived, "Derived Physics (Read-Only)", true);
-            if (_showDerived)
-                DrawDerivedPreview((ScarfStyleConfig)target);
+            using (new EditorGUI.IndentLevelScope(insideBox ? 1 : 0))
+            {
+                _showDerived = EditorGUILayout.Foldout(_showDerived, "Derived Physics (Read-Only)", true);
+                if (_showDerived)
+                    DrawDerivedPreview((ScarfStyleConfig)target);
+            }
         }
     }
 

@@ -37,7 +37,7 @@ public class ScarfBoneResolverEditor : Editor
             {
                 CreateCachedEditor(styleProp.objectReferenceValue, typeof(ScarfStyleConfigEditor), ref _cachedStyleEditor);
                 if (_cachedStyleEditor is ScarfStyleConfigEditor styleEditor)
-                    styleEditor.DrawBody();
+                    styleEditor.DrawBody(insideBox: true);
             }
         }
         else
