@@ -140,20 +140,23 @@ public class SaveSlotsMenuPlayModeTests
         yield return null;
         Assert.AreEqual("HOLD TO ERASE", TextAt(Slot3 + "/PlayBtn/StripBand/StripLabel"));
 
-        // Hold erase on the filled card: progress and confirm show, then the slot is gone.
+        // Hold erase on the filled card: progress shows and the card text blurs under it, then the slot is gone.
+        Assert.IsNull(_menu.transform.Find(Slot3 + "/EraseConfirm"), "no confirmation text covers the act");
         var progress3 = GameObjectAt(Slot3 + "/PlayBtn/EraseProgress").GetComponent<Image>();
-        var confirm3 = GameObjectAt(Slot3 + "/EraseConfirm").GetComponent<TMP_Text>();
         var hold3 = GameObjectAt(Slot3 + "/DeleteBtn").GetComponent<HoldToEraseButton>();
         hold3.OnPointerDown(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
         yield return new WaitForSecondsRealtime(0.5f);
         Assert.Greater(progress3.fillAmount, 0f, "holding shows progress");
         Assert.AreEqual("RELEASE TO KEEP", TextAt(Slot3 + "/PlayBtn/StripBand/StripLabel"));
-        Assert.IsTrue(confirm3.gameObject.activeSelf, "holding asks what is lost");
-        StringAssert.Contains("Pantalone", confirm3.text);
-        StringAssert.Contains("Tickets", confirm3.text);
+        var title3 = GameObjectAt(Slot3 + "/PlayBtn/Label").GetComponent<TMP_Text>();
+        var details3 = GameObjectAt(Slot3 + "/PlayBtn/Details").GetComponent<TMP_Text>();
+        Assert.Less(title3.fontMaterial.GetFloat("_Sharpness"), -0.25f, "holding softly blurs the performer name");
+        Assert.Less(details3.fontMaterial.GetFloat("_Sharpness"), -0.25f, "holding softly blurs the act");
         yield return new WaitForSecondsRealtime(0.8f);
         Assert.IsFalse(_save.Peek(2).Exists, "the hold erased the slot");
         Assert.AreEqual("EMPTY", TextAt(Slot3 + "/PlayBtn/Label"));
+        Assert.AreEqual(0f, title3.fontMaterial.GetFloat("_Sharpness"), "the blur leaves with the erase");
+        Assert.AreEqual(0f, details3.fontMaterial.GetFloat("_Sharpness"));
         hold3.OnPointerUp(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
 
         // Taking an empty slot opens the naming card with a suggested name, selected so typing replaces it.
