@@ -12,6 +12,7 @@ public class ShopManager : MonoBehaviour
 {
     [Header("SHOP SETTINGS")]
     [SerializeField] private Button[] powerUpsButtons = new Button[3]; // Buttons of the powerUps -> add more in the array.
+    [SerializeField] private Button[] soldOutButton = new Button[3];
     [SerializeField] private Button exitButton; // If the player do not want to buy any item.
     [SerializeField] private GameObject shopPanel;
     [SerializeField] private ShopLobbyTablePreview lobbyShop;
@@ -65,6 +66,13 @@ public class ShopManager : MonoBehaviour
             powerUpsButtons[j].onClick.AddListener(() => PowerUpSelect(f));
         }
         exitButton.onClick.AddListener(() => HideShopLogic());
+        foreach (Button sO in soldOutButton)
+        {
+            if (sO != null)
+            {
+                sO.onClick.AddListener(() => Sfx.Play(SoundId.ShopDenied)); // denied sound 4 the moment.
+            }
+        }
         foreach (Selectable selectable in shopPanel.GetComponentsInChildren<Selectable>(true))
         {
             selectable.gameObject.AddComponent<CancelClosesShop>().Shop = this;
@@ -117,9 +125,27 @@ public class ShopManager : MonoBehaviour
         if (selected != null && selected.activeInHierarchy) return;
 
         Button first = powerUpsButtons.Length > 0 && powerUpsButtons[0] != null ? powerUpsButtons[0] : exitButton;
-        events.SetSelectedGameObject(first.gameObject);
-    }
+        events.SetSelectedGameObject(FirstActiveButton().gameObject);    
+        }
+    private Button FirstActiveButton()
+    {
+        foreach (Button item in powerUpsButtons)
+        {
+            if (item != null && item.gameObject.activeInHierarchy){
+                return item;
+            }
+        }
 
+        foreach (Button soldOut in soldOutButton)
+        {
+            if (soldOut != null && soldOut.gameObject.activeInHierarchy)
+            {
+                return soldOut;
+            }
+        }
+
+        return exitButton;
+    }
     // for the stick,arrows... / CONTROLLER.
     private bool ControllerNavigation()
     {
@@ -203,10 +229,22 @@ public class ShopManager : MonoBehaviour
             }
         }
 
-        for(int i = 0; i < iRandom.Count; i++)
+        for(int i = 0; i < _currentPowerUps.Length; i++)
         {
+            bool h = i < iRandom.Count;
+            powerUpsButtons[i].gameObject.SetActive(h);
+            if(soldOutButton[i] != null)
+            {
+                soldOutButton[i].gameObject.SetActive(!h);
+            }
+
+            if (!h)
+            {
+                _currentPowerUps[i] = null;
+                continue;
+            }
+
             _currentPowerUps[i] = availablePowerUps[iRandom[i]];
-            
             itemNameTexts[i].text = _currentPowerUps[i].powerUpName;
             itemDescriptionTexts[i].text = _currentPowerUps[i].powerUpDescription;
             itemPriceTexts[i].text = _currentPowerUps[i].price.ToString();
