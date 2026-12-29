@@ -237,6 +237,7 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
         if (pausePanel != null)
         {
             pausePanel.SetActive(false);
+            MenuPointerScope.Attach(pausePanel);
             SelectOnEnable pauseFirst = pausePanel.GetComponentInChildren<SelectOnEnable>(true);
             _pauseSelectionMode = MenuSelectionMode.Ensure(
                 pausePanel, pauseFirst != null ? pauseFirst.FirstSelected : null);
@@ -501,7 +502,11 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
         // pausing over it left the pause menu with no focused button. Close it before pausing.
         if (ShopManager.Open != null) ShopManager.Open.HideShopLogic();
 
-        if (pausePanel != null) pausePanel.SetActive(true);
+        if (pausePanel != null)
+        {
+            MenuPointerScope.Attach(pausePanel);
+            pausePanel.SetActive(true);
+        }
         if (inGamePauseButton != null) inGamePauseButton.gameObject.SetActive(false);
         Time.timeScale = 0f;
         _isPaused = true;

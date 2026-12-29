@@ -210,9 +210,11 @@ public class ActSelectPlayModeTests
 
         yield return TapButton(GamepadButton.DpadRight);
         Assert.IsTrue(SelectedBorder(1).activeSelf, "D-pad right moves to unlocked Act II");
+        Assert.IsTrue(MenuCursorMode.IsPointerHidden, "Gamepad input hides the pointer on the act poster.");
 
         yield return TapButton(GamepadButton.East);
         Assert.IsFalse(ActSelectScreen.IsOpen, "East steps back");
+        Assert.IsFalse(MenuCursorMode.IsPointerHidden, "Leaving the poster brings the pointer back.");
         Assert.IsFalse(Player.IsPaused);
         Assert.AreEqual(0, ActProgress.SelectedAct, "step back does not change ActProgress pick");
         Assert.AreEqual(0, _flow.EnterHubCalls);

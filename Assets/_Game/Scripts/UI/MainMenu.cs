@@ -26,6 +26,7 @@ public class MainMenu : MonoBehaviour, IMainMenuView
     private void Awake()
     {
         MenuSelectionMode.Ensure(menuPanel, playButton);
+        MenuPointerScope.Attach(menuPanel);
     }
 
     private TMP_Text PlayLabel

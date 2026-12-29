@@ -26,7 +26,11 @@ public class SlotNamingCard : MonoBehaviour
     private bool _wired;
     private int _openedFrame;
 
-    private void Awake() => EnsureWired();
+    private void Awake()
+    {
+        EnsureWired();
+        MenuPointerScope.Attach(gameObject);
+    }
 
     private void EnsureWired()
     {

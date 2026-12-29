@@ -23,6 +23,7 @@ public class MenuSelectionModePlayModeTests
     private const string UiPrefab = "Assets/_Game/Prefabs/UI/UI.prefab";
 
     private SaveService _previousSave;
+    private SaveService _save;
     private SettingsService _previousSettings;
     private RunSession _previousRun;
     private IGameFlow _previousFlow;
@@ -73,8 +74,8 @@ public class MenuSelectionModePlayModeTests
         var store = new JsonFileStore(_folder);
         var settings = new SettingsService(store);
         settings.Load();
-        var save = new SaveService(store);
-        Services.Install(save, settings, new RunSession(save));
+        _save = new SaveService(store);
+        Services.Install(_save, settings, new RunSession(_save));
         Services.RegisterFlow(new FakeFlow());
 
         if (EventSystem.current == null)
@@ -137,6 +138,8 @@ public class MenuSelectionModePlayModeTests
         yield return MoveMouse(ScreenCenter(settings));
         Assert.AreSame(settings.gameObject, EventSystem.current.currentSelectedGameObject,
             "Mouse selects the hovered button.");
+        Assert.IsFalse(MenuCursorMode.IsPointerHidden, "Moving the mouse brings the pointer back.");
+        Assert.IsTrue(Cursor.visible);
 
         yield return MoveMouse(EmptyPoint());
         Assert.IsNull(EventSystem.current.currentSelectedGameObject,
@@ -149,14 +152,20 @@ public class MenuSelectionModePlayModeTests
         yield return TapKey(Key.Q);
         Assert.AreSame(settings.gameObject, EventSystem.current.currentSelectedGameObject,
             "Keyboard input resumes from the last selected button.");
+        Assert.IsTrue(MenuCursorMode.IsPointerHidden, "Keyboard input hides the pointer in the main menu.");
+        Assert.IsFalse(Cursor.visible);
 
         yield return MoveMouse(ScreenCenter(exit));
         Assert.AreSame(exit.gameObject, EventSystem.current.currentSelectedGameObject);
+        Assert.IsFalse(MenuCursorMode.IsPointerHidden, "Moving the mouse shows the pointer again.");
+        Assert.IsTrue(Cursor.visible);
         yield return MoveMouse(EmptyPoint());
         Assert.IsNull(EventSystem.current.currentSelectedGameObject);
         yield return TapKey(Key.UpArrow);
         Assert.AreSame(settings.gameObject, EventSystem.current.currentSelectedGameObject,
             "Arrow navigation starts from the last selected button (Exit up to Settings).");
+        Assert.IsTrue(MenuCursorMode.IsPointerHidden, "Arrow navigation hides the pointer.");
+        Assert.IsFalse(Cursor.visible);
     }
 
     [UnityTest]
@@ -193,6 +202,8 @@ public class MenuSelectionModePlayModeTests
         yield return MoveMouse(ScreenCenter(options));
         Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
             "Mouse selects the hovered pause button.");
+        Assert.IsFalse(MenuCursorMode.IsPointerHidden);
+        Assert.IsTrue(Cursor.visible);
 
         yield return MoveMouse(EmptyPoint());
         Assert.IsNull(EventSystem.current.currentSelectedGameObject,
@@ -205,22 +216,81 @@ public class MenuSelectionModePlayModeTests
         yield return TapKey(Key.Q);
         Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
             "Keyboard input resumes from the last selected pause button.");
+        Assert.IsTrue(MenuCursorMode.IsPointerHidden, "Keyboard input hides the pointer in pause.");
+        Assert.IsFalse(Cursor.visible);
         yield return TapKey(Key.DownArrow);
         Assert.AreSame(mainMenu.gameObject, EventSystem.current.currentSelectedGameObject,
             "Arrow navigation starts from the last selected pause button (Options down to Main Menu).");
 
         yield return MoveMouse(ScreenCenter(resume));
         Assert.AreSame(resume.gameObject, EventSystem.current.currentSelectedGameObject);
+        Assert.IsFalse(MenuCursorMode.IsPointerHidden, "Moving the mouse shows the pointer in pause.");
+        Assert.IsTrue(Cursor.visible);
         yield return MoveMouse(EmptyPoint());
         Assert.IsNull(EventSystem.current.currentSelectedGameObject);
 
         yield return TapButton(GamepadButton.North);
         Assert.AreSame(resume.gameObject, EventSystem.current.currentSelectedGameObject,
             "Gamepad input resumes from the last selected pause button.");
+        Assert.IsTrue(MenuCursorMode.IsPointerHidden, "Gamepad input hides the pointer in pause.");
+        Assert.IsFalse(Cursor.visible);
         yield return TapButton(GamepadButton.DpadDown);
         Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
             "D-pad navigation starts from the last selected pause button (Resume down to Options).");
     }
+
+    [UnityTest]
+    public IEnumerator SlotSelect_HoveringErase_ThenGamepadSelectingAnother_ClearsHoverAndHidesPointer()
+    {
+        _save.SelectSlot(2, "Pantalone");
+        _save.Save();
+        _save.SelectSlot(0, "Arlecchino");
+        _save.Save();
+        _save.SelectSlot(2);
+
+        _menu = InstantiatePrefab(MainMenuPrefab);
+        yield return null;
+        yield return null;
+        yield return new WaitForSecondsRealtime(0.45f);
+
+        _menu.transform.Find("MenuPanel/PlayBtn").GetComponent<Button>().onClick.Invoke();
+        yield return new WaitForSecondsRealtime(0.45f);
+
+        Transform slot1 = _menu.transform.Find("SlotSelectPanel/Window/Slots/Slot1");
+        Transform slot3 = _menu.transform.Find("SlotSelectPanel/Window/Slots/Slot3");
+        Button delete1 = slot1.Find("DeleteBtn").GetComponent<Button>();
+        Button delete3 = slot3.Find("DeleteBtn").GetComponent<Button>();
+        Assert.IsNotNull(delete1);
+        Assert.IsNotNull(delete3);
+
+        yield return MoveMouse(ScreenCenter(delete1.transform));
+        yield return new WaitForSecondsRealtime(0.15f);
+        Assert.Greater(ColorOf(delete1), 0.95f, "The hovered hold-to-erase control highlights under the mouse.");
+        Assert.IsFalse(MenuCursorMode.IsPointerHidden);
+
+        EventSystem.current.SetSelectedGameObject(delete3.gameObject);
+        yield return null;
+        yield return null;
+
+        yield return TapButton(GamepadButton.North);
+        yield return new WaitForSecondsRealtime(0.15f);
+
+        Assert.IsTrue(MenuCursorMode.IsPointerHidden, "Gamepad input hides the pointer on the slot screen.");
+        Assert.IsFalse(Cursor.visible);
+        Assert.AreSame(delete3.gameObject, EventSystem.current.currentSelectedGameObject);
+        Assert.Greater(ColorOf(delete3), 0.95f, "The gamepad-selected erase control stays highlighted.");
+        Assert.Less(ColorOf(delete1), 0.9f, "The previously hovered erase control stops being highlighted.");
+
+        yield return MoveMouse(EmptyPoint());
+        yield return MoveMouse(ScreenCenter(delete1.transform));
+        yield return new WaitForSecondsRealtime(0.15f);
+        Assert.IsFalse(MenuCursorMode.IsPointerHidden, "Moving the mouse shows the pointer again.");
+        Assert.IsTrue(Cursor.visible);
+        Assert.Greater(ColorOf(delete1), 0.95f, "Hover returns to the control under the pointer.");
+    }
+
+    private static float ColorOf(Button button) =>
+        button.targetGraphic != null ? button.targetGraphic.canvasRenderer.GetColor().maxColorComponent : 0f;
 
     [UnityTest]
     public IEnumerator PauseOptions_BackFromSettings_ReturnsFocusToOptions_AndLeavesPauseOpen()

@@ -34,6 +34,7 @@ public class SlotSelectCanvasView : MonoBehaviour, ISlotSelectView
             cards[slot].Bind(slot, chosen => SlotChosen?.Invoke(chosen), erased => EraseRequested?.Invoke(erased));
         }
 
+        MenuPointerScope.Attach(panel);
         CancelRelay.AddTo(panel, Back);
 
         if (namingCard == null)

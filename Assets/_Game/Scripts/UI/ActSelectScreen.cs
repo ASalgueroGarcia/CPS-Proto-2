@@ -24,6 +24,7 @@ public class ActSelectScreen : MonoBehaviour
     private void Awake()
     {
         overlay.SetActive(false);
+        MenuPointerScope.Attach(overlay);
     }
 
     private void OnDisable()
@@ -39,6 +40,7 @@ public class ActSelectScreen : MonoBehaviour
         _openedFrame = Time.frameCount;
         _cursor = ActProgress.IsUnlocked(ActProgress.SelectedAct) ? ActProgress.SelectedAct : 0;
         Player.IsPaused = true;
+        MenuPointerScope.Attach(overlay);
         overlay.SetActive(true);
         Refresh();
     }
