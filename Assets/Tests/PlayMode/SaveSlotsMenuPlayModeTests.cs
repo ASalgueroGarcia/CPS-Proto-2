@@ -80,6 +80,27 @@ public class SaveSlotsMenuPlayModeTests
     }
 
     [UnityTest]
+    public IEnumerator PlayButton_SaysNewGameOnFreshInstall_AndResumeOnceASlotExists()
+    {
+        yield return null;
+        Assert.AreEqual("NEW GAME", TextAt("MenuPanel/PlayBtn/Label"), "No slot holds a save yet.");
+
+        Click("MenuPanel/PlayBtn");
+        yield return null;
+        Click("SlotSelectPanel/Window/BackBtn");
+        yield return null;
+
+        _save.SelectSlot(0, "Pantalone");
+        _save.Save();
+        Click("MenuPanel/PlayBtn");
+        yield return null;
+        Click("SlotSelectPanel/Window/BackBtn");
+        yield return null;
+
+        Assert.AreEqual("RESUME", TextAt("MenuPanel/PlayBtn/Label"), "A slot holds a save now.");
+    }
+
+    [UnityTest]
     public IEnumerator TheSaveSlotsScreen_NamesATakesAndErasesThroughTheRealPrefab()
     {
         // A filled slot so the cards show a performer and a play time.

@@ -37,7 +37,7 @@ public class MenuPresenterTests
 
         _slots = new SlotSelectPresenter(_slotView, _save, _flow, () => "Harlequin");
         _settingsPresenter = new SettingsPresenter(_settingsView, _settings);
-        _main = new MainMenuPresenter(_menuView, _slots, _settingsPresenter, _flow);
+        _main = new MainMenuPresenter(_menuView, _slots, _settingsPresenter, _flow, anySaveExists: () => _save.HasAnySave());
         _main.Open();
     }
 
@@ -48,6 +48,22 @@ public class MenuPresenterTests
         _slots.Dispose();
         _settingsPresenter.Dispose();
         _folder.Dispose();
+    }
+
+    [Test]
+    public void MainMenu_PlayLabel_IsNewGameWithoutSaves_AndResumeWithOne()
+    {
+        Assert.AreEqual(MainMenuPresenter.NewGameLabel, _menuView.PlayLabel, "Fresh install: no save yet.");
+
+        _save.SelectSlot(0, "Pantalone");
+        _save.Save();
+        _main.Open();
+        Assert.AreEqual(MainMenuPresenter.ResumeLabel, _menuView.PlayLabel, "A slot holds a save now.");
+
+        _menuView.ResumeRequested?.Invoke();
+        _slotView.EraseRequested?.Invoke(0);
+        _slotView.BackRequested?.Invoke();
+        Assert.AreEqual(MainMenuPresenter.NewGameLabel, _menuView.PlayLabel, "Deleting the last save switches the label back.");
     }
 
     [Test]
@@ -414,10 +430,13 @@ public class MenuPresenterTests
         public Action ResumeRequested;
         public Action SettingsRequested;
         public Action ExitRequested;
+        public string PlayLabel { get; private set; }
 
         event Action IMainMenuView.ResumeRequested { add => ResumeRequested += value; remove => ResumeRequested -= value; }
         event Action IMainMenuView.SettingsRequested { add => SettingsRequested += value; remove => SettingsRequested -= value; }
         event Action IMainMenuView.ExitRequested { add => ExitRequested += value; remove => ExitRequested -= value; }
+
+        public void SetPlayLabel(string label) => PlayLabel = label;
     }
 
     private class FakeSlotView : FakeView, ISlotSelectView
