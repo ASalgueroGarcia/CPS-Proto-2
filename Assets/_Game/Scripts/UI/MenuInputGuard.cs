@@ -1,17 +1,17 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 /// <summary>
 /// Two input rules the Canvas menu screens share, kept on the menu's root canvas:
-/// - Right after a screen changes, pointer clicks are ignored for a moment. Otherwise the second
-///   click of a double-click lands on whatever the new screen put under the cursor: a save's PLAY
-///   under RESUME, the dialog's DELETE under the slot's DELETE, a slot under KEEP.
-/// - Keyboard / gamepad input needs a selected control (arrows, Submit, Esc / B only reach one),
-///   so when the selection was cleared by the pointer the last control is selected again as soon
-///   as the player starts using the keyboard or a gamepad. Pointer-only use may leave nothing
-///   selected while hovering empty space.
-/// The views call Hold() whenever they show something; the guard adds itself the first time.
+/// - Right after a screen changes, pointer clicks are ignored for a moment so the second click of a
+///   double-click can't land on whatever the new screen put under the cursor (a save's PLAY under
+///   RESUME, a slot under KEEP).
+/// - Focus never stays empty on the views that don't run MenuSelectionMode (slots, settings,
+///   naming): when a pointer click clears the selection, the next keyboard / gamepad input selects
+///   the last control again so navigation keeps working. MenuSelectionMode itself runs before
+///   EventSystem and restores its own panel first, so this guard leaves that selection in place.
 /// </summary>
 public class MenuInputGuard : MonoBehaviour
 {
@@ -25,6 +25,8 @@ public class MenuInputGuard : MonoBehaviour
     /// <summary>Ignores pointer clicks on the menu that <paramref name="view"/> belongs to for a moment.</summary>
     public static void Hold(Component view)
     {
+        if (view == null) return;
+
         Canvas canvas = view.GetComponentInParent<Canvas>(true);
         if (canvas == null) return;
 
@@ -56,10 +58,10 @@ public class MenuInputGuard : MonoBehaviour
             _clicksBackAt = -1f;
         }
 
-        KeepSelection();
+        RestoreFocusOnNavigation();
     }
 
-    private void KeepSelection()
+    private void RestoreFocusOnNavigation()
     {
         EventSystem events = EventSystem.current;
         if (events == null) return;
@@ -87,19 +89,10 @@ public class MenuInputGuard : MonoBehaviour
         if (gamepad == null) return false;
         if (gamepad.leftStick.ReadValue().sqrMagnitude >= 0.25f) return true;
         if (gamepad.rightStick.ReadValue().sqrMagnitude >= 0.25f) return true;
-        return gamepad.buttonSouth.wasPressedThisFrame
-               || gamepad.buttonNorth.wasPressedThisFrame
-               || gamepad.buttonEast.wasPressedThisFrame
-               || gamepad.buttonWest.wasPressedThisFrame
-               || gamepad.dpad.up.wasPressedThisFrame
-               || gamepad.dpad.down.wasPressedThisFrame
-               || gamepad.dpad.left.wasPressedThisFrame
-               || gamepad.dpad.right.wasPressedThisFrame
-               || gamepad.leftShoulder.wasPressedThisFrame
-               || gamepad.rightShoulder.wasPressedThisFrame
-               || gamepad.leftStickButton.wasPressedThisFrame
-               || gamepad.rightStickButton.wasPressedThisFrame
-               || gamepad.startButton.wasPressedThisFrame
-               || gamepad.selectButton.wasPressedThisFrame;
+        foreach (InputControl control in gamepad.allControls)
+        {
+            if (control is ButtonControl button && button.wasPressedThisFrame) return true;
+        }
+        return false;
     }
 }

@@ -2,14 +2,16 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.UI;
 
 /// <summary>
-/// Keeps a menu's selection in step with the device the player is using.
-/// Keyboard / gamepad keep a selected control (the first one by default, then wherever
-/// navigation moved it). Moving the mouse switches to pointer selection: only the control under
-/// the cursor is selected, and over empty space nothing is selected. The next keyboard / gamepad
-/// input switches back and resumes from the last selected control.
+/// Single owner of keyboard / gamepad vs mouse selection for one menu panel.
+/// Keyboard / gamepad keep a selected control inside this panel (the first one by default, then
+/// wherever navigation moved it; focus that lands outside the panel returns here before EventSystem
+/// runs). Moving the mouse switches to pointer selection: only the control under the cursor is
+/// selected, and over empty space nothing is selected for as long as the mouse rests. The next
+/// keyboard / gamepad input switches back and resumes from the last selected control.
 /// </summary>
 // EventSystem itself runs at -1000; restore selection before it so a restored control can still
 // receive that frame's Move / Submit.
@@ -68,30 +70,9 @@ public class MenuSelectionMode : MonoBehaviour
         EventSystem events = EventSystem.current;
         if (events == null) return;
 
-        Mouse mouse = Mouse.current;
-        bool pointerMoved = false;
-        bool pointerPressed = false;
-        if (mouse != null)
-        {
-            Vector2 position = mouse.position.ReadValue();
-            if (!_hasMousePosition)
-            {
-                _lastMousePosition = position;
-                _hasMousePosition = true;
-            }
-            else
-            {
-                pointerMoved = (position - _lastMousePosition).sqrMagnitude >= MouseMoveThresholdSq
-                               || mouse.delta.ReadValue().sqrMagnitude >= MouseMoveThresholdSq;
-                _lastMousePosition = position;
-            }
-
-            pointerPressed = mouse.leftButton.wasPressedThisFrame
-                             || mouse.rightButton.wasPressedThisFrame
-                             || mouse.middleButton.wasPressedThisFrame;
-        }
-
+        bool pointerMoved = ReadMouse(out bool pointerPressed);
         bool navigation = NavigationPressedThisFrame();
+
         if (navigation) _pointerMode = false;
         else if (pointerMoved || pointerPressed) _pointerMode = true;
 
@@ -104,11 +85,37 @@ public class MenuSelectionMode : MonoBehaviour
             return;
         }
 
+        // Also pulls focus back inside this panel if navigation or another screen moved it out.
         if (!IsUsableSelection(selected))
         {
             GameObject restore = IsUsableSelection(_lastSelected) ? _lastSelected : FirstSelection();
             if (restore != null) events.SetSelectedGameObject(restore);
         }
+    }
+
+    private bool ReadMouse(out bool pointerPressed)
+    {
+        pointerPressed = false;
+        Mouse mouse = Mouse.current;
+        if (mouse == null) return false;
+
+        Vector2 position = mouse.position.ReadValue();
+        bool moved = false;
+        if (!_hasMousePosition)
+        {
+            _hasMousePosition = true;
+        }
+        else
+        {
+            moved = (position - _lastMousePosition).sqrMagnitude >= MouseMoveThresholdSq
+                    || mouse.delta.ReadValue().sqrMagnitude >= MouseMoveThresholdSq;
+        }
+
+        _lastMousePosition = position;
+        pointerPressed = mouse.leftButton.wasPressedThisFrame
+                         || mouse.rightButton.wasPressedThisFrame
+                         || mouse.middleButton.wasPressedThisFrame;
+        return moved;
     }
 
     private void SelectToPointer(EventSystem events)
@@ -135,8 +142,8 @@ public class MenuSelectionMode : MonoBehaviour
         GameObject hit = _raycasts[0].gameObject;
         if (hit == null) return null;
         Selectable selectable = hit.GetComponentInParent<Selectable>();
-        if (selectable == null || !selectable.transform.IsChildOf(transform)) return null;
-        return selectable.IsInteractable() && selectable.gameObject.activeInHierarchy ? selectable : null;
+        if (selectable == null || !IsUsableSelection(selectable.gameObject)) return null;
+        return selectable;
     }
 
     private bool NavigationPressedThisFrame()
@@ -150,20 +157,14 @@ public class MenuSelectionMode : MonoBehaviour
         if (gamepad != null)
         {
             stickPushed = gamepad.leftStick.ReadValue().sqrMagnitude >= StickThreshold * StickThreshold;
-            gamepadPressed = gamepad.buttonSouth.wasPressedThisFrame
-                             || gamepad.buttonNorth.wasPressedThisFrame
-                             || gamepad.buttonEast.wasPressedThisFrame
-                             || gamepad.buttonWest.wasPressedThisFrame
-                             || gamepad.dpad.up.wasPressedThisFrame
-                             || gamepad.dpad.down.wasPressedThisFrame
-                             || gamepad.dpad.left.wasPressedThisFrame
-                             || gamepad.dpad.right.wasPressedThisFrame
-                             || gamepad.leftShoulder.wasPressedThisFrame
-                             || gamepad.rightShoulder.wasPressedThisFrame
-                             || gamepad.leftStickButton.wasPressedThisFrame
-                             || gamepad.rightStickButton.wasPressedThisFrame
-                             || gamepad.startButton.wasPressedThisFrame
-                             || gamepad.selectButton.wasPressedThisFrame;
+            foreach (InputControl control in gamepad.allControls)
+            {
+                if (control is ButtonControl button && button.wasPressedThisFrame)
+                {
+                    gamepadPressed = true;
+                    break;
+                }
+            }
         }
 
         bool stickStarted = stickPushed && !_stickHeld;
@@ -180,7 +181,7 @@ public class MenuSelectionMode : MonoBehaviour
 
     private GameObject FirstSelection()
     {
-        if (firstSelected != null && IsUsableSelection(firstSelected.gameObject))
+        if (IsUsableSelection(firstSelected != null ? firstSelected.gameObject : null))
             return firstSelected.gameObject;
 
         foreach (Selectable selectable in GetComponentsInChildren<Selectable>(false))

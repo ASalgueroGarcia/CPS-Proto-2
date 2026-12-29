@@ -47,19 +47,19 @@ public class MenuSelectionModePlayModeTests
         for (int i = 0; i < SceneManager.sceneCount; i++)
         {
             Scene scene = SceneManager.GetSceneAt(i);
-            if (scene != clean && scene.isLoaded && scene.name != "DontDestroyOnLoad") leftovers.Add(scene);
+            if (scene == clean || !scene.isLoaded || scene.name == "DontDestroyOnLoad") continue;
+            if (scene.name.StartsWith("InitTestScene")) continue; // owned by the test runner; unloading it stalls PlayMode
+            leftovers.Add(scene);
         }
         foreach (Scene scene in leftovers)
         {
             AsyncOperation unload = SceneManager.UnloadSceneAsync(scene);
-            if (unload != null) while (!unload.isDone) yield return null;
+            float deadline = Time.realtimeSinceStartup + 2f;
+            while (unload != null && !unload.isDone && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
         }
-        foreach (UIManager leftover in Object.FindObjectsByType<UIManager>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            Object.Destroy(leftover.gameObject);
-        }
-        yield return null;
-
         _previousSave = Services.Save;
         _previousSettings = Services.Settings;
         _previousRun = Services.Run;
@@ -200,7 +200,7 @@ public class MenuSelectionModePlayModeTests
         yield return null;
         yield return null;
         Assert.IsNull(EventSystem.current.currentSelectedGameObject,
-            "KeepPauseFocus must not reselect while the mouse rests on empty space.");
+            "Selection guard must not reselect while the mouse rests on empty space.");
 
         yield return TapKey(Key.Q);
         Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
@@ -220,6 +220,74 @@ public class MenuSelectionModePlayModeTests
         yield return TapButton(GamepadButton.DpadDown);
         Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
             "D-pad navigation starts from the last selected pause button (Resume down to Options).");
+    }
+
+    [UnityTest]
+    public IEnumerator PauseOptions_BackFromSettings_ReturnsFocusToOptions_AndLeavesPauseOpen()
+    {
+        if (UIManager.Instance == null)
+        {
+            _ui = InstantiatePrefab(UiPrefab);
+        }
+        yield return null;
+        yield return new WaitForSecondsRealtime(0.3f);
+
+        UIManager.Instance.Pause();
+        yield return new WaitForSecondsRealtime(0.6f);
+
+        Transform panel = UIManager.Instance.transform.Find("PausePanel");
+        Transform options = panel.Find("Panel/Signs/ButtonList/OptionsBtn");
+        Assert.IsNotNull(options);
+
+        EventSystem.current.SetSelectedGameObject(options.gameObject);
+        yield return null;
+        UIManager.Instance.OpenSettings();
+        yield return new WaitForSecondsRealtime(0.4f);
+        Assert.IsTrue(UIManager.Instance.IsSettingsOpen, "Options opens settings over pause.");
+
+        SettingsCanvasView settings = UIManager.Instance.GetComponentInChildren<SettingsCanvasView>(true);
+        Assert.IsNotNull(settings);
+        settings.Back();
+        yield return new WaitForSecondsRealtime(0.6f);
+        yield return null;
+
+        Assert.IsFalse(UIManager.Instance.IsSettingsOpen, "Back closes settings.");
+        Assert.IsTrue(UIManager.Instance.IsPaused, "Pause stays open behind settings.");
+        Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Back returns focus to the Options button that opened settings.");
+
+        Transform mainMenu = panel.Find("Panel/Signs/ButtonList/MainMenuBtn");
+        EventSystem.current.SetSelectedGameObject(null);
+        yield return TapKey(Key.DownArrow);
+        Assert.AreSame(mainMenu.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Keyboard navigation still moves inside pause after settings closed.");
+
+        UIManager.Instance.Resume();
+    }
+
+    [UnityTest]
+    public IEnumerator SubScreen_AfterPointerClearsSelection_KeyboardRestoresLastControl()
+    {
+        _menu = InstantiatePrefab(MainMenuPrefab);
+        yield return null;
+        yield return null;
+        yield return new WaitForSecondsRealtime(0.45f);
+
+        _menu.transform.Find("MenuPanel/PlayBtn").GetComponent<Button>().onClick.Invoke();
+        yield return new WaitForSecondsRealtime(0.3f);
+
+        GameObject lastSelected = EventSystem.current.currentSelectedGameObject;
+        Assert.IsNotNull(lastSelected, "The slot screen selects a card on open.");
+
+        EventSystem.current.SetSelectedGameObject(null);
+        yield return null;
+        yield return null;
+        Assert.IsNull(EventSystem.current.currentSelectedGameObject,
+            "A pointer click on empty space can leave the slot screen with nothing selected.");
+
+        yield return TapKey(Key.Q);
+        Assert.AreSame(lastSelected, EventSystem.current.currentSelectedGameObject,
+            "The next keyboard/gamepad input restores focus on screens without MenuSelectionMode.");
     }
 
     private static GameObject InstantiatePrefab(string path)

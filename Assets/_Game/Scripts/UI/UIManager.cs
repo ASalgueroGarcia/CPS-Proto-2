@@ -48,7 +48,6 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
     private static UIManager _instance;
     private Coroutine _restartAfterDeath;
     private bool _specialWasCooling;
-    private GameObject _lastPauseSelection;
     private MenuSelectionMode _pauseSelectionMode;
 
     public static UIManager Instance => _instance;
@@ -324,8 +323,8 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
         // the same scene has a player, so pausing keeps working there.
         if (SceneManager.GetActiveScene().name == "MainMenu" && GameObject.FindWithTag("Player") == null) return;
 
-        // With the settings open, Esc is their Back (Cancel), not Resume.
-        if (settingsOpen) return;
+        // With settings or the act poster open, Esc is their Back (Cancel), not Pause / Resume.
+        if (settingsOpen || ActSelectScreen.IsOpen) return;
 
         // Esc is also the UI Cancel: in the shop it closes the shop (as B does), it doesn't pause over it.
         if (!_isPaused && ShopManager.Open != null && context.control != null && context.control.device is Keyboard)
@@ -347,11 +346,7 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
         // Safety check: Ensure HUD stays hidden in non-gameplay scenes
         RefreshHUDVisibility();
 
-        if (_isPaused)
-        {
-            KeepPauseFocus();
-            return;
-        }
+        if (_isPaused) return;
 
         if (playerUICanvas != null && playerUICanvas.activeSelf)
         {
@@ -441,36 +436,6 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
         }
     }
 
-    // The D-pad's automatic navigation also finds the buttons behind the pause menu (the shop, the map
-    // nodes), and A on one of them would buy or enter a room while paused. Bring focus back to the menu.
-    private void KeepPauseFocus()
-    {
-        if (settingsOpen) return;
-
-        EventSystem events = EventSystem.current;
-        if (events == null || pausePanel == null || !pausePanel.activeInHierarchy) return;
-
-        GameObject selected = events.currentSelectedGameObject;
-        if (selected == null) return; // pointer mode may deliberately leave nothing highlighted
-
-        if (selected.activeInHierarchy && selected.transform.IsChildOf(pausePanel.transform))
-        {
-            _lastPauseSelection = selected;
-            return;
-        }
-
-        GameObject back = _lastPauseSelection != null && _lastPauseSelection.activeInHierarchy ? _lastPauseSelection : null;
-        if (back == null)
-        {
-            foreach (Selectable selectable in pausePanel.GetComponentsInChildren<Selectable>())
-            {
-                if (selectable.IsInteractable()) { back = selectable.gameObject; break; }
-            }
-        }
-
-        if (back != null) events.SetSelectedGameObject(back);
-    }
-
     // GDD, HUD states: empty when just used, fills bottom to top, gold until used, one sound when ready.
     private void UpdateSpecialIndicator()
     {
@@ -536,16 +501,13 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
         // pausing over it left the pause menu with no focused button. Close it before pausing.
         if (ShopManager.Open != null) ShopManager.Open.HideShopLogic();
 
-        if (pausePanel != null){
-            pausePanel.SetActive(true);
-            if (_pauseSelectionMode != null) _pauseSelectionMode.enabled = true;
-        }
+        if (pausePanel != null) pausePanel.SetActive(true);
         if (inGamePauseButton != null) inGamePauseButton.gameObject.SetActive(false);
-        _lastPauseSelection = null;
         Time.timeScale = 0f;
         _isPaused = true;
-        Player.IsPaused = _isPaused;
+        Player.IsPaused = true;
         SetPauseNoise(true);
+        SyncPauseSelection();
     }
 
     private static void SetPauseNoise(bool on)
@@ -580,7 +542,7 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
             settingsOpen = false;
             view.Hide();
         }
-        if (_pauseSelectionMode != null) _pauseSelectionMode.enabled = true;
+        SyncPauseSelection();
     }
 
     /// <summary>Pause menu "Options": opens the settings menu over the pause menu. Back returns to it.</summary>
@@ -591,18 +553,26 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
 
         settingsPresenter ??= new SettingsPresenter(view, Services.Settings);
         settingsOpen = true;
-        if (_pauseSelectionMode != null) _pauseSelectionMode.enabled = false;
+        SyncPauseSelection();
         EventSystem events = EventSystem.current;
         GameObject pressed = events != null ? events.currentSelectedGameObject : null;
         settingsPresenter.Open(() =>
         {
             settingsOpen = false;
+            SyncPauseSelection();
             if (events != null && pressed != null && pressed.activeInHierarchy)
             {
                 events.SetSelectedGameObject(pressed);
             }
-            if (_pauseSelectionMode != null) _pauseSelectionMode.enabled = true;
         });
+    }
+
+    // MenuSelectionMode on pausePanel owns selection (and keeps it inside pausePanel) whenever the
+    // pause menu is showing on its own. Settings sits inside pausePanel, so it owns selection instead
+    // while open. Keeping selection in one component avoids focus tug-of-war after EventSystem ran.
+    private void SyncPauseSelection()
+    {
+        if (_pauseSelectionMode != null) _pauseSelectionMode.enabled = _isPaused && !settingsOpen;
     }
 
     /// <summary>Pause menu "Main Menu": abandons the active run and returns to the title screen.</summary>

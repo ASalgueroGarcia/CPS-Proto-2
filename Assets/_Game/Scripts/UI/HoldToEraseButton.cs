@@ -8,27 +8,23 @@ using UnityEngine.EventSystems;
 public class HoldToEraseButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
 {
     private SlotCard _card;
-    private bool _held;
 
     private void Awake() => _card = GetComponentInParent<SlotCard>();
 
     public void OnPointerDown(PointerEventData eventData)
     {
-        if (eventData.button != PointerEventData.InputButton.Left) return;
-        _held = true;
-        if (_card != null) _card.SetPointerEraseHeld(true);
+        if (eventData.button == PointerEventData.InputButton.Left) SetHeld(true);
     }
 
-    public void OnPointerUp(PointerEventData eventData) => Release();
+    public void OnPointerUp(PointerEventData eventData) => SetHeld(false);
 
-    public void OnPointerExit(PointerEventData eventData) => Release();
+    public void OnPointerExit(PointerEventData eventData) => SetHeld(false);
 
-    private void OnDisable() => Release();
+    private void OnDisable() => SetHeld(false);
 
-    private void Release()
+    private void SetHeld(bool held)
     {
-        if (!_held) return;
-        _held = false;
-        if (_card != null) _card.SetPointerEraseHeld(false);
+        if (_card == null) _card = GetComponentInParent<SlotCard>();
+        if (_card != null) _card.SetPointerEraseHeld(held);
     }
 }

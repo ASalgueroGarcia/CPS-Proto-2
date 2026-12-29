@@ -80,26 +80,26 @@ public class ActCard : MonoBehaviour
         Color fill;
         Color label;
 
-        if (state == State.Selected)
+        switch (state)
         {
-            frame = accentColor;
-            fill = accentColor;
-            label = Color.white;
-            cueLabel.text = finished ? "PLAY AGAIN    E" : "TAKE YOUR SEAT    E";
-        }
-        else if (state == State.Finished)
-        {
-            frame = accentColor;
-            fill = Color.clear;
-            label = accentColor;
-            cueLabel.text = "PLAY AGAIN    E";
-        }
-        else
-        {
-            frame = quietCueColor;
-            fill = Color.clear;
-            label = quietCueColor;
-            cueLabel.text = "SELECT    ←  →";
+            case State.Selected:
+                frame = accentColor;
+                fill = accentColor;
+                label = Color.white;
+                cueLabel.text = finished ? "PLAY AGAIN    E" : "TAKE YOUR SEAT    E";
+                break;
+            case State.Finished:
+                frame = accentColor;
+                fill = Color.clear;
+                label = accentColor;
+                cueLabel.text = "PLAY AGAIN    E";
+                break;
+            default:
+                frame = quietCueColor;
+                fill = Color.clear;
+                label = quietCueColor;
+                cueLabel.text = "SELECT    ←  →";
+                break;
         }
 
         cueFill.color = fill;

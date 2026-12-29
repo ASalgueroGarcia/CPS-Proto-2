@@ -70,17 +70,7 @@ public class SlotSelectPresenter : IDisposable
             return;
         }
 
-        SlotSummary summary = _save.Peek(slot);
-
-        // A file another program holds can't be read: playing it would start from nothing and save
-        // nothing. Read it again instead - if it opens now, the card updates and the next press plays.
-        if (summary.Locked)
-        {
-            Refresh();
-            return;
-        }
-
-        if (!summary.Exists)
+        if (!_save.Peek(slot).Exists)
         {
             _busy = true;
             _namingSlot = slot;
@@ -89,9 +79,7 @@ public class SlotSelectPresenter : IDisposable
             return;
         }
 
-        _busy = true;
-        _save.SelectSlot(slot);
-        _view.Hide(_flow.EnterHub);
+        EnterHubFromSlot(slot, null);
     }
 
     private void OnPerformerNameSubmitted(string rawName)
@@ -99,31 +87,34 @@ public class SlotSelectPresenter : IDisposable
         if (_namingSlot < 0) return;
 
         int slot = _namingSlot;
-        string suggested = _suggestedName;
+        string name = PerformerNames.Resolve(rawName, _suggestedName);
         _namingSlot = -1;
         _suggestedName = null;
 
+        EnterHubFromSlot(slot, name);
+    }
+
+    // An existing slot (performerName null) plays as saved; a newly named slot is named first.
+    // A locked file can't be played (it would start from nothing and save nothing), so re-read it
+    // and redraw instead: if another program let go, the card updates and the next press plays.
+    private void EnterHubFromSlot(int slot, string performerName)
+    {
         if (_flow == null)
         {
             Debug.LogError("[SlotSelectPresenter] No IGameFlow registered - can't enter the game.");
-            _busy = false;
-            _view.CloseNaming();
-            Refresh();
-            return;
         }
-
-        if (_save.Peek(slot).Locked)
+        else if (!_save.Peek(slot).Locked)
         {
-            _busy = false;
+            _busy = true;
+            _save.SelectSlot(slot, performerName);
             _view.CloseNaming();
-            Refresh();
+            _view.Hide(_flow.EnterHub);
             return;
         }
 
-        string name = PerformerNames.Resolve(rawName, suggested);
-        _save.SelectSlot(slot, name);
+        _busy = false;
         _view.CloseNaming();
-        _view.Hide(_flow.EnterHub);
+        Refresh();
     }
 
     private void OnPerformerNameCancelled()
