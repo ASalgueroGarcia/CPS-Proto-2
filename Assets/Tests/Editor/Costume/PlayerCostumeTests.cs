@@ -174,7 +174,12 @@ public class PlayerCostumeTests
     private class TeleportProbe : MonoBehaviour, ITeleportListener
     {
         public int Calls;
-        public void OnTeleported() => Calls++;
+        public Vector3 Facing;
+        public void OnTeleported()
+        {
+            Calls++;
+            Facing = transform.root.forward;
+        }
     }
 
     [Test]
@@ -213,6 +218,48 @@ public class PlayerCostumeTests
         Assert.IsFalse(trail.emitting, "PlayerDashController turns it on for the dash");
     }
 
+    [TestCase(45)]
+    [TestCase(60)]
+    [TestCase(75)]
+    [TestCase(90)]
+    [TestCase(144)]
+    public void Scarf_FeelsASteadyRunAsSteady_AtAnyFramerate(int fps)
+    {
+        const float speed = 10f;
+        var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath));
+        try
+        {
+            var resolver = player.GetComponentInChildren<ScarfBoneResolver>(true);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var type = typeof(ScarfBoneResolver);
+            var simulate = type.GetMethod("Simulate", flags);
+            var anchor = type.GetField("_simAnchor0", flags);
+            var simTime = type.GetField("_simTime", flags);
+            type.GetMethod("Awake", flags).Invoke(resolver, null);
+            simulate.Invoke(resolver, new object[] { 1f / fps }); // the first frame only drapes the scarf
+
+            int steps = 0;
+            for (int frame = 0; frame < fps; frame++)
+            {
+                var anchorBefore = (Vector3)anchor.GetValue(resolver);
+                float timeBefore = (float)simTime.GetValue(resolver);
+                player.transform.position += Vector3.forward * (speed / fps);
+                simulate.Invoke(resolver, new object[] { 1f / fps });
+
+                float stepped = (float)simTime.GetValue(resolver) - timeBefore;
+                if (stepped <= 0f) continue;
+                steps++;
+                float felt = ((Vector3)anchor.GetValue(resolver) - anchorBefore).magnitude / stepped;
+                Assert.AreEqual(speed, felt, 0.05f, $"frame {frame} at {fps} FPS");
+            }
+            Assert.Greater(steps, 0, "the scarf never stepped");
+        }
+        finally
+        {
+            Object.DestroyImmediate(player);
+        }
+    }
+
     [Test]
     public void DoorTeleport_TellsTheListenersUnderThePlayer_IncludingTheScarf()
     {
@@ -226,9 +273,16 @@ public class PlayerCostumeTests
 
             var probe = player.GetComponentInChildren<ScarfBoneResolver>(true).gameObject.AddComponent<TeleportProbe>();
             var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            player.transform.rotation = Quaternion.identity; // the door below faces the other way: a 180° turn
+            var smoother = player.GetComponentInChildren<ModelTurnSmoother>(true);
+            typeof(ModelTurnSmoother).GetMethod("Awake", flags).Invoke(smoother, null);
+            typeof(ModelTurnSmoother).GetMethod("OnEnable", flags).Invoke(smoother, null);
             typeof(RoomDoorTransition).GetField("player", flags).SetValue(door, player.GetComponent<Player>());
-            typeof(RoomDoorTransition).GetMethod("Teleport", flags).Invoke(door, new object[] { new Vector3(3f, 0f, 4f) });
+            typeof(RoomDoorTransition).GetMethod("Teleport", flags).Invoke(door, new object[] { new Vector3(3f, 0f, 4f), Vector3.back });
             Assert.AreEqual(1, probe.Calls, "RoomDoorTransition.Teleport didn't tell the listeners under the player");
+            Assert.Less(Vector3.Angle(Vector3.back, probe.Facing), 0.1f, "the listeners were told before the player faced away from the door");
+            var turned = (Quaternion)typeof(ModelTurnSmoother).GetField("rotation", flags).GetValue(smoother);
+            Assert.Less(Quaternion.Angle(player.transform.rotation * smoother.transform.localRotation, turned), 0.1f, "the model still has a turn left to ease after the door");
         }
         finally
         {
