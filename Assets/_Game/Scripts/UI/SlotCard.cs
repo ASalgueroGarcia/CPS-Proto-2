@@ -63,6 +63,15 @@ public class SlotCard : MonoBehaviour
         if (cardPaper != null) _paperColor = cardPaper.color;
         if (cardOutline != null) _outlineColor = cardOutline.effectColor;
         if (stripBand != null) _stripBandColor = stripBand.color;
+
+        // Showing the erase confirmation must not re-flow the card's layout: when it joined the
+        // VerticalLayoutGroup it pushed the erase button out from under the held pointer, which
+        // raised pointer-exit and cancelled the hold before it could finish.
+        if (eraseConfirm != null)
+        {
+            if (!eraseConfirm.TryGetComponent(out LayoutElement layout)) layout = eraseConfirm.gameObject.AddComponent<LayoutElement>();
+            layout.ignoreLayout = true;
+        }
     }
 
     public void Bind(int slot, Action<int> onChosen, Action<int> onErase)
