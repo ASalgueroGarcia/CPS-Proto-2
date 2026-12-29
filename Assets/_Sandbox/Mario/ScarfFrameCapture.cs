@@ -5,7 +5,8 @@ using UnityEngine;
 
 /// <summary>
 /// Sandbox utility: captures offscreen 3/4 side-by-side PNG frames of Sarah_Hybrid (Cloth)
-/// and Sarah_ScarfBoneResolver during one full CostumeTestMover cycle into Logs/ScarfCaptures/,
+/// and Sarah_ScarfBoneResolver during one full CostumeTestMover cycle into its own
+/// Logs/ScarfCaptures/{date_time}/ folder,
 /// alongside a per-frame kinematics metrics.txt for objective analysis.
 /// </summary>
 [DefaultExecutionOrder(200)] // After Animator, ModelTurnSmoother, and ScarfBoneResolver (50)
@@ -54,16 +55,9 @@ public class ScarfFrameCapture : MonoBehaviour
 
         if (mover == null) mover = rightSarah.GetComponent<CostumeTestMover>();
 
-        outputDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "ScarfCaptures"));
-        if (Directory.Exists(outputDir))
-        {
-            foreach (string file in Directory.GetFiles(outputDir))
-                File.Delete(file);
-        }
-        else
-        {
-            Directory.CreateDirectory(outputDir);
-        }
+        outputDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "ScarfCaptures",
+            System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss")));
+        Directory.CreateDirectory(outputDir);
 
         // Collect right Sarah's scarf bone chain for numerical metrics
         Transform scarfStart = FindChildRecursive(rightSarah, "Scarf_Start");
