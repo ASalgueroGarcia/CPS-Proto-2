@@ -526,6 +526,10 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
 
     public void Pause()
     {
+        // The shop freezes the game and (on mouse) keeps clearing the UI selection every frame, so
+        // pausing over it left the pause menu with no focused button. Close it before pausing.
+        if (ShopManager.Open != null) ShopManager.Open.HideShopLogic();
+
         if (pausePanel != null){
             pausePanel.SetActive(true);
         }
