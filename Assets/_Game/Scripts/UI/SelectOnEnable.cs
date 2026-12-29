@@ -10,6 +10,8 @@ public class SelectOnEnable : MonoBehaviour
 {
     [SerializeField] private Selectable firstSelected;
 
+    public Selectable FirstSelected => firstSelected;
+
     private void OnEnable()
     {
         if (firstSelected == null || EventSystem.current == null) return;

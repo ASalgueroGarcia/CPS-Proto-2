@@ -1,0 +1,281 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+/// <summary>
+/// Main and pause menus follow the device in use: the first button is selected by default for
+/// keyboard / gamepad, moving the mouse selects only the hovered button (nothing over empty
+/// space, even while the hovered button is the same one already selected), and the next
+/// keyboard / gamepad input resumes from the last selected button.
+/// </summary>
+public class MenuSelectionModePlayModeTests
+{
+    private const string MainMenuPrefab = "Assets/_Game/Prefabs/UI/MainMenu.prefab";
+    private const string UiPrefab = "Assets/_Game/Prefabs/UI/UI.prefab";
+
+    private SaveService _previousSave;
+    private SettingsService _previousSettings;
+    private RunSession _previousRun;
+    private IGameFlow _previousFlow;
+    private InputSettings.BackgroundBehavior _background;
+    private InputSettings.EditorInputBehaviorInPlayMode _editorBehavior;
+    private Mouse _mouse;
+    private Keyboard _keyboard;
+    private Gamepad _gamepad;
+    private GameObject _eventSystem;
+    private GameObject _menu;
+    private GameObject _ui;
+    private string _folder;
+
+    [UnitySetUp]
+    public IEnumerator SetUp()
+    {
+        // Start from an empty scene: tests that load game scenes can leave HUD canvases behind
+        // that would sit over the menu buttons in the shared test player.
+        Scene clean = SceneManager.CreateScene("MenuSelectionTest-" + System.Guid.NewGuid());
+        SceneManager.SetActiveScene(clean);
+        var leftovers = new List<Scene>();
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+        {
+            Scene scene = SceneManager.GetSceneAt(i);
+            if (scene != clean && scene.isLoaded && scene.name != "DontDestroyOnLoad") leftovers.Add(scene);
+        }
+        foreach (Scene scene in leftovers)
+        {
+            AsyncOperation unload = SceneManager.UnloadSceneAsync(scene);
+            if (unload != null) while (!unload.isDone) yield return null;
+        }
+        foreach (UIManager leftover in Object.FindObjectsByType<UIManager>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            Object.Destroy(leftover.gameObject);
+        }
+        yield return null;
+
+        _previousSave = Services.Save;
+        _previousSettings = Services.Settings;
+        _previousRun = Services.Run;
+        _previousFlow = Services.Flow;
+        _background = InputSystem.settings.backgroundBehavior;
+        _editorBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
+        InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+
+        _folder = Path.GetFullPath("Logs/MenuSelection-" + System.Guid.NewGuid());
+        var store = new JsonFileStore(_folder);
+        var settings = new SettingsService(store);
+        settings.Load();
+        var save = new SaveService(store);
+        Services.Install(save, settings, new RunSession(save));
+        Services.RegisterFlow(new FakeFlow());
+
+        if (EventSystem.current == null)
+        {
+            _eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+        }
+        if (!EventSystem.current.TryGetComponent(out InputSystemUIInputModule module))
+        {
+            module = EventSystem.current.gameObject.AddComponent<InputSystemUIInputModule>();
+        }
+        module.AssignDefaultActions();
+
+        _mouse = InputSystem.AddDevice<Mouse>();
+        _keyboard = InputSystem.AddDevice<Keyboard>();
+        _gamepad = InputSystem.AddDevice<Gamepad>();
+        yield return null;
+    }
+
+    [UnityTearDown]
+    public IEnumerator TearDown()
+    {
+        if (UIManager.Instance != null) UIManager.Instance.Resume();
+        Time.timeScale = 1f;
+        if (_menu != null) Object.Destroy(_menu);
+        if (_ui != null) Object.Destroy(_ui);
+        if (_eventSystem != null) Object.Destroy(_eventSystem);
+        if (_gamepad != null && _gamepad.added) InputSystem.RemoveDevice(_gamepad);
+        if (_keyboard != null && _keyboard.added) InputSystem.RemoveDevice(_keyboard);
+        if (_mouse != null && _mouse.added) InputSystem.RemoveDevice(_mouse);
+        Services.Install(_previousSave, _previousSettings, _previousRun);
+        Services.RegisterFlow(_previousFlow);
+        InputSystem.settings.backgroundBehavior = _background;
+        InputSystem.settings.editorInputBehaviorInPlayMode = _editorBehavior;
+        yield return null;
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+    }
+
+    [UnityTest]
+    public IEnumerator MainMenu_MouseSelectsOnlyHovered_AndKeyboardResumesFromLastSelected()
+    {
+        _menu = InstantiatePrefab(MainMenuPrefab);
+        yield return null;
+        yield return null;
+
+        yield return new WaitForSecondsRealtime(0.45f);
+
+        Transform panel = _menu.transform.Find("MenuPanel");
+        Transform play = panel.Find("PlayBtn");
+        Transform settings = panel.Find("SettingsBtn");
+        Transform exit = panel.Find("ExitBtn");
+        Assert.AreSame(play.gameObject, EventSystem.current.currentSelectedGameObject,
+            "The first option starts selected for keyboard / gamepad.");
+
+        foreach (Selectable selectable in panel.GetComponentsInChildren<Selectable>(true))
+        {
+            Assert.AreEqual(selectable.colors.normalColor, selectable.colors.highlightedColor,
+                selectable.name + " needs selection for hover, not a second highlight state.");
+        }
+
+        yield return MoveMouse(ScreenCenter(settings));
+        Assert.AreSame(settings.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Mouse selects the hovered button.");
+
+        yield return MoveMouse(EmptyPoint());
+        Assert.IsNull(EventSystem.current.currentSelectedGameObject,
+            "Nothing stays selected when the mouse is over empty space.");
+        yield return null;
+        yield return null;
+        Assert.IsNull(EventSystem.current.currentSelectedGameObject,
+            "The selection guard must not light the old button back up while the mouse rests.");
+
+        yield return TapKey(Key.Q);
+        Assert.AreSame(settings.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Keyboard input resumes from the last selected button.");
+
+        yield return MoveMouse(ScreenCenter(exit));
+        Assert.AreSame(exit.gameObject, EventSystem.current.currentSelectedGameObject);
+        yield return MoveMouse(EmptyPoint());
+        Assert.IsNull(EventSystem.current.currentSelectedGameObject);
+        yield return TapKey(Key.UpArrow);
+        Assert.AreSame(settings.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Arrow navigation starts from the last selected button (Exit up to Settings).");
+    }
+
+    [UnityTest]
+    public IEnumerator PauseMenu_MouseSelectsOnlyHovered_AndKeyboardOrGamepadResumesFromLastSelected()
+    {
+        if (UIManager.Instance == null)
+        {
+            _ui = InstantiatePrefab(UiPrefab);
+        }
+        yield return null;
+        yield return new WaitForSecondsRealtime(0.3f);
+
+        UIManager.Instance.Pause();
+        yield return new WaitForSecondsRealtime(1f);
+        yield return null;
+
+        Transform panel = UIManager.Instance.transform.Find("PausePanel");
+        Assert.IsNotNull(panel);
+        Transform resume = panel.Find("Panel/Signs/ButtonList/ResumeBtn");
+        Transform mainMenu = panel.Find("Panel/Signs/ButtonList/MainMenuBtn");
+        Transform options = panel.Find("Panel/Signs/ButtonList/OptionsBtn");
+        Assert.IsNotNull(resume);
+        Assert.IsNotNull(mainMenu);
+        Assert.IsNotNull(options);
+        Assert.AreSame(resume.gameObject, EventSystem.current.currentSelectedGameObject,
+            "The pause menu starts on Resume.");
+
+        foreach (Selectable selectable in panel.GetComponentsInChildren<Selectable>(true))
+        {
+            Assert.AreEqual(selectable.colors.normalColor, selectable.colors.highlightedColor,
+                selectable.name + " needs selection for hover, not a second highlight state.");
+        }
+
+        yield return MoveMouse(ScreenCenter(options));
+        Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Mouse selects the hovered pause button.");
+
+        yield return MoveMouse(EmptyPoint());
+        Assert.IsNull(EventSystem.current.currentSelectedGameObject,
+            "Nothing stays selected when the mouse is over empty space in pause.");
+        yield return null;
+        yield return null;
+        Assert.IsNull(EventSystem.current.currentSelectedGameObject,
+            "KeepPauseFocus must not reselect while the mouse rests on empty space.");
+
+        yield return TapKey(Key.Q);
+        Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Keyboard input resumes from the last selected pause button.");
+        yield return TapKey(Key.DownArrow);
+        Assert.AreSame(mainMenu.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Arrow navigation starts from the last selected pause button (Options down to Main Menu).");
+
+        yield return MoveMouse(ScreenCenter(resume));
+        Assert.AreSame(resume.gameObject, EventSystem.current.currentSelectedGameObject);
+        yield return MoveMouse(EmptyPoint());
+        Assert.IsNull(EventSystem.current.currentSelectedGameObject);
+
+        yield return TapButton(GamepadButton.North);
+        Assert.AreSame(resume.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Gamepad input resumes from the last selected pause button.");
+        yield return TapButton(GamepadButton.DpadDown);
+        Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
+            "D-pad navigation starts from the last selected pause button (Resume down to Options).");
+    }
+
+    private static GameObject InstantiatePrefab(string path)
+    {
+        GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        Assert.IsNotNull(prefab, path);
+        return Object.Instantiate(prefab);
+    }
+
+    private static Vector2 ScreenCenter(Transform target)
+    {
+        RectTransform rect = (RectTransform)target;
+        return RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+    }
+
+    private static Vector2 EmptyPoint()
+    {
+        return new Vector2(4f, 4f);
+    }
+
+    private IEnumerator MoveMouse(Vector2 position)
+    {
+        Vector2 previous = _mouse.position.ReadValue();
+        InputSystem.QueueStateEvent(_mouse, new MouseState
+        {
+            position = position,
+            delta = position - previous
+        });
+        yield return null;
+        yield return null;
+    }
+
+    private IEnumerator TapKey(Key key)
+    {
+        InputSystem.QueueStateEvent(_keyboard, new KeyboardState(key));
+        yield return null;
+        yield return null;
+        InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
+        yield return null;
+        yield return null;
+    }
+
+    private IEnumerator TapButton(GamepadButton button)
+    {
+        InputSystem.QueueStateEvent(_gamepad, new GamepadState(button));
+        yield return null;
+        yield return null;
+        InputSystem.QueueStateEvent(_gamepad, new GamepadState());
+        yield return null;
+        yield return null;
+    }
+
+    private class FakeFlow : IGameFlow
+    {
+        public void EnterHub() { }
+        public void EnterMainMenu() { }
+        public void Quit() { }
+    }
+}

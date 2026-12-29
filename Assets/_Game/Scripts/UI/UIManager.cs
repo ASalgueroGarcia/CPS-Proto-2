@@ -49,6 +49,7 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
     private Coroutine _restartAfterDeath;
     private bool _specialWasCooling;
     private GameObject _lastPauseSelection;
+    private MenuSelectionMode _pauseSelectionMode;
 
     public static UIManager Instance => _instance;
     public bool IsPaused => _isPaused;
@@ -237,6 +238,9 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
         if (pausePanel != null)
         {
             pausePanel.SetActive(false);
+            SelectOnEnable pauseFirst = pausePanel.GetComponentInChildren<SelectOnEnable>(true);
+            _pauseSelectionMode = MenuSelectionMode.Ensure(
+                pausePanel, pauseFirst != null ? pauseFirst.FirstSelected : null);
         }
 
         if (eolCanvas == null) eolCanvas = FindChildByName(transform, "EoLCanvas");
@@ -447,7 +451,9 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
         if (events == null || pausePanel == null || !pausePanel.activeInHierarchy) return;
 
         GameObject selected = events.currentSelectedGameObject;
-        if (selected != null && selected.activeInHierarchy && selected.transform.IsChildOf(pausePanel.transform))
+        if (selected == null) return; // pointer mode may deliberately leave nothing highlighted
+
+        if (selected.activeInHierarchy && selected.transform.IsChildOf(pausePanel.transform))
         {
             _lastPauseSelection = selected;
             return;
@@ -532,6 +538,7 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
 
         if (pausePanel != null){
             pausePanel.SetActive(true);
+            if (_pauseSelectionMode != null) _pauseSelectionMode.enabled = true;
         }
         if (inGamePauseButton != null) inGamePauseButton.gameObject.SetActive(false);
         _lastPauseSelection = null;
@@ -573,6 +580,7 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
             settingsOpen = false;
             view.Hide();
         }
+        if (_pauseSelectionMode != null) _pauseSelectionMode.enabled = true;
     }
 
     /// <summary>Pause menu "Options": opens the settings menu over the pause menu. Back returns to it.</summary>
@@ -583,6 +591,7 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
 
         settingsPresenter ??= new SettingsPresenter(view, Services.Settings);
         settingsOpen = true;
+        if (_pauseSelectionMode != null) _pauseSelectionMode.enabled = false;
         EventSystem events = EventSystem.current;
         GameObject pressed = events != null ? events.currentSelectedGameObject : null;
         settingsPresenter.Open(() =>
@@ -592,6 +601,7 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
             {
                 events.SetSelectedGameObject(pressed);
             }
+            if (_pauseSelectionMode != null) _pauseSelectionMode.enabled = true;
         });
     }
 

@@ -23,6 +23,11 @@ public class MainMenu : MonoBehaviour, IMainMenuView
     public event Action SettingsRequested;
     public event Action ExitRequested;
 
+    private void Awake()
+    {
+        MenuSelectionMode.Ensure(menuPanel, playButton);
+    }
+
     private TMP_Text PlayLabel
     {
         get
