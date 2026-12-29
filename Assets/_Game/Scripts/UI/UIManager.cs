@@ -238,6 +238,7 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
         {
             pausePanel.SetActive(false);
             MenuPointerScope.Attach(pausePanel);
+            EnablePauseWrapNavigation(pausePanel);
             SelectOnEnable pauseFirst = pausePanel.GetComponentInChildren<SelectOnEnable>(true);
             _pauseSelectionMode = MenuSelectionMode.Ensure(
                 pausePanel, pauseFirst != null ? pauseFirst.FirstSelected : null);
@@ -271,6 +272,22 @@ public class UIManager : MonoBehaviour, ILateSpawnedManager
 
         // Initial visibility check
         RefreshHUDVisibility();
+    }
+
+    // Pause is a short modal stack, so D-pad / stick / arrows loop Resume -> Options -> Main Menu -> Resume.
+    // Main menu stays non-wrapping.
+    private static void EnablePauseWrapNavigation(GameObject panel)
+    {
+        Transform list = panel.transform.Find("Panel/Signs/ButtonList");
+        if (list == null) return;
+
+        foreach (Selectable button in list.GetComponentsInChildren<Selectable>(true))
+        {
+            Navigation navigation = button.navigation;
+            navigation.mode = Navigation.Mode.Vertical;
+            navigation.wrapAround = true;
+            button.navigation = navigation;
+        }
     }
 
     private GameObject FindChildByName(Transform root, string childName)

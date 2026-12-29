@@ -135,6 +135,10 @@ public class MenuSelectionModePlayModeTests
                 selectable.name + " needs selection for hover, not a second highlight state.");
         }
 
+        yield return TapKey(Key.UpArrow);
+        Assert.AreSame(play.gameObject, EventSystem.current.currentSelectedGameObject,
+            "The main menu does not wrap upward from the first button.");
+
         yield return MoveMouse(ScreenCenter(settings));
         Assert.AreSame(settings.gameObject, EventSystem.current.currentSelectedGameObject,
             "Mouse selects the hovered button.");
@@ -166,6 +170,11 @@ public class MenuSelectionModePlayModeTests
             "Arrow navigation starts from the last selected button (Exit up to Settings).");
         Assert.IsTrue(MenuCursorMode.IsPointerHidden, "Arrow navigation hides the pointer.");
         Assert.IsFalse(Cursor.visible);
+        yield return TapKey(Key.DownArrow);
+        Assert.AreSame(exit.gameObject, EventSystem.current.currentSelectedGameObject);
+        yield return TapKey(Key.DownArrow);
+        Assert.AreSame(exit.gameObject, EventSystem.current.currentSelectedGameObject,
+            "The main menu does not wrap past Exit.");
     }
 
     [UnityTest]
@@ -237,6 +246,18 @@ public class MenuSelectionModePlayModeTests
         yield return TapButton(GamepadButton.DpadDown);
         Assert.AreSame(options.gameObject, EventSystem.current.currentSelectedGameObject,
             "D-pad navigation starts from the last selected pause button (Resume down to Options).");
+        yield return TapButton(GamepadButton.DpadDown);
+        Assert.AreSame(mainMenu.gameObject, EventSystem.current.currentSelectedGameObject,
+            "D-pad down moves from Options to Main Menu.");
+        yield return TapButton(GamepadButton.DpadDown);
+        Assert.AreSame(resume.gameObject, EventSystem.current.currentSelectedGameObject,
+            "D-pad down wraps from Main Menu to Resume.");
+        yield return TapKey(Key.UpArrow);
+        Assert.AreSame(mainMenu.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Arrow up wraps from Resume to Main Menu.");
+        yield return TapKey(Key.DownArrow);
+        Assert.AreSame(resume.gameObject, EventSystem.current.currentSelectedGameObject,
+            "Arrow down wraps from Main Menu to Resume.");
     }
 
     [UnityTest]
