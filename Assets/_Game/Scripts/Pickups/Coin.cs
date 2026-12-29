@@ -37,6 +37,9 @@ public class Coin : MonoBehaviour
         Collect();
     }
 
+    /// <summary>Collects the coin immediately (leaving the room must not lose Buttons on the floor).</summary>
+    public void CollectNow() => Collect();
+
     private void Collect()
     {
         if (collected || PlayerStatsManager.Instance == null) return;
