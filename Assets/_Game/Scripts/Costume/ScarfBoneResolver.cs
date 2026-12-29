@@ -41,8 +41,10 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
     private Vector3[] _localAxes;
     private Quaternion[] _defaultLocalRotations;
 
-    private Vector3 _simAnchor0;
-    private Vector3 _simAnchor1;
+    private Vector3 _simAnchor0; // Neck at the last fixed step
+    private Vector3 _frameAnchor0; // Neck at the last rendered frame
+    private Vector3 _frameAnchor1;
+    private Vector3 _bodyOffset; // From the body's current position to where it was at the step being solved
     private float _accumulator;
     private float _simTime;
     private bool _initialized;
@@ -99,7 +101,9 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
         _accumulator = 0f;
     }
 
-    private void LateUpdate()
+    private void LateUpdate() => Simulate(Time.deltaTime);
+
+    private void Simulate(float deltaTime)
     {
         if (_bones == null) return;
 
@@ -112,52 +116,53 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
             return;
         }
 
-        float frameDt = Mathf.Min(Time.deltaTime, 0.05f);
+        float frameDt = Mathf.Min(deltaTime, 0.05f);
         if (frameDt <= 0f) return;
 
         Vector3 targetAnchor0 = _bones[0].position;
         Vector3 targetAnchor1 = _bones[1].position;
-        Vector3 deltaSinceSim = targetAnchor0 - _simAnchor0;
 
         // Automatic teleport safety net
-        if (deltaSinceSim.sqrMagnitude > teleportThreshold * teleportThreshold)
+        if ((targetAnchor0 - _frameAnchor0).sqrMagnitude > teleportThreshold * teleportThreshold)
         {
             ResetToDrapedPose();
             ApplyToScarf(_positions);
             return;
         }
 
-        // Fixed 60 Hz accumulator: 100% framerate-independent, zero variable-dt jitter
+        // Fixed 60 Hz steps. Each one samples the neck at its own moment inside this frame, so the movement
+        // after the last step carries into the next one and a steady run feels steady at any framerate.
+        float leftover = _accumulator;
         _accumulator += frameDt;
         int steps = Mathf.Min(Mathf.FloorToInt(_accumulator / FixedDt), MaxStepsPerFrame);
 
         if (steps > 0)
         {
             _accumulator -= steps * FixedDt;
-            if (_accumulator > FixedDt) _accumulator = 0f;
 
             ScarfPhysicsSettings phys = styleConfig != null
                 ? styleConfig.Evaluate()
                 : ScarfStyleConfig.DefaultPhysics;
 
-            float elapsedSim = steps * FixedDt;
-            float rootSpeed = deltaSinceSim.magnitude / Mathf.Max(elapsedSim, FixedDt);
-            float speed01 = Mathf.Clamp01(rootSpeed / 14f);
-            Vector3 stepCarry = (deltaSinceSim / steps) * phys.InertiaDamping;
-
             for (int s = 0; s < steps; s++)
             {
-                float alpha = (s + 1f) / steps;
-                Vector3 anchor0 = Vector3.Lerp(_simAnchor0, targetAnchor0, alpha);
-                Vector3 anchor1 = Vector3.Lerp(_simAnchor1, targetAnchor1, alpha);
-                StepKawaii60Hz(anchor0, anchor1, stepCarry, speed01, in phys);
-            }
+                float alpha = Mathf.Clamp01(((s + 1) * FixedDt - leftover) / frameDt);
+                Vector3 anchor0 = Vector3.Lerp(_frameAnchor0, targetAnchor0, alpha);
+                Vector3 anchor1 = Vector3.Lerp(_frameAnchor1, targetAnchor1, alpha);
+                Vector3 stepDelta = anchor0 - _simAnchor0;
+                float speed01 = Mathf.Clamp01(stepDelta.magnitude / FixedDt / 14f);
 
-            _simAnchor0 = targetAnchor0;
-            _simAnchor1 = targetAnchor1;
+                // The colliders are already where this frame ends: collide as if they were at the step's moment.
+                _bodyOffset = anchor0 - targetAnchor0;
+                StepKawaii60Hz(anchor0, anchor1, stepDelta * phys.InertiaDamping, speed01, in phys);
+                _simAnchor0 = anchor0;
+            }
         }
 
-        // Keep scarf glued to neck even on intermediate high-FPS frames (>60 FPS) where steps == 0
+        _frameAnchor0 = targetAnchor0;
+        _frameAnchor1 = targetAnchor1;
+
+        // Keep scarf glued to the neck: add the movement since the last step
         Vector3 unsteppedOffset = targetAnchor0 - _simAnchor0;
         _renderPositions[0] = targetAnchor0;
         _renderPositions[1] = targetAnchor1;
@@ -191,6 +196,8 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
         for (int i = 2; i < count; i++)
             _positions[i] = _positions[i - 1] + drapeDir * _lengthsToNextBone[i - 1];
 
+        _bodyOffset = Vector3.zero;
+
         // Resolve initial pose cleanly outside body colliders and backstop
         for (int iter = 0; iter < 6; iter++)
         {
@@ -209,8 +216,8 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
             _renderPositions[i] = _positions[i];
         }
 
-        _simAnchor0 = _positions[0];
-        _simAnchor1 = _positions[1];
+        _simAnchor0 = _frameAnchor0 = _positions[0];
+        _frameAnchor1 = _positions[1];
         _accumulator = 0f;
     }
 
@@ -297,6 +304,8 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
 
     private Vector3 ResolvePointCollisions(Vector3 p)
     {
+        p -= _bodyOffset;
+
         // 1. Backstop (chest/front exclusion plane)
         if (torsoRef != null)
         {
@@ -330,7 +339,7 @@ public class ScarfBoneResolver : MonoBehaviour, ITeleportListener
         float minY = transform.position.y + floorMargin;
         if (p.y < minY) p.y = minY;
 
-        return p;
+        return p + _bodyOffset;
     }
 
     private static void GetCapsuleWorld(CapsuleCollider col, out Vector3 pointA, out Vector3 pointB, out float worldRadius)
