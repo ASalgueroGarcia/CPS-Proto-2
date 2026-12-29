@@ -111,6 +111,44 @@ public class MapReturnToMapPlayModeTests
         Assert.AreEqual(1, map.CurrentRoomIndex);
     }
 
+    [UnityTest]
+    public IEnumerator FinishingTheLastRoom_ClearsTheYouAreHereMarker_AndOpensTheNextRow()
+    {
+        MapBehaviour map = Object.FindFirstObjectByType<MapBehaviour>();
+        Node node = null;
+        foreach (Node candidate in Object.FindObjectsByType<Node>(FindObjectsSortMode.None))
+        {
+            if (candidate.TryGetComponent(out Button button) && button.interactable) { node = candidate; break; }
+        }
+        Assert.IsNotNull(node);
+
+        node.GetComponent<Button>().onClick.Invoke();
+        for (float t = 0f; t < 5f && !SceneManager.GetSceneByName("SetScene").isLoaded; t += Time.unscaledDeltaTime) yield return null;
+        Assert.IsTrue(SceneManager.GetSceneByName("SetScene").isLoaded);
+        yield return null;
+        yield return null;
+
+        var rooms = (System.Collections.IList)typeof(MapBehaviour).GetField("rooms", Private).GetValue(map);
+        typeof(MapBehaviour).GetField("roomIndex", Private).SetValue(map, rooms.Count - 1);
+        typeof(MapBehaviour).GetField("roomCompleted", Private).SetValue(map, true);
+
+        map.LeaveRoom();
+
+        for (float t = 0f; t < 3f && SceneManager.GetSceneByName("SetScene").isLoaded; t += Time.unscaledDeltaTime) yield return null;
+        yield return null;
+
+        Assert.IsNull(typeof(MapBehaviour).GetField("entered", Private).GetValue(map), "The finished node is no longer in progress.");
+        Assert.IsFalse(node.Label.gameObject.activeSelf, "A finished node must not keep the YOU ARE HERE caption.");
+        Assert.IsFalse(node.GetComponent<Button>().interactable, "A finished node is not clickable.");
+
+        bool nextRowAvailable = false;
+        foreach (Node candidate in Object.FindObjectsByType<Node>(FindObjectsSortMode.None))
+        {
+            if (candidate.Row == node.Row + 1 && candidate.GetComponent<Button>().interactable) { nextRowAvailable = true; break; }
+        }
+        Assert.IsTrue(nextRowAvailable, "Finishing the node opens the next row on the map.");
+    }
+
     private class FakeFlow : IGameFlow
     {
         public void EnterHub() { }

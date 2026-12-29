@@ -227,11 +227,15 @@ public partial class MapBehaviour : MonoBehaviour
     {
         Color roomColor = Node.GetRoomColor(node.Type);
 
+        // The path's last node is only "Current" while a node is actually in progress; once its
+        // last room is cleared (entered = null) it is behind us and must stop saying YOU ARE HERE.
+        if (state == MapNodeState.Current && entered == null) state = MapNodeState.Closed;
+
         switch (state)
         {
             case MapNodeState.Current:
                 // Clickable only while it's a node left unfinished, to resume it.
-                node.SetLook(roomColor, Color.white, gold, showRing: true, interactable: entered != null, current: true);
+                node.SetLook(roomColor, Color.white, gold, showRing: true, interactable: true, current: true);
                 break;
             case MapNodeState.Available:
                 node.SetLook(roomColor, Color.white, Color.white, showRing: true, interactable: true, current: false);
