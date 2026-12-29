@@ -80,6 +80,19 @@ public class SaveSlotsMenuPlayModeTests
     }
 
     [UnityTest]
+    public IEnumerator MainMenu_FirstButtonStartsSelected_AndIdleButtonsAreClearlyDimmer()
+    {
+        yield return null;
+        Transform play = _menu.transform.Find("MenuPanel/PlayBtn");
+        Transform settings = _menu.transform.Find("MenuPanel/SettingsBtn");
+        Assert.AreSame(play.gameObject, EventSystem.current.currentSelectedGameObject, "The first button starts focused.");
+        Color idle = settings.GetComponent<Button>().colors.normalColor;
+        Color focused = play.GetComponent<Button>().colors.selectedColor;
+        Assert.Less(idle.maxColorComponent, 0.75f, "Idle buttons dim enough for the selected one to read as lit.");
+        Assert.Greater(focused.maxColorComponent, idle.maxColorComponent + 0.25f, "The selected button is visibly brighter than idle ones.");
+    }
+
+    [UnityTest]
     public IEnumerator PlayButton_SaysNewGameOnFreshInstall_AndResumeOnceASlotExists()
     {
         yield return null;
