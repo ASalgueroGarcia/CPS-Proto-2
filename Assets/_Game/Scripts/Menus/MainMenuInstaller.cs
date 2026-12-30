@@ -15,8 +15,10 @@ public class MainMenuInstaller : MonoBehaviour
     [SerializeField] private MonoBehaviour slotSelectView;
     [Tooltip("ISettingsView - the settings menu.")]
     [SerializeField] private MonoBehaviour settingsView;
-    [Tooltip("IConfirmDialog - yes / no for deleting a slot.")]
-    [SerializeField] private MonoBehaviour confirmDialog;
+
+    [Header("Optional")]
+    [Tooltip("ICameraFlight - played after a save slot is picked, before the game enters the hub. Empty = no flight.")]
+    [SerializeField] private MonoBehaviour hubEntryFlight;
 
     private readonly List<System.IDisposable> _presenters = new List<System.IDisposable>();
 
@@ -31,12 +33,16 @@ public class MainMenuInstaller : MonoBehaviour
         var menu = Require<IMainMenuView>(mainMenuView, nameof(mainMenuView));
         var slots = Require<ISlotSelectView>(slotSelectView, nameof(slotSelectView));
         var settings = Require<ISettingsView>(settingsView, nameof(settingsView));
-        var confirm = Require<IConfirmDialog>(confirmDialog, nameof(confirmDialog));
-        if (menu == null || slots == null || settings == null || confirm == null) return;
+        if (menu == null || slots == null || settings == null) return;
 
-        var slotPresenter = new SlotSelectPresenter(slots, confirm, Services.Save, Services.Flow);
+        IGameFlow slotFlow = Services.Flow;
+        if (hubEntryFlight is ICameraFlight flight && slotFlow != null) slotFlow = new HubEntryFlow(slotFlow, flight);
+
+        var slotPresenter = new SlotSelectPresenter(slots, Services.Save, slotFlow);
         var settingsPresenter = new SettingsPresenter(settings, Services.Settings);
-        var mainPresenter = new MainMenuPresenter(menu, slotPresenter, settingsPresenter, Services.Flow);
+        var mainPresenter = new MainMenuPresenter(
+            menu, slotPresenter, settingsPresenter, Services.Flow,
+            anySaveExists: () => Services.Save.HasAnySave());
         _presenters.Add(slotPresenter);
         _presenters.Add(settingsPresenter);
         _presenters.Add(mainPresenter);
@@ -61,7 +67,7 @@ public class MainMenuInstaller : MonoBehaviour
         mainMenuView = FindImplementation<IMainMenuView>(mainMenuView);
         slotSelectView = FindImplementation<ISlotSelectView>(slotSelectView);
         settingsView = FindImplementation<ISettingsView>(settingsView);
-        confirmDialog = FindImplementation<IConfirmDialog>(confirmDialog);
+        hubEntryFlight = FindImplementation<ICameraFlight>(hubEntryFlight);
     }
 
     private T Require<T>(MonoBehaviour component, string field) where T : class

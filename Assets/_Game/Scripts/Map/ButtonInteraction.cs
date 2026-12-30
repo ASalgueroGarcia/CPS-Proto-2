@@ -1,14 +1,24 @@
 using UnityEngine;
 
-public class ButtonInteraction : MonoBehaviour
+/// <summary>
+/// A button whose press sound is called from its OnClick list (so it survives code that replaces the
+/// button's runtime listeners). It only says which kind of button this is; the clips are in the sound libraries.
+/// </summary>
+public class ButtonInteraction : MonoBehaviour, IOwnPressSound
 {
-    [Header("Button Interaction Settings")] 
-    [SerializeField] private AudioClip interactionSfx;
+    [SerializeField] private UIButtonSounds.Kind kind = UIButtonSounds.Kind.Wooden;
+
+    public UIButtonSounds.Kind Kind => kind;
+
+    private void Awake()
+    {
+        // Buttons made after the scene loaded (the map nodes) still need the hover sound.
+        if (GetComponent<UnityEngine.UI.Button>() != null && GetComponent<UIButtonSounds>() == null)
+            gameObject.AddComponent<UIButtonSounds>();
+    }
 
     public void PlayInteractionSfx()
     {
-        // No SoundManager when a scene is played on its own (e.g. _MapScene). Throwing here would
-        // also skip every onClick listener after this one, including the one that enters the node.
-        if (SoundManager.Instance != null && interactionSfx != null) SoundManager.Instance.PlaySound(interactionSfx);
+        Sfx.Play(kind == UIButtonSounds.Kind.Ticket ? SoundId.TicketPress : SoundId.WoodPress);
     }
 }

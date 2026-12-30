@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eed61e49f0d9a37498ae421622892ab6, type: 3}
+  m_Name: AliceSettings
+  m_EditorClassIdentifier: Spectracle.Enemies::AliceSettings
+  maxHealth: 150
+  stage2HealthRatio: 0.5
+  stageTransitionDuration: 1.6
+  stage2ScaleMultiplier: 1
+  detectionRange: 18
+  initialAnimationDuration: 1.1
+  rotationSpeedDegPerSec: 540
+  stage1MoveSpeed: 14.5
+  stage2MoveSpeed: 17
+  stoppingDistance: 0.9
+  bodySlamDamage: 5
+  bodySlamRadius: 1.5
+  bodySlamHitCooldown: 0.65
+  scytheDamage: 10
+  scytheRange: 2.8
+  scytheArcDegrees: 180
+  scytheCooldown: 1.8
+  scytheAnticipation: 0.45
+  scytheSwingDuration: 0.25
+  scytheRecovery: 0.4
+  scytheLungeSpeed: 13
+  teaGunDamage: 5
+  teaGunTickInterval: 2
+  teaGunReach: 10
+  teaGunDuration: 5
+  teaGunRecharge: 5
+  teaGunAnticipation: 0.5
+  teaGunRecovery: 0.35
+  teaGunRotationDegPerSec: 14
+  teaGunBeamRadius: 0.35
+  slamLeadTime: 0.55
+  slamDamage: 20
+  slamChargeSpeed: 8
+  slamTriggerRange: 11
+  slamAnticipation: 1
+  slamAoERadius: 3
+  slamCooldown: 4.5
+  slamRecovery: 1.1
+  slamKnockbackForce: 7
+  stage1SummonInterval: 12
+  stage2SummonInterval: 8
+  stage2SummonChance: 0.75
+  summonWaitTickDuration: 0.4
+  summonMaxWaits: 2
+  summonAnimDuration: 0.85
+  summonBudgetStage1: 3
+  summonBudgetStage2: 4
+  maxAliveSummons: 4
+  summonSpawnMinRadius: 2.5
+  summonSpawnMaxRadius: 6
+  summonPool:
+  - id: Card_Soldier
+    prefab: {fileID: 3063489068592993335, guid: c51cf0c3c0904c60a6b6ba7782b0ef7e, type: 3}
+    cost: 1
+    minStage: 1
+    isMiniBoss: 0
+  - id: Flower
+    prefab: {fileID: 6100000000000000001, guid: 7d4f5e218e7e467bbb6f3f4758d3b74d, type: 3}
+    cost: 2
+    minStage: 1
+    isMiniBoss: 0
+  - id: White_Rabbit
+    prefab: {fileID: 8195882128523390324, guid: 50bcb89052d4caf47b00190ccc357fcf, type: 3}
+    cost: 2
+    minStage: 1
+    isMiniBoss: 0
+  panicTeleportDamageThreshold: 15
+  teleportSearchRadius: 10
+  teleportMoveSpeed: 8
+  digDuration: 0.45
+  emergeDuration: 0.45
+  maxBurrowTravelDuration: 2.5
+  deathDuration: 1.5

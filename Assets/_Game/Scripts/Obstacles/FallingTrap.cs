@@ -9,61 +9,136 @@ public class FallingTrap : MonoBehaviour
     [SerializeField] private float fallingTimeDelay = 0.8f;
     [SerializeField] private float cooldown = 6.0f;
     [SerializeField] private float damage = 30.0f; // same damage to player and enemys.
-    
+    [Tooltip("How hard a player caught under the impact is shoved away, in a random direction.")]
+    [SerializeField] private float playerPushForce = 10f;
+    [SerializeField] private float playerPushDuration = 0.2f;
+
+    [Header("VISUALS")]
+    [Tooltip("Height the falling object drops from.")]
+    [SerializeField] private float dropHeight = 12f;
+    [Tooltip("Size of the floor shadow while nothing is falling, as a fraction of its full size.")]
+    [Range(0f, 1f)] [SerializeField] private float idleShadowScale = 0.35f;
+    [Tooltip("Seconds the fallen object stays on the floor before it is cleared away.")]
+    [SerializeField] private float restTime = 1f;
+
+    private Vector3 fullShadowScale;
+    private Vector3 landedPosition;
+
     private bool triggered = false;
-    private bool onCooldon = false;
+    private bool onCooldown = false;
+    private Collider tCollider;
+
+    private void Awake()
+    {
+        tCollider = GetComponent<Collider>();
+        if (warningShadow != null) fullShadowScale = warningShadow.transform.localScale;
+        if (trapObjectFalling != null) landedPosition = trapObjectFalling.transform.localPosition;
+        ResetVisuals();
+    }
 
     private void OnTriggerEnter(Collider other)
     {
-        if(triggered ||onCooldon)return;
-        if(other.CompareTag("Enemy") || other.CompareTag("Player"))
+        if (triggered || onCooldown)
         {
-            // player or enemy detected ? -> starts the delay.
-            StartCoroutine(FallingC(other));
+            return;
+        }
+
+        if (other.CompareTag("Enemy") || other.CompareTag("Player"))
+        {
+            StartCoroutine(FallingC());
         }
     }
-    
-    private IEnumerator FallingC(Collider other)
+
+    private IEnumerator FallingC()
     {
-        // delay ->
         triggered = true;
-        yield return new WaitForSeconds(fallingTimeDelay);
+        Sfx.Play(SoundId.TrapFalling);
+        yield return Fall();
 
-        // if the player is still in the zone-> damage.
-        if (IsTargetInZone(other))
-        {
-            DamageZone();
-        }
+        Sfx.Play(SoundId.TrapCrash);
+        DamageZone();
 
-        // Cooldown before the fall.
-        onCooldon = true;
-        yield return new WaitForSeconds(cooldown);
-        onCooldon = false;
+        onCooldown = true;
+        yield return new WaitForSeconds(Mathf.Min(restTime, cooldown));
+        ResetVisuals();
+        yield return new WaitForSeconds(Mathf.Max(0f, cooldown - restTime));
+        onCooldown = false;
         triggered = false;
     }
 
-    private bool IsTargetInZone(Collider other)
+    // The object drops for the whole warning time while its shadow grows to full size, so the shadow shows how close the impact is.
+    private IEnumerator Fall()
     {
-        if(other == null)return false;
+        if (trapObjectFalling != null) trapObjectFalling.SetActive(true);
 
-        // Colls in the zone.
-        Collider tz = GetComponent<Collider>();
-        if(tz == null){
-            return false;
+        for (float t = 0f; t < fallingTimeDelay; t += Time.deltaTime)
+        {
+            float k = t / fallingTimeDelay;
+            if (trapObjectFalling != null)
+                trapObjectFalling.transform.localPosition = landedPosition + Vector3.up * (dropHeight * (1f - k * k));
+            SetShadow(Mathf.Lerp(idleShadowScale, 1f, k));
+            yield return null;
         }
-        return tz.bounds.Contains(other.bounds.center);
+
+        if (trapObjectFalling != null) trapObjectFalling.transform.localPosition = landedPosition;
+        SetShadow(1f);
     }
 
-    private void DamageZone(){
+    private void ResetVisuals()
+    {
+        if (trapObjectFalling != null) trapObjectFalling.SetActive(false);
+        SetShadow(idleShadowScale);
+    }
 
-        // player or enemy in the box area ? -> damage.
-        Collider[] h = Physics.OverlapBox(transform.position, GetComponent<Collider>().bounds.extents, transform.rotation);
+    private void SetShadow(float size)
+    {
+        if (warningShadow == null) return;
+        warningShadow.transform.localScale = new Vector3(fullShadowScale.x * size, fullShadowScale.y, fullShadowScale.z * size);
+    }
 
-        for (int k = 0; k < h.Length;k++)
+    private void DamageZone()
+    {
+        if (tCollider == null) return;
+        Bounds b = tCollider.bounds;
+
+        Collider[] h = Physics.OverlapBox(b.center, b.extents, Quaternion.identity);
+
+        for (int k = 0; k < h.Length; k++)
         {
-            if (h[k].CompareTag("Player")|| h[k].CompareTag("Enemy"))
+            if (!h[k].CompareTag("Player") && !h[k].CompareTag("Enemy")){
+                continue;
+            }
+            Health health = h[k].GetComponentInParent<Health>();
+
+            if (health == null){
+                continue;
+            }
+
+            PlayerStatsManager stats = PlayerStatsManager.Instance;
+            if (h[k].CompareTag("Player"))
             {
-                h[k].GetComponent<Health>()?.TakeDamage(damage);
+                // Reinforced Cloth: traps don't affect the player at all.
+                if (stats != null && stats.TrapImmunity)
+                    continue;
+
+                health.TakeDamage(damage);
+
+                Player player = h[k].GetComponentInParent<Player>();
+                if (player != null)
+                {
+                    Vector2 away = Random.insideUnitCircle.normalized;
+                    player.ApplyKnockback(new Vector3(away.x, 0f, away.y), playerPushForce, playerPushDuration);
+                }
+            }
+            else if (h[k].CompareTag("Enemy"))
+            {
+                float damageToDeal = damage;
+                if (stats != null)
+                {
+                    damageToDeal = damageToDeal * stats.EnemyTrapDamageMultiplier;
+                }
+
+                health.TakeDamage(damageToDeal);
             }
         }
     }

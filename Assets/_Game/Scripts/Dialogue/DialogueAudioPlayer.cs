@@ -5,32 +5,32 @@ using System.Collections.Generic;
 public class DialogueAudioPlayer : MonoBehaviour
 {
     [Serializable]
-    public struct SpeakerLineClip
+    public struct SpeakerLineSound
     {
         public Speaker speaker;
-        public AudioClip clip;
+        public SoundId sound;
     }
 
-    [Header("Audio Clips")]
-    [SerializeField] private AudioClip signDropClip;
-    [SerializeField] private AudioClip signRiseClip;
-    [SerializeField] private AudioClip defaultNewLineClip;
-    [SerializeField] private AudioClip choiceMoveClip;
-    [SerializeField] private AudioClip choiceConfirmClip;
+    [Header("Sound Library rows (None = silence)")]
+    [SerializeField] private SoundId signDropSound;
+    [SerializeField] private SoundId signRiseSound;
+    [SerializeField] private SoundId defaultNewLineSound;
+    [SerializeField] private SoundId choiceMoveSound;
+    [SerializeField] private SoundId choiceConfirmSound;
 
     [Header("Optional: Music Notes per speaker")]
-    [SerializeField] private List<SpeakerLineClip> speakerClips = new List<SpeakerLineClip>(); 
+    [SerializeField] private List<SpeakerLineSound> speakerSounds = new List<SpeakerLineSound>();
 
-    private Dictionary<Speaker, AudioClip> _speakerLookup;
+    private Dictionary<Speaker, SoundId> _speakerLookup;
 
     private void Awake()
     {
-        _speakerLookup = new Dictionary<Speaker, AudioClip>();
+        _speakerLookup = new Dictionary<Speaker, SoundId>();
         
-        foreach (var speakerLine in speakerClips)
+        foreach (var speakerLine in speakerSounds)
         {
-            if(speakerLine.clip != null)
-                _speakerLookup[speakerLine.speaker] = speakerLine.clip;
+            if(speakerLine.sound != SoundId.None)
+                _speakerLookup[speakerLine.speaker] = speakerLine.sound;
         }
     }
 
@@ -52,27 +52,18 @@ public class DialogueAudioPlayer : MonoBehaviour
         DialogueAudioEvents.OnChoiceConfirmed -= PlayChoiceConfirm;
     }
 
-    private void PlaySignDrop() => PlayClip(signDropClip);
-    private void PlaySignRise() => PlayClip(signRiseClip);
-    private void PlayChoiceMove() => PlayClip(choiceMoveClip);
-    private void PlayChoiceConfirm() => PlayClip(choiceConfirmClip);
+    private void PlaySignDrop() => Sfx.Play(signDropSound);
+    private void PlaySignRise() => Sfx.Play(signRiseSound);
+    private void PlayChoiceMove() => Sfx.Play(choiceMoveSound);
+    private void PlayChoiceConfirm() => Sfx.Play(choiceConfirmSound);
 
     private void PlayNewLine(Speaker speaker)
     {
-        if(_speakerLookup != null && _speakerLookup.TryGetValue(speaker, out AudioClip clip)) {
-            PlayClip(clip);          
+        if(_speakerLookup != null && _speakerLookup.TryGetValue(speaker, out SoundId sound)) {
+            Sfx.Play(sound);
             return;
         }
         
-        PlayClip(defaultNewLineClip);
+        Sfx.Play(defaultNewLineSound);
     }
-
-
-    private void PlayClip(AudioClip clip)
-    {
-        if(clip == null || SoundManager.Instance == null) return;
-        SoundManager.Instance.PlaySound(clip);
-    }
-     
 }
-

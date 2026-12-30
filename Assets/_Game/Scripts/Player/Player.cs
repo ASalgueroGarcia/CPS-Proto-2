@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using Core.Utils;
+
 
 /// <summary>
 /// Structure to hold references to the player's modules (locomotion, dash, weapon).
@@ -13,12 +15,14 @@ public readonly struct PlayerModules
     public readonly PlayerLocomotion Locomotion;
     public readonly PlayerDashController Dash;
     public readonly PlayerWeaponController Weapon;
+    public readonly PlayerPitFallController PitFall;
 
-    public PlayerModules(PlayerLocomotion locomotion, PlayerDashController dash, PlayerWeaponController weapon)
+    public PlayerModules(PlayerLocomotion locomotion, PlayerDashController dash, PlayerWeaponController weapon, PlayerPitFallController pitFall = null)
     {
         Locomotion = locomotion;
         Dash = dash;
         Weapon = weapon;
+        PitFall = pitFall;
     }
 }
 
@@ -63,6 +67,10 @@ public class Player : MonoBehaviour
     [SerializeField] private PlayerConfig config;
     [SerializeField] private PlayerData data;
 
+    [Header("Invulnerability Settings")]
+    [SerializeField] private float hitInvulnerabilityTime = 0.5f;
+    private float hitInvulnerabilityM = 1f;
+
     [Header("Damage Bus")]
 #pragma warning disable CS0414 // Field assigned but never used (dummy field kept for [Header] decoration)
     [SerializeField] private bool _damageBusHeader = false;
@@ -76,7 +84,39 @@ public class Player : MonoBehaviour
     /// <summary>When the current attack state was entered, used by the attack failsafe.</summary>
     private float _attackStateEnteredTime = 0f;
 
-    public static bool IsPaused = false;
+    private static bool _isPaused;
+    private static int _unpausedFrame = -1;
+
+    /// <summary>
+    /// Pause menu, shop and other screens over the game. The frame a screen closes still ignores input:
+    /// the press that closed it (A on the shop, Resume) must not also dash or attack.
+    /// </summary>
+    public static bool IsPaused
+    {
+        get => _isPaused;
+        set
+        {
+            if (_isPaused && !value) _unpausedFrame = Time.frameCount;
+            _isPaused = value;
+        }
+    }
+
+    private static bool PressedThisFrame(InputActionReference action)
+    {
+        return action != null && action.action != null && action.action.WasPressedThisFrame()
+               && Time.frameCount != _unpausedFrame;
+    }
+
+    /// <summary>Move input with a null-safe read: the prefab ships the action references unwired
+    /// (each scene wires its player instance), so any context without that wiring must read zero
+    /// instead of throwing — an unguarded read here crashed the state machine every frame.</summary>
+    public Vector2 ReadMoveInput()
+    {
+        return moveAction != null && moveAction.action != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
+    }
+
+    /// <summary>On a gamepad Interact and Special share the North button: next to something usable, it uses it.</summary>
+    public static bool InteractableInRange = false;
 
     /// <summary>Set during scripted walks (room entrance and exit): the states ignore input while it is on.</summary>
     public bool InputLocked { get; set; }
@@ -86,6 +126,13 @@ public class Player : MonoBehaviour
 
     private void Awake()
     {
+        // The prefab wires this field to the Sarah model's own Animator through a prefab-instance
+        // stub. That stub resolves in the Editor but comes back null in player builds, which left
+        // OnAttackInput without an animator: attacks never crossed-faded, the hitbox never armed
+        // (its enable call is an animation event on the model), and every run stalled in room 1.
+        // The model is a child of this prefab, so resolving it here is safe in both targets.
+        if (animator == null) animator = GetComponentInChildren<Animator>(true);
+
         // Work on runtime copies so shop upgrades don't mutate the shared assets.
         if (config != null) config = Instantiate(config);
         if (data != null) data = Instantiate(data);
@@ -93,13 +140,20 @@ public class Player : MonoBehaviour
         Locomotion = gameObject.GetOrAddComponent<PlayerLocomotion>();
         Dash = gameObject.GetOrAddComponent<PlayerDashController>();
         Weapon = gameObject.GetOrAddComponent<PlayerWeaponController>();
+        PitFall = gameObject.GetOrAddComponent<PlayerPitFallController>();
 
         Locomotion.Initialize(this);
         Dash.Initialize(this);
         Weapon.Initialize(this);
+        PitFall.Initialize(this);
 
         // Push stats from PlayerData ScriptableObject into Health.
         if (playerHealth == null) playerHealth = GetComponent<Health>();
+        if (playerHealth != null)
+        {
+            playerHealth.HurtSound = SoundId.PlayerHurt;
+            playerHealth.DeathSound = SoundId.PlayerDeath;
+        }
         if (playerHealth != null && data != null)
         {
             playerHealth.maxHealth = data.maxHealth;
@@ -132,9 +186,14 @@ public class Player : MonoBehaviour
             }
         }
 
+        // Read here and not in the states: dashing and the heavy attack ignore the move input,
+        // but a direction tapped during them is still the last one the player asked for.
+        if (!IsPaused && !InputLocked) Locomotion.RememberInput(ReadMoveInput());
+
         _currentStateInstance?.Tick();
 
         Locomotion.Tick();
+        PitFall?.Tick();
     }
 
     private void OnEnable()
@@ -153,13 +212,21 @@ public class Player : MonoBehaviour
             playerHealth.OnKnockbackReceived.AddListener(HandleHealthKnockback);
         }
 
+        
         if (Locomotion != null) OnDamageReceived += Locomotion.HandleDamageReceived;
         if (Weapon != null) OnDamageReceived += Weapon.OnDamageReceived;
         OnDamageReceived += HandleHitInterrupted;
+
+        GameEvents.ShopOpened += HandleShopOpened;
+        GameEvents.PowerUpPurchased += HandlePowerUpPurchased;
     }
 
     private void OnDisable()
     {
+        // Tick stops while disabled (shop zoom), so the footsteps have to be stopped here.
+        Sfx.Loop(Locomotion, SoundId.PlayerRun, false);
+        if (Locomotion != null) Locomotion.StopLean(); // the same goes for a lean caught mid-turn
+
         if (moveAction != null && moveAction.action != null) moveAction.action.Disable();
         if (dashAction != null && dashAction.action != null) dashAction.action.Disable();
         if (attackAction != null && attackAction.action != null) attackAction.action.Disable();
@@ -175,6 +242,9 @@ public class Player : MonoBehaviour
         if (Locomotion != null) OnDamageReceived -= Locomotion.HandleDamageReceived;
         if (Weapon != null) OnDamageReceived -= Weapon.OnDamageReceived;
         OnDamageReceived -= HandleHitInterrupted;
+
+        GameEvents.ShopOpened -= HandleShopOpened;
+        GameEvents.PowerUpPurchased -= HandlePowerUpPurchased;
     }
 
     private void OnDestroy()
@@ -226,7 +296,19 @@ public class Player : MonoBehaviour
     private void HandleHealthDamage(float dmg)
     {
         OnDamageReceived?.Invoke(dmg);
-        playerHealth.GrantInvulnerability(0.5f);
+        animator?.SetTrigger(PlayerAnimator.DamagedHash);
+        playerHealth.GrantInvulnerability(hitInvulnerabilityTime * hitInvulnerabilityM);
+    }
+
+    public void MultiplyHitInvulnerability(float m)
+    {
+        hitInvulnerabilityM *= Mathf.Max(0f, m);
+    }
+
+    /// <summary>The i-frames with no item bought.</summary>
+    public void ResetHitInvulnerabilityMultiplier()
+    {
+        hitInvulnerabilityM = 1f;
     }
 
     // Named handler so we can unsubscribe symmetrically in OnDisable.
@@ -243,10 +325,33 @@ public class Player : MonoBehaviour
         Locomotion?.ApplyKnockback(transform.position - source, force * 0.1f, 0.2f, force); // source is a position, not a direction
     }
 
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        IBreakable breakable = hit.collider.GetComponentInParent<IBreakable>();
+        breakable?.TryBreakOnPlayerContact();
+    }
+
+    /// <summary>
+    /// The shop opened and took over the screen. The world is frozen, so nothing of the fight
+    /// may carry into it: the hitbox of an attack in flight is killed and the combo chain is
+    /// dropped, the same way taking damage drops it.
+    /// </summary>
+    private void HandleShopOpened()
+    {
+        Weapon?.ResetCombo();
+        SwitchState(PlayerState.Idle);
+        animator?.SetTrigger(PlayerAnimator.PickupHash);
+    }
+
+    private void HandlePowerUpPurchased()
+    {
+        animator?.SetTrigger(PlayerAnimator.PickupHash);
+    }
+
     public bool CheckDashInput()
     {
-        if (dashAction == null || dashAction.action == null) return false;
-        if (!dashAction.action.WasPressedThisFrame()) return false;
+        if (!PressedThisFrame(dashAction)) return false;
+        if (!Dash.CanDash())return false;
 
         Vector2 input = moveAction != null && moveAction.action != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
         Dash.StartDash(new Vector3(input.x, 0, input.y).normalized);
@@ -256,22 +361,78 @@ public class Player : MonoBehaviour
 
     public bool CheckAttackInput()
     {
-        if (attackAction == null || attackAction.action == null) return false;
-        if (!attackAction.action.WasPressedThisFrame()) return false;
+        if (!PressedThisFrame(attackAction)) return false;
 
-        Weapon.OnAttackInput();
+        Weapon.OnAttackInput(ResolveAttackAim(attackAction));
         return true;
     }
 
     public bool CheckHeavyAttackInput()
     {
-        if (specialAttackAction == null || specialAttackAction.action == null) return false;
-        if (!specialAttackAction.action.WasPressedThisFrame()) return false;
+        if (!PressedThisFrame(specialAttackAction)) return false;
+        // Not activeControl: a tap shorter than one input update leaves it null.
+        if (InteractableInRange && Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame) return false;
 
         if (Weapon?.CurrentWeapon != null && !Weapon.CurrentWeapon.CanUseSpecial) return false;
 
-        Weapon.OnHeavyAttackInput();
+        Weapon.OnHeavyAttackInput(ResolveAttackAim(specialAttackAction));
         return true;
+    }
+
+    /// <summary>
+    /// Where the attack that was just pressed points. Keyboard and mouse aim at the cursor:
+    /// swinging along the last WASD move made it hard to tell where a hit would land. A pad
+    /// has no cursor, so it aims with the move stick. Zero keeps the way the player faces:
+    /// a keyboard-and-mouse press with no usable cursor never falls back to WASD.
+    /// </summary>
+    private Vector3 ResolveAttackAim(InputActionReference action)
+    {
+        bool keyboardOrMouse = action != null && action.action != null && PressedOnKeyboardOrMouse(action.action);
+        Vector3 cursorAim = Vector3.zero;
+        bool hasCursorAim = keyboardOrMouse && TryGetCursorAim(out cursorAim);
+
+        return PlayerAimRules.AttackAim(keyboardOrMouse, hasCursorAim, cursorAim, ReadMoveInput());
+    }
+
+    private bool TryGetCursorAim(out Vector3 direction)
+    {
+        direction = Vector3.zero;
+        Camera cam = Camera.main;
+        Mouse mouse = Mouse.current;
+        if (cam == null || mouse == null) return false;
+
+        Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        return PlayerAimRules.TryGetCursorDirection(ray, transform.position, out direction);
+    }
+
+    private static bool PressedOnKeyboardOrMouse(InputAction action)
+    {
+        InputControl active = action.activeControl;
+        if (active != null) return IsKeyboardOrMouse(active.device);
+
+        // A tap shorter than one input update leaves activeControl null: look for the
+        // binding that went down this frame instead.
+        foreach (InputControl control in action.controls)
+        {
+            if (control is ButtonControl button && button.wasPressedThisFrame)
+                return IsKeyboardOrMouse(control.device);
+        }
+
+        return Gamepad.current == null;
+    }
+
+    private static bool IsKeyboardOrMouse(InputDevice device) => device is Keyboard || device is Mouse;
+
+    /// <summary>
+    /// Turns the player to face a flat direction at once. The swing and its push follow the
+    /// facing, so the turn has to land before the attack starts, not ease in over frames.
+    /// </summary>
+    public void FaceDirection(Vector3 direction)
+    {
+        Vector3 flat = new Vector3(direction.x, 0f, direction.z);
+        if (flat.sqrMagnitude < 0.0001f) return;
+
+        transform.rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
     }
 
 #endregion
@@ -367,8 +528,9 @@ public class Player : MonoBehaviour
     public PlayerLocomotion Locomotion { get; private set; }
     public PlayerDashController Dash { get; private set; }
     public PlayerWeaponController Weapon { get; private set; }
+    public PlayerPitFallController PitFall { get; private set; }
 
-    public PlayerModules Modules => new PlayerModules(Locomotion, Dash, Weapon);
+    public PlayerModules Modules => new PlayerModules(Locomotion, Dash, Weapon, PitFall);
 
     public float GetPlayerDamage() => Weapon != null ? Weapon.GetPlayerDamage() : 0f;
 
@@ -385,6 +547,8 @@ public class Player : MonoBehaviour
     }
 
     public float SpecialTimer => Weapon?.CurrentWeapon?.SpecialTimer ?? 0f;
+
+    public float SpecialCooldown => Weapon?.CurrentWeapon?.SpecialCooldown ?? 0f;
 
     public int ComboStep => Weapon?.CurrentWeapon?.CurrentComboStep ?? 0;
 

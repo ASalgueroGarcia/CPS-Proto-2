@@ -29,6 +29,7 @@ public class ConfirmDialogCanvasView : MonoBehaviour, IConfirmDialog
         noButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = yesButton, selectOnRight = yesButton };
 
         // Esc / B answers like KEEP: backing out never deletes anything.
+        MenuPointerScope.Attach(panel);
         CancelRelay.AddTo(panel, () => Answer(false));
         panel.SetActive(false);
     }
@@ -37,6 +38,7 @@ public class ConfirmDialogCanvasView : MonoBehaviour, IConfirmDialog
     {
         _onAnswer = onAnswer;
         message.text = question;
+        MenuPointerScope.Attach(panel);
         panel.SetActive(true);
         MenuInputGuard.Hold(this);
 

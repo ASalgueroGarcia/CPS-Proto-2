@@ -1,0 +1,440 @@
+/* The game's menu colours: curtain red #B8171C, maroon #70080D, cream #F0E2C6, gold #C79B45, ink #3A2A1E. */
+
+.debug {
+    background-color: #F0E2C6;
+    color: #3A2A1E;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.debug .unity-label,
+.debug .unity-text-element {
+    color: #3A2A1E;
+}
+
+/* ---- header ---- */
+
+.debug-header {
+    background-color: #B8171C;
+    border-bottom-width: 3px;
+    border-bottom-color: #C79B45;
+    padding: 6px 10px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+}
+
+.debug .debug-title {
+    color: #F0E2C6;
+    font-size: 22px;
+    margin-right: 8px;
+    flex-shrink: 0;
+    -unity-font-definition: url("project://database/Assets/TextMesh Pro/Fonts/InstrumentSerif-Regular.ttf");
+}
+
+.time-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    max-width: 100%;
+}
+
+.debug .time-bar .row {
+    flex-shrink: 0;
+    max-width: 100%;
+}
+
+.debug .time-bar .unity-button {
+    background-color: #70080D;
+    border-color: #70080D;
+    color: #F0E2C6;
+    margin: 2px 3px 2px 0;
+    padding: 2px 6px;
+    min-height: 22px;
+}
+
+.debug .time-bar .unity-button:hover {
+    border-color: #C79B45;
+}
+
+.debug .time-bar .unity-button.on {
+    background-color: #C79B45;
+    border-color: #C79B45;
+    color: #3A2A1E;
+}
+
+/* ---- notice under the header ---- */
+
+.debug .notice {
+    background-color: #C79B45;
+    color: #3A2A1E;
+    padding: 6px 10px;
+    white-space: normal;
+    flex-shrink: 0;
+}
+
+.debug .hidden {
+    display: none;
+}
+
+/* ---- blocks ---- */
+
+.debug-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.debug-body {
+    flex-shrink: 0;
+    padding: 8px 10px;
+}
+
+.card {
+    background-color: #FAF3E3;
+    border-width: 1px;
+    border-color: #D8C49C;
+    border-radius: 4px;
+    padding: 8px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+.debug .card-title {
+    color: #70080D;
+    font-size: 16px;
+    margin-bottom: 4px;
+    white-space: normal;
+    -unity-font-definition: url("project://database/Assets/TextMesh Pro/Fonts/InstrumentSerif-Regular.ttf");
+}
+
+.debug .muted {
+    color: #7A6650;
+    white-space: normal;
+}
+
+.row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+.grow {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.field-grow {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 100px;
+}
+
+.slider-grow {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 80px;
+}
+
+.no-shrink {
+    flex-shrink: 0;
+}
+
+/* ---- controls ---- */
+
+.debug .unity-button {
+    background-color: #EADBB8;
+    border-width: 1px;
+    border-color: #C9B07C;
+    border-radius: 3px;
+    color: #3A2A1E;
+    margin: 2px 4px 2px 0;
+    padding: 3px 10px;
+    min-height: 24px;
+    white-space: normal;
+}
+
+.debug .unity-base-field {
+    min-width: 0;
+    flex-shrink: 1;
+}
+
+.debug .unity-base-field__label {
+    min-width: 84px;
+    flex-shrink: 1;
+    white-space: normal;
+}
+
+.debug .unity-base-slider__input {
+    min-width: 72px;
+}
+
+.debug .unity-toggle > .unity-toggle__input {
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.debug .unity-toggle__text {
+    white-space: normal;
+}
+
+.debug .unity-button:hover {
+    background-color: #F5E6BF;
+    border-color: #C79B45;
+}
+
+.debug .unity-button:focus {
+    border-color: #70080D;
+}
+
+.debug .unity-button.on,
+.debug .unity-button.primary {
+    background-color: #B8171C;
+    border-color: #70080D;
+    color: #FAF3E3;
+}
+
+.debug .unity-button.on:hover,
+.debug .unity-button.primary:hover {
+    background-color: #70080D;
+}
+
+.debug .unity-base-text-field__input,
+.debug .unity-base-popup-field__input,
+.debug .unity-enum-field__input,
+.debug .unity-object-field__input {
+    background-color: #FFFDF6;
+    border-color: #C9B07C;
+    color: #3A2A1E;
+}
+
+.debug .unity-base-text-field__input:focus {
+    border-color: #B8171C;
+}
+
+.debug .unity-toggle > .unity-toggle__input > .unity-toggle__checkmark,
+.debug .unity-toggle > .unity-toggle__input:hover > .unity-toggle__checkmark,
+.debug .unity-toggle > .unity-toggle__input:focus > .unity-toggle__checkmark,
+.debug .unity-toggle > .unity-toggle__input:checked > .unity-toggle__checkmark,
+.debug .unity-toggle > .unity-toggle__input:checked:hover > .unity-toggle__checkmark,
+.debug .unity-toggle > .unity-toggle__input:checked:focus > .unity-toggle__checkmark {
+    background-color: #FFFDF6;
+    border-width: 1px;
+    border-color: #C9B07C;
+    border-radius: 2px;
+    -unity-background-image-tint-color: #B8171C;
+}
+
+.debug .unity-toggle > .unity-toggle__input:hover > .unity-toggle__checkmark,
+.debug .unity-toggle > .unity-toggle__input:focus > .unity-toggle__checkmark {
+    border-color: #B8171C;
+}
+
+.debug .unity-base-slider__tracker {
+    background-color: #D8C49C;
+    border-color: #D8C49C;
+}
+
+.debug .unity-base-slider__dragger {
+    background-color: #B8171C;
+    border-color: #70080D;
+}
+
+.debug .unity-progress-bar__background {
+    background-color: #D8C49C;
+    border-color: #C9B07C;
+}
+
+.debug .unity-progress-bar__progress {
+    background-color: #D98A5B;
+    background-image: none;
+}
+
+.debug .unity-header-drawer__label {
+    color: #70080D;
+    margin-top: 6px;
+}
+
+.debug .unity-disabled {
+    opacity: 0.55;
+}
+
+/* ---- items ---- */
+
+.item-list {
+    min-height: 150px;
+    max-height: 300px;
+    flex-shrink: 0;
+}
+
+.item-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 6px;
+    border-bottom-width: 1px;
+    border-bottom-color: #E3D3AE;
+    min-width: 0;
+}
+
+.item-row:hover {
+    background-color: #F5E6BF;
+}
+
+.item-row.on {
+    background-color: #F6D9A0;
+}
+
+.item-icon {
+    width: 32px;
+    height: 32px;
+    margin-right: 8px;
+    flex-shrink: 0;
+}
+
+.item-text {
+    min-width: 0;
+    overflow: hidden;
+    margin-right: 6px;
+}
+
+.debug .item-name {
+    -unity-font-style: bold;
+    font-size: 13px;
+    white-space: normal;
+}
+
+.debug .item-effects {
+    font-size: 11px;
+    white-space: normal;
+}
+
+.debug .item-price {
+    width: 32px;
+    flex-shrink: 0;
+    -unity-text-align: middle-right;
+    margin-right: 6px;
+}
+
+.debug .unity-button.switch {
+    width: 44px;
+    flex-shrink: 0;
+    padding: 2px 4px;
+    margin-right: 0;
+}
+
+/* ---- stats ---- */
+
+.stat-row {
+    flex-direction: row;
+    align-items: center;
+    min-height: 18px;
+    min-width: 0;
+}
+
+.stat-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
+    margin-right: 6px;
+}
+
+.debug .stat-base {
+    width: 58px;
+    flex-shrink: 0;
+    -unity-text-align: middle-right;
+}
+
+.debug .stat-now {
+    width: 72px;
+    flex-shrink: 0;
+    -unity-text-align: middle-right;
+    -unity-font-style: bold;
+}
+
+.debug .stat-now.changed {
+    color: #B8171C;
+}
+
+/* ---- enemies ---- */
+
+.debug .unity-button.enemy-card {
+    width: 88px;
+    height: 104px;
+    padding: 4px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.enemy-picture {
+    width: 68px;
+    height: 68px;
+}
+
+.debug .enemy-card .unity-label {
+    white-space: normal;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+}
+
+.debug .enemy-card.on .unity-label {
+    color: #FAF3E3;
+}
+
+.enemy-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 3px 6px;
+    border-left-width: 3px;
+    border-left-color: rgba(0, 0, 0, 0);
+    min-width: 0;
+}
+
+.enemy-row:hover {
+    background-color: #F5E6BF;
+}
+
+.enemy-row.on {
+    border-left-color: #B8171C;
+    background-color: #F6D9A0;
+}
+
+.enemy-hp {
+    width: 112px;
+    flex-shrink: 0;
+    margin-right: 6px;
+}
+
+.enemy-name {
+    min-width: 84px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    white-space: normal;
+    margin-right: 6px;
+}
+
+.enemy-state {
+    min-width: 62px;
+    flex-shrink: 0;
+    margin-right: 6px;
+}
+
+.enemy-damage {
+    min-width: 90px;
+    white-space: normal;
+}
+
+.enemy-list {
+    max-height: 190px;
+}

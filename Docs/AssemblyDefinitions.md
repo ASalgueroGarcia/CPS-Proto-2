@@ -21,7 +21,7 @@ ones it lists. Nothing ever points up.
 | Assembly | Uses | Packages |
 |---|---|---|
 | `Spectracle.UI` | Menus, Map, Waves, Shop, Player, Core | Input System, TextMesh Pro, UGUI |
-| `Spectracle.Map` | Waves, Core | UGUI |
+| `Spectracle.Map` | Waves, Shop, Player, Core | TextMesh Pro, UGUI |
 | `Spectracle.Waves` | Pickups, Core | |
 | `Spectracle.Pickups` | Shop, Core | |
 | `Spectracle.Shop` | Player, Core | Input System, TextMesh Pro, UGUI |
@@ -31,7 +31,9 @@ ones it lists. Nothing ever points up.
 | `Spectracle.Menus` | Core | |
 | `Spectracle.Core` | - | UGUI |
 | `Spectracle.Environment` | - | |
-| `Spectracle.Tests.Editor` | Menus, Waves, Core | NUnit, Test Runner, AI Navigation |
+| `Spectracle.DebugCompanion` (Editor + Dev Build) | Map, Waves, Shop, Enemies, Player, Core | Input System |
+| `Spectracle.DebugTools` (Editor only) | DebugCompanion, Map, Waves, Shop, Enemies, Player, Core | |
+| `Spectracle.Tests.Editor` | DebugTools, Map, Enemies, Menus, Waves, Core | NUnit, Test Runner, AI Navigation |
 
 Every reference in that table is used: removing any one of them breaks the build.
 
@@ -52,9 +54,10 @@ what it uses. Without one, its scripts fall into `Assembly-CSharp` and nothing i
 `_Game` can see them.
 
 **Editor tools** (custom inspectors, migration tools, anything with `using UnityEditor`)
-go in `Scripts/Editor/` (it has no `.asmdef`, keep it that way; the enemy inspector
-and presentation setup tools live there). Unity compiles it into the editor-only
-assembly, which can already see every `Spectracle.*` assembly. **Not** in a feature's own `Editor/` subfolder: inside a folder with an
+go in `Scripts/Editor/` (standalone scripts stay without an `.asmdef`, while tested tool
+suites like `Scripts/Editor/DebugTools/` can have an Editor-only `.asmdef` with
+`"includePlatforms": ["Editor"]` so tests can reference them). Unity compiles them only
+for the editor, never into player builds. **Not** in a feature's own `Editor/` subfolder: inside a folder with an
 `.asmdef`, `Editor/` is just a folder, so its code goes into the game assembly. The
 editor still compiles, and then the build fails on `UnityEditor`.
 

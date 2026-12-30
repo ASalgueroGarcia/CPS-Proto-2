@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class StandaloneDialogueTest : MonoBehaviour
 {
@@ -44,8 +45,11 @@ public class StandaloneDialogueTest : MonoBehaviour
     {
         if (DialogueManager.Instance == null || GameManager.Instance == null) return;
 
+        Keyboard keys = Keyboard.current;
+        if (keys == null) return;
+
         // P: Alternar Pausa (comprueba que el diálogo y el Skip se congelan)
-        if (Input.GetKeyDown(KeyCode.P))
+        if (keys.pKey.wasPressedThisFrame)
         {
             bool shouldPause = GameManager.Instance.CurrentGameState != GameState.Paused;
             GameManager.Instance.SetPauseState(shouldPause);
@@ -55,37 +59,37 @@ public class StandaloneDialogueTest : MonoBehaviour
         if (GameManager.Instance.CurrentGameState == GameState.Paused) return;
 
         // E o Clic Izquierdo: Iniciar conversación o Avanzar
-        if (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0))
+        if (keys.eKey.wasPressedThisFrame || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame))
         {
             if (DialogueManager.Instance.IsConversationActive)
             {
                 DialogueManager.Instance.OnAdvanceInput();
                 DialogueManager.Instance.OnConfirmChoiceInput();
             }
-            else if (Input.GetKeyDown(KeyCode.E))
+            else if (keys.eKey.wasPressedThisFrame)
             {
                 StartTestConversation();
             }
         }
 
         // Tab (Mantener 1s): Skip de toda la conversación
-        if (Input.GetKeyDown(KeyCode.Tab))
+        if (keys.tabKey.wasPressedThisFrame)
         {
             DialogueManager.Instance.OnSkipInputStarted();
         }
-        if (Input.GetKeyUp(KeyCode.Tab))
+        if (keys.tabKey.wasReleasedThisFrame)
         {
             DialogueManager.Instance.OnSkipInputCanceled();
         }
 
         // B: Forzar un Bark en el NPC opcional
-        if (Input.GetKeyDown(KeyCode.B) && optionalSpeaker != null)
+        if (keys.bKey.wasPressedThisFrame && optionalSpeaker != null)
         {
             optionalSpeaker.TriggerBark();
         }
 
         // R: Simular salida de habitación (corta cualquier Bark activo)
-        if (Input.GetKeyDown(KeyCode.R))
+        if (keys.rKey.wasPressedThisFrame)
         {
             Debug.Log("[TEST] Simulando salida de sala...");
             GameManager.Instance.NotifyRoomExited();
@@ -93,9 +97,9 @@ public class StandaloneDialogueTest : MonoBehaviour
 
         if (DialogueManager.Instance.IsConversationActive)
         {
-            if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
+            if (keys.wKey.wasPressedThisFrame || keys.upArrowKey.wasPressedThisFrame)
                 DialogueManager.Instance.OnNavigationChoiceInput(-1);
-            if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow))
+            if (keys.sKey.wasPressedThisFrame || keys.downArrowKey.wasPressedThisFrame)
                 DialogueManager.Instance.OnNavigationChoiceInput(1);
         }
     }

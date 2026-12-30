@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// The theatre poster in the lobby / shop. Walk up to it and press Interact (E / North button)
-/// to open the act select screen.
+/// The theatre poster in the lobby / shop. Walk up to it and press Interact (E / the bound
+/// gamepad Interact button) to open the act select screen.
 /// </summary>
 [RequireComponent(typeof(Collider))]
 public class ActPoster : MonoBehaviour
@@ -26,17 +26,29 @@ public class ActPoster : MonoBehaviour
             Debug.LogError("[ActPoster] No ActSelectScreen found - the poster can't open.", this);
         }
 
+        InputPromptLabel.AddTo(interactPrompt, "Interact", "<Gamepad>/buttonWest");
         SetPrompt(false);
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Player")) _playerNear = true;
+        if (other.CompareTag("Player")) SetPlayerNear(true);
     }
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.CompareTag("Player")) _playerNear = false;
+        if (other.CompareTag("Player")) SetPlayerNear(false);
+    }
+
+    private void OnDisable()
+    {
+        if (_playerNear) SetPlayerNear(false);
+    }
+
+    private void SetPlayerNear(bool near)
+    {
+        _playerNear = near;
+        Player.InteractableInRange = near;
     }
 
     private void Update()
@@ -53,10 +65,16 @@ public class ActPoster : MonoBehaviour
 
     private static bool InteractPressed()
     {
-        Keyboard keyboard = Keyboard.current;
-        Gamepad gamepad = Gamepad.current;
-        return (keyboard != null && keyboard.eKey.wasPressedThisFrame)
-               || (gamepad != null && gamepad.buttonNorth.wasPressedThisFrame);
+        // The Interact action carries the player's preset and rebinds, so the press matches the
+        // prompt. InteractKey stays as the keyboard fallback when the action is unavailable.
+        InputAction interact = InputSystem.actions != null ? InputSystem.actions.FindAction("Player/Interact") : null;
+        if (interact != null)
+        {
+            if (!interact.enabled) interact.Enable();
+            if (interact.WasPressedThisFrame()) return true;
+        }
+
+        return InteractKey.WasPressedThisFrame();
     }
 
     private void SetPrompt(bool visible)

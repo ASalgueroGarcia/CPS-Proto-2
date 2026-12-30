@@ -91,6 +91,7 @@ public class Projectile : MonoBehaviour
         }
 
         Collider[] hits = Physics.OverlapSphere(transform.position, explosionRadius);
+        var damagedEnemies = new System.Collections.Generic.HashSet<Health>();
         foreach (var hit in hits)
         {
             // Damage Player
@@ -102,8 +103,8 @@ public class Projectile : MonoBehaviour
             // Damage Enemies (optional, based on design)
             else if (hit.CompareTag("Enemy") && hit.gameObject != gameObject)
             {
-                Health h = hit.GetComponent<Health>();
-                if (h != null) h.TakeDamage(damage * 0.5f, transform.position, knockbackForce);
+                Health h = hit.GetComponentInParent<Health>();
+                if (h != null && damagedEnemies.Add(h)) h.TakeDamage(damage * 0.5f, transform.position, knockbackForce);
             }
         }
 

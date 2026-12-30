@@ -31,7 +31,8 @@ public class MeleeAttack : MonoBehaviour, IEnemyAttackStrategy
         if (distanceToPlayer <= attackRange + attackLunge)
         {
             if (owner.PlayerHealth != null)
-                owner.PlayerHealth.TakeDamage(owner.Settings.damage);
+                owner.PlayerHealth.TakeDamage(
+                    owner.Settings.damage * EnemyDamageModifier.m);
         }
 
         owner.FlashColor(Color.red, flashDuration);

@@ -12,14 +12,16 @@ public class Health : MonoBehaviour
     [SerializeField] private float _currentHealth = 100f;
 
     [Header("Events")]
-    public UnityEvent<float, float> OnHealthChanged;
-    public UnityEvent<float> OnDamageTaken;
-    public UnityEvent OnDeath;
-    public UnityEvent<Vector3, float> OnKnockbackReceived; // (source, force)
+    // Created here, not only in the Inspector: a Health built in code (a spawner, a test)
+    // has no serialized UnityEvents, and every AddListener on them would throw.
+    public UnityEvent<float, float> OnHealthChanged = new UnityEvent<float, float>();
+    public UnityEvent<float> OnDamageTaken = new UnityEvent<float>();
+    public UnityEvent OnDeath = new UnityEvent();
+    public UnityEvent<Vector3, float> OnKnockbackReceived = new UnityEvent<Vector3, float>(); // (source, force)
 
     [Header("Settings")]
-    [Tooltip("If true, the entity will be invulnerable to damage. Editor-only, use GrantInvulnerability() to set invulnerability at runtime.")]
-    private bool isInvulnerable = false;
+    [Tooltip("If true, the entity is always invulnerable to damage. Configured in the Inspector; use GrantInvulnerability() for timed i-frames and SetStateInvulnerability() for state-driven ones.")]
+    [SerializeField] private bool isInvulnerable = false;
     public bool useInternalKnockback = true;
 
     [Header("Visual Feedback")]
@@ -33,13 +35,19 @@ public class Health : MonoBehaviour
     [SerializeField] private float fallThreshold = -5f;
     [SerializeField] private float checkInterval = 0.5f;
 
-    [Header("SFX")]
-    [SerializeField] private AudioClip hitImpactClip;
-    [SerializeField] private AudioClip deathClip;
-
     private bool isDying = false;
+    // Set by RestoreHealth: this body carries HP over from an earlier room.
+    private bool healthRestored;
+
+    // Timed i-frames: the time (Time.time) until which damage is ignored. GrantInvulnerability()
+    // extends it; a shorter grant never cuts a longer one short.
     private float _invulnerableUntil = -1f;
+    // State-driven invulnerability (dash, burrow): on for as long as the state lasts.
     private bool _isInvulnerableByState = false;
+
+    // The last hit that landed, for MergeSameFrameHits.
+    private int _lastHitFrame = -1;
+    private Vector3 _lastHitSource;
 
 #endregion
 #region Unity Lifecycle
@@ -51,7 +59,9 @@ public class Health : MonoBehaviour
         if (hitFlash == null && targetRenderer != null)
             originalColor = targetRenderer.material.color;
 
-        _currentHealth = _maxHealth;
+        // GDD: HP carries over from room to room and is never refilled automatically, so a body
+        // given the run's HP (RestoreHealth) keeps it; any other body starts full.
+        if (!healthRestored) _currentHealth = _maxHealth;
         OnHealthChanged?.Invoke(_currentHealth, _maxHealth);
 
         if (checkFall)
@@ -78,7 +88,14 @@ public class Health : MonoBehaviour
 
     public void TakeDamage(float amount, Vector3 knockbackSource = default, float knockbackForce = 0f)
     {
-        if (IsInvulnerable || _invulnerableUntil > 0 || isDying) return;
+        if (IsInvulnerable || isDying) return;
+
+        if (MergeSameFrameHits)
+        {
+            if (_lastHitFrame == Time.frameCount && _lastHitSource == knockbackSource) return;
+            _lastHitFrame = Time.frameCount;
+            _lastHitSource = knockbackSource;
+        }
 
         SetHealth(_currentHealth - amount);
 
@@ -100,7 +117,7 @@ public class Health : MonoBehaviour
             Die();
         }
 
-        if (SoundManager.Instance != null && hitImpactClip != null) SoundManager.Instance.PlaySound(hitImpactClip);
+        Sfx.Play(HurtSound);
     }
 
     public void SetHealth(float amount)
@@ -114,6 +131,17 @@ public class Health : MonoBehaviour
         _maxHealth = amount;
         _currentHealth = Mathf.Clamp(_currentHealth, 0, _maxHealth);
         OnHealthChanged?.Invoke(_currentHealth, _maxHealth);
+    }
+
+    /// <summary>
+    /// Gives a new body the HP it had in the previous room (PlayerStatsManager, before Start runs),
+    /// so Start doesn't refill it.
+    /// </summary>
+    public void RestoreHealth(float current, float max)
+    {
+        healthRestored = true;
+        SetMaxHealth(max);
+        SetHealth(current);
     }
 
     public void ResetHealth()
@@ -189,8 +217,25 @@ public class Health : MonoBehaviour
     {
         _isInvulnerableByState = value;
     }
+
+    /// <summary>Ends the timed i-frames, for damage that a recent hit must not cancel (a pit fall).</summary>
+    public void ClearTimedInvulnerability()
+    {
+        _invulnerableUntil = -1f;
+    }
 #endregion
 #region Death
+
+    /// <summary>
+    /// Ends this body outright, whatever its HP or i-frames: for deaths that are not a hit,
+    /// like an enemy knocked into a pit. Goes through the same death as damage, so drops,
+    /// wave counts and sounds still happen.
+    /// </summary>
+    public void Kill()
+    {
+        SetHealth(0f);
+        Die();
+    }
 
     private void Die()
     {
@@ -202,7 +247,7 @@ public class Health : MonoBehaviour
         OnDeath?.Invoke();
         Debug.Log($"{gameObject.name} has DIED!");
 
-        if (SoundManager.Instance != null && deathClip != null) SoundManager.Instance.PlaySound(deathClip);
+        Sfx.Play(DeathSound);
 
         Destroy(gameObject, 0.1f);
     }
@@ -210,9 +255,28 @@ public class Health : MonoBehaviour
 #endregion
 #region Properties
 
+    /// <summary>
+    /// For bodies made of several colliders (the Caterpillar): an area attack calls TakeDamage once per
+    /// collider, so only the first hit from one source in a frame counts.
+    /// </summary>
+    public bool MergeSameFrameHits { get; set; }
+
+    /// <summary>Sound library rows for this body, set by whoever owns it.</summary>
+    public SoundId HurtSound { get; set; }
+    public SoundId DeathSound { get; set; }
+
     public bool IsInvulnerable
     {
-        get => isInvulnerable && (_isInvulnerableByState || _invulnerableUntil <= 0);
+        // Three independent sources: the Inspector flag, a state toggle (dash, burrow)
+        // and the timed i-frames granted after a hit.
+        get => isInvulnerable || _isInvulnerableByState || Time.time < _invulnerableUntil;
+    }
+
+    /// <summary>The Inspector flag: ignores all damage for as long as it is on.</summary>
+    public bool AlwaysInvulnerable
+    {
+        get => isInvulnerable;
+        set => isInvulnerable = value;
     }
 
     public float maxHealth

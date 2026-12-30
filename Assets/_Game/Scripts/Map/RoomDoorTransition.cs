@@ -8,8 +8,8 @@ using UnityEngine;
 public class RoomDoorTransition : MonoBehaviour
 {
     [Header("Door")]
-    [SerializeField] private Vector3 doorSize = new Vector3(3f, 3f, 0.3f);
-    [SerializeField] private Material doorMaterial;
+    [Tooltip("The door's look. Pivot on the floor in the doorway, width along X, +Z into the room. Its colliders are ignored.")]
+    [SerializeField] private GameObject doorPrefab;
     [SerializeField] private float doorMoveTime = 0.6f;
 
     [Header("Walk")]
@@ -19,9 +19,13 @@ public class RoomDoorTransition : MonoBehaviour
     // It might not work consistently right now because room maps do not yet follow the full Notion design structure.
     // Once the room layouts and dimensions are finalized according to Notion, this feature will be fully implemented and refined.
     [Header("Exit Mark / Floor Button")]
+    [Tooltip("The floor button's look, glow included. Pivot on the floor. Its colliders are ignored.")]
+    [SerializeField] private GameObject markPrefab;
+    [Tooltip("Size of the area that triggers the exit. Match it to the model.")]
     [SerializeField] private float markRadius = 0.6f;
-    [SerializeField] private Color markColor = new Color(1f, 0.78f, 0.22f);
-    [SerializeField] private Material markMaterial;
+    [Min(2f)]
+    [SerializeField] private float triggerHeight = 6f;
+    [SerializeField] private float triggerCenterHeight = 2.5f;
 
     [Header("Fade")]
     [SerializeField] private float fadeInTime = 0.6f;
@@ -30,14 +34,20 @@ public class RoomDoorTransition : MonoBehaviour
     private WaveManager waveManager;
     private Player player;
     private Transform door;
+    private float doorHeight;
     private GameObject mark; // Floor glowing exit button
     private bool exitOpen;
     private bool leaving;
+    private bool steppedOffMark;
 
     public void Bind(WaveManager targetWaveManager)
     {
         waveManager = targetWaveManager;
-        if (waveManager != null) waveManager.HoldUntilBegin();
+        if (waveManager == null) return;
+
+        waveManager.HoldUntilBegin();
+        // Keeps the room's no-spawn zone on this door, wherever the door or the room sits.
+        waveManager.SetDoorPosition(transform.position);
     }
 
     private void OnEnable()
@@ -64,8 +74,7 @@ public class RoomDoorTransition : MonoBehaviour
         if (player != null)
         {
             Lock(true);
-            Teleport(transform.position + transform.forward * StartInset());
-            player.Locomotion.UpdateRotation(transform.forward);
+            Teleport(transform.position + transform.forward * StartInset(), transform.forward);
         }
 
         ScreenFader.Instance.FadeTo(0f, fadeInTime);
@@ -74,7 +83,23 @@ public class RoomDoorTransition : MonoBehaviour
         if (player != null) Lock(false);
 
         if (waveManager != null) waveManager.Begin();
-        else OpenExit();
+        else
+        {
+            ShopManager shop = FindFirstObjectByType<ShopManager>();
+            if (shop != null)
+            {
+                while(!shop.IsShopOpen){
+                    yield return null;
+                }
+                while(shop.IsShopOpen){
+                    yield return null;
+                }
+            }
+            // A room without waves (the shop): the intro leaves the player on the exit mark, so the exit
+            // only opens once they've stepped off, or standing still would walk them straight out.
+            while (player != null && !leaving && FlatDistance(player.transform.position, mark.transform.position) < markRadius * 2f) yield return null;
+            OpenExit();
+        }
     }
 
     private void OpenExit()
@@ -94,8 +119,20 @@ public class RoomDoorTransition : MonoBehaviour
     // This is a placeholder until room layouts match Notion specifications.
     private void OnTriggerStay(Collider other)
     {
-        if (!mark.activeSelf || leaving || other.GetComponentInParent<Player>() == null) return;
+        // The exit mark sits where the walk-in ends, so it only counts once the player has stepped off it.
+        if (!mark.activeSelf || leaving || !steppedOffMark || !IsPlayerBody(other)) return;
         StartCoroutine(Leave());
+    }
+
+    private void OnTriggerExit(Collider other)
+    {
+        // Only the body counts: the player's weapon hitboxes are triggers too and swing in and out while standing still.
+        if (IsPlayerBody(other)) steppedOffMark = true;
+    }
+
+    private static bool IsPlayerBody(Collider other)
+    {
+        return other is CharacterController && other.GetComponentInParent<Player>() != null;
     }
 
     private IEnumerator Leave()
@@ -149,7 +186,7 @@ public class RoomDoorTransition : MonoBehaviour
 
     private Vector3 DoorPosition(bool raised)
     {
-        return new Vector3(0f, raised ? doorSize.y * 0.5f : -doorSize.y * 0.5f - 0.05f, -doorSize.z * 0.5f);
+        return new Vector3(0f, raised ? 0f : -doorHeight - 0.05f, 0f);
     }
 
     private void Lock(bool locked)
@@ -172,66 +209,69 @@ public class RoomDoorTransition : MonoBehaviour
         return (player.controller != null ? player.controller.radius : 0.5f) + 0.05f;
     }
 
-    private void Teleport(Vector3 position)
+    private void Teleport(Vector3 position, Vector3 facing)
     {
         CharacterController controller = player.controller;
         if (controller != null) controller.enabled = false;
         player.transform.position = new Vector3(position.x, player.transform.position.y, position.z);
+        // Snapped, not eased, and before the listeners: they reset to the player's new facing.
+        facing.y = 0f;
+        if (facing != Vector3.zero) player.transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
         if (controller != null) controller.enabled = true;
+        foreach (ITeleportListener listener in player.GetComponentsInChildren<ITeleportListener>()) listener.OnTeleported(); // e.g. the scarf's cloth
     }
 
     private void BuildDoor()
     {
-        GameObject doorObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        doorObj.name = "Door";
-        Destroy(doorObj.GetComponent<Collider>());
-        door = doorObj.transform;
-        door.SetParent(transform, false);
-        door.localScale = doorSize;
-        door.localPosition = DoorPosition(true);
+        door = SpawnLook(doorPrefab, "Door").transform;
+        door.localPosition = Vector3.zero;
 
-        Renderer renderer = doorObj.GetComponent<Renderer>();
-        if (doorMaterial != null) renderer.sharedMaterial = doorMaterial;
-        else renderer.material.color = Color.black;
+        // The door sinks by its own height, so a taller model still disappears into the floor.
+        float top = transform.position.y;
+        foreach (Renderer part in door.GetComponentsInChildren<Renderer>()) top = Mathf.Max(top, part.bounds.max.y);
+        doorHeight = (top - transform.position.y) / transform.lossyScale.y;
     }
 
-    // NOTE / PLACEHOLDER: This builds the glowing floor button (exit mark cylinder + point light + trigger).
+    // NOTE / PLACEHOLDER: This places the floor button and its trigger.
     // This is a placeholder and might not work consistently right now because the room maps do not yet follow the full Notion design structure.
     // Once the room layouts and dimensions are finalized according to Notion, this feature will be fully implemented and refined.
     private void BuildMark()
     {
-        mark = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        mark.name = "ExitMark";
-        Destroy(mark.GetComponent<Collider>());
-        mark.transform.SetParent(transform, false);
+        mark = SpawnLook(markPrefab, "ExitMark");
         mark.transform.localPosition = Vector3.forward * walkDistance + Vector3.up * 0.02f;
-        mark.transform.localScale = new Vector3(markRadius * 2f, 0.01f, markRadius * 2f);
-
-        Renderer renderer = mark.GetComponent<Renderer>();
-        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        if (markMaterial != null) renderer.sharedMaterial = markMaterial;
-        else
-        {
-            Material material = renderer.material;
-            material.color = markColor;
-            material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor", markColor * 2f);
-        }
 
         BoxCollider zone = new GameObject("Trigger").AddComponent<BoxCollider>();
         zone.transform.SetParent(transform, false);
-        zone.transform.localPosition = mark.transform.localPosition + Vector3.up;
-        zone.size = new Vector3(markRadius * 2f, 2f, markRadius * 2f);
-        zone.isTrigger = true;
-
-        Light glow = new GameObject("Glow").AddComponent<Light>();
-        glow.type = LightType.Point;
-        glow.color = markColor;
-        glow.range = markRadius * 4f;
-        glow.intensity = 2f;
-        glow.transform.SetParent(mark.transform, false);
-        glow.transform.position = mark.transform.position + Vector3.up * 0.5f;
+        ConfigureExitTrigger(zone, mark.transform.localPosition);
 
         mark.SetActive(false);
+    }
+
+    private GameObject SpawnLook(GameObject prefab, string objectName)
+    {
+        GameObject look;
+        if (prefab != null)
+        {
+            look = Instantiate(prefab, transform, false);
+        }
+        else
+        {
+            Debug.LogWarning($"[RoomDoorTransition] No prefab for {objectName}: it will be invisible.", this);
+            look = new GameObject();
+            look.transform.SetParent(transform, false);
+        }
+
+        look.name = objectName;
+        // Only the look comes from the prefab: a solid collider would block the walk through the door.
+        foreach (Collider solid in look.GetComponentsInChildren<Collider>(true)) Destroy(solid);
+        return look;
+    }
+
+    public void ConfigureExitTrigger(BoxCollider zone, Vector3 markLocalPosition)
+    {
+        float height = Mathf.Max(2f, triggerHeight);
+        zone.transform.localPosition = markLocalPosition + Vector3.up * triggerCenterHeight;
+        zone.size = new Vector3(markRadius * 2f, height, markRadius * 2f);
+        zone.isTrigger = true;
     }
 }

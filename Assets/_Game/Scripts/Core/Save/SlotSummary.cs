@@ -21,6 +21,12 @@ public class SlotSummary
     public int Tickets { get; }
     public int BossTickets { get; }
 
+    /// <summary>The slot's performer name, or empty for an empty / unreadable slot.</summary>
+    public string PerformerName { get; } = string.Empty;
+
+    /// <summary>Total gameplay seconds recorded for this slot.</summary>
+    public double PlayTimeSeconds { get; }
+
     /// <summary>Local time of the last save, or null when the slot has never been written.</summary>
     public DateTime? LastSaved { get; }
 
@@ -32,6 +38,10 @@ public class SlotSummary
         Locked = locked;
         if (data == null) return;
 
+        PerformerName = PerformerNames.Normalize(data.performerName);
+        PlayTimeSeconds = double.IsNaN(data.playTimeSeconds) || double.IsInfinity(data.playTimeSeconds) || data.playTimeSeconds < 0
+            ? 0
+            : data.playTimeSeconds;
         CurrentAct = ProgressRules.DefaultAct(data);
         CurrentScene = ProgressRules.SceneToPlay(data, CurrentAct);
         for (int act = 0; act < ProgressRules.ActCount; act++)
