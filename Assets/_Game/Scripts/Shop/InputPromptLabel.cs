@@ -16,7 +16,7 @@ public class InputPromptLabel : MonoBehaviour
     private const string DefaultFallbackPath = "<Gamepad>/buttonNorth";
 
     private static bool _usingGamepad;
-
+    public static bool UsingGamepad => _usingGamepad;
     private TMP_Text _text;
     private string _keyboardPrompt;
     private string _actionName;

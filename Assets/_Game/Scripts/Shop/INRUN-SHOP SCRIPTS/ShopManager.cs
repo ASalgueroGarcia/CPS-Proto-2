@@ -12,6 +12,7 @@ public class ShopManager : MonoBehaviour
 {
     [Header("SHOP SETTINGS")]
     [SerializeField] private Button[] powerUpsButtons = new Button[3]; // Buttons of the powerUps -> add more in the array.
+    [SerializeField] private GameObject[] soldOutCards = new GameObject[3]; //sold out cards.
     [SerializeField] private Button exitButton; // If the player do not want to buy any item.
     [SerializeField] private GameObject shopPanel;
     [SerializeField] private ShopLobbyTablePreview lobbyShop;
@@ -118,9 +119,54 @@ public class ShopManager : MonoBehaviour
         if (selected != null && selected.activeInHierarchy) return;
 
         Button first = powerUpsButtons.Length > 0 && powerUpsButtons[0] != null ? powerUpsButtons[0] : exitButton;
-        events.SetSelectedGameObject(first.gameObject);
+        events.SetSelectedGameObject(FirstActiveButton().gameObject);    
+        }
+    private Button FirstActiveButton()
+    {
+        foreach (Button item in powerUpsButtons)
+        {
+            if (item != null && item.gameObject.activeInHierarchy){
+                return item;
+            }
+        }
+        return exitButton;
     }
+    private void UpdateUINav()
+    {
+        List<Button> availableB = new List<Button>();
 
+        foreach (Button i in powerUpsButtons)
+        {
+            if (i != null && i.gameObject.activeSelf)
+            {
+                availableB.Add(i);
+            }
+        }
+
+        for (int i = 0; i < availableB.Count; i++)
+        {
+            Navigation nav = availableB[i].navigation; // the current
+            nav.mode = Navigation.Mode.Explicit; // to explicit mode -> hardcoded
+            nav.selectOnLeft = availableB[(i + availableB.Count - 1) % availableB.Count]; // left
+            nav.selectOnRight = availableB[(i + 1) % availableB.Count]; // rigtht -> next / last? -> to the first.
+            nav.selectOnUp = null;
+            nav.selectOnDown = exitButton;
+            availableB[i].navigation = nav;
+        }
+
+        Navigation exitNav = exitButton.navigation;
+        exitNav.mode = Navigation.Mode.Explicit;
+        if (availableB.Count > 0)
+        {
+            exitNav.selectOnUp = availableB[0];
+        }
+        else
+        {
+            exitNav.selectOnUp = null;
+        }
+        exitButton.navigation = exitNav;
+    }
+    
     // for the stick,arrows... / CONTROLLER.
     private bool ControllerNavigation()
     {
@@ -175,7 +221,12 @@ public class ShopManager : MonoBehaviour
 
         // The shop on screen, if any: Esc closes it instead of opening the pause menu.
         Open = this;
-        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
+
+        mouseDetection = !InputPromptLabel.UsingGamepad;
         KeepFocus();
 
         // The player is told the shop took over: no attack may carry into it.
@@ -205,15 +256,29 @@ public class ShopManager : MonoBehaviour
             }
         }
 
-        for(int i = 0; i < iRandom.Count; i++)
+        for(int i = 0; i < _currentPowerUps.Length; i++)
         {
+            bool h = i < iRandom.Count;
+            powerUpsButtons[i].gameObject.SetActive(h);
+            if(soldOutCards[i] != null)
+            {
+                soldOutCards[i].gameObject.SetActive(!h);
+            }
+
+            if (!h)
+            {
+                _currentPowerUps[i] = null;
+                continue;
+            }
+
             _currentPowerUps[i] = availablePowerUps[iRandom[i]];
-            
             itemNameTexts[i].text = _currentPowerUps[i].powerUpName;
             itemDescriptionTexts[i].text = _currentPowerUps[i].powerUpDescription;
             itemPriceTexts[i].text = _currentPowerUps[i].price.ToString();
             powerUpImage[i].sprite = _currentPowerUps[i].powerUpIcon;
         }
+
+        UpdateUINav();
     }
 
     public void HideShopLogic()
