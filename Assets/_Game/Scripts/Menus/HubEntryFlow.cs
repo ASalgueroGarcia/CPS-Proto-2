@@ -27,7 +27,11 @@ public class HubEntryFlow : IGameFlow
 
         if (_entering) return;
         _entering = true;
-        _flight.Play(_inner.EnterHub);
+        _flight.Play(() =>
+        {
+            _entering = false;
+            _inner.EnterHub();
+        });
     }
 
     public void EnterMainMenu() => _inner.EnterMainMenu();

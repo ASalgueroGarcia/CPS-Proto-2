@@ -68,7 +68,10 @@ public class SettingsCanvasView : MonoBehaviour, ISettingsView
             keybindsPanel.SchemeVisibilityChanged += OnSchemeVisibilityChanged;
 
         if (panel != null)
+        {
+            MenuPointerScope.Attach(panel);
             CancelRelay.AddTo(panel, HandleCancel);
+        }
     }
 
     private void OnDestroy()
@@ -101,6 +104,7 @@ public class SettingsCanvasView : MonoBehaviour, ISettingsView
 
     public void Show(Action onShown = null)
     {
+        MenuPointerScope.Attach(panel);
         panel.SetActive(true);
         if (keybindsPanel != null)
             keybindsPanel.RefreshAll();

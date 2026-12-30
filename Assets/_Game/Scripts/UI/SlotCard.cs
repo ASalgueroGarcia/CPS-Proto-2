@@ -16,6 +16,11 @@ public class SlotCard : MonoBehaviour
     /// <summary>How long erase has to be held before the slot is erased.</summary>
     public const float HoldToEraseSeconds = 1.1f;
 
+    // TMP SDF softens glyph edges as _Sharpness goes below 0; this is the defocus at full hold.
+    private const float EraseBlurSharpness = -0.8f;
+    private const float EraseBlurReachSeconds = HoldToEraseSeconds * 0.7f;
+    private static readonly int SharpnessProperty = Shader.PropertyToID("_Sharpness");
+
     /// <summary>The border color of the card under the cursor.</summary>
     public static readonly Color GoldBorder = new Color(0.85f, 0.65f, 0.24f, 1f);
     private static readonly Color FocusedStripBand = new Color(0.72f, 0.2f, 0.16f, 1f);
@@ -39,7 +44,6 @@ public class SlotCard : MonoBehaviour
     [Header("Hold to Erase")]
     [SerializeField] private TextMeshProUGUI deleteLabel;
     [SerializeField] private Image eraseProgress;
-    [SerializeField] private TextMeshProUGUI eraseConfirm;
 
     private int _slot;
     private SlotSummary _summary;
@@ -49,12 +53,15 @@ public class SlotCard : MonoBehaviour
     private bool _focused;
     private bool _eraseControl;
     private bool _pointerEraseHeld;
-    private bool _eraseStrip;
+    private bool _holding;
     private float _eraseHeld;
     private bool _erasing;
     private Color _paperColor;
     private Color _outlineColor;
     private Color _stripBandColor;
+    private Material _titleMaterial;
+    private Material _detailsMaterial;
+    private float _appliedSharpness;
 
     public Button PlayButton => playButton;
 
@@ -82,7 +89,7 @@ public class SlotCard : MonoBehaviour
         details.text = SlotCardText.Details(summary);
         deleteButton.gameObject.SetActive(summary.Exists);
         if (deleteLabel != null) deleteLabel.text = SlotCardText.StripHoldToErase;
-        ResetErase();
+        ResetHold();
         ApplyStrip();
     }
 
@@ -121,42 +128,46 @@ public class SlotCard : MonoBehaviour
 
     private void ApplyStrip()
     {
-        if (stripLabel == null || _eraseStrip) return;
-        if (_focused && _eraseControl)
-        {
-            stripLabel.text = SlotCardText.StripHoldToErase;
-            return;
-        }
+        if (stripLabel == null) return;
 
-        stripLabel.text = _summary == null
-            ? SlotCardText.StripAtRest
-            : SlotCardText.Strip(_summary, _focused);
+        if (_holding) stripLabel.text = SlotCardText.StripReleaseToKeep;
+        else if (_focused && _eraseControl) stripLabel.text = SlotCardText.StripHoldToErase;
+        else stripLabel.text = _summary == null ? SlotCardText.StripAtRest : SlotCardText.Strip(_summary, _focused);
     }
 
     private void Update()
     {
         if (_summary == null || !_summary.Exists)
         {
-            ResetErase();
+            ResetHold();
             return;
         }
 
         bool deviceHold = IsCardSelected() && IsEraseHeldOnDevice();
         if (!_pointerEraseHeld && !deviceHold)
         {
-            ResetErase();
+            ResetHold();
             return;
         }
 
         _eraseHeld += Time.unscaledDeltaTime;
-        ShowEraseProgress();
+        if (!_holding)
+        {
+            _holding = true;
+            ApplyStrip();
+        }
+
+        float progress = Mathf.Clamp01(_eraseHeld / HoldToEraseSeconds);
+        SetProgress(progress);
+
+        // Defocus the card's name and act as the hold progresses instead of covering them with text.
+        ApplyTextBlur(Mathf.SmoothStep(0f, EraseBlurSharpness, Mathf.Clamp01(_eraseHeld / EraseBlurReachSeconds)));
 
         if (_eraseHeld < HoldToEraseSeconds || _erasing) return;
 
-        _eraseHeld = 0f;
+        // One erase per hold: release the hold visuals before the redraw.
         _pointerEraseHeld = false;
-        if (eraseProgress != null) eraseProgress.fillAmount = 0f;
-        if (eraseConfirm != null) eraseConfirm.gameObject.SetActive(false);
+        ResetHold();
         _erasing = true;
         _onErase?.Invoke(_slot);
         _erasing = false;
@@ -165,7 +176,7 @@ public class SlotCard : MonoBehaviour
     private void OnDisable()
     {
         _pointerEraseHeld = false;
-        ResetErase();
+        ResetHold();
     }
 
     private bool IsCardSelected()
@@ -183,43 +194,34 @@ public class SlotCard : MonoBehaviour
         return keyboard != null && (keyboard.deleteKey.isPressed || keyboard.backspaceKey.isPressed);
     }
 
-    private void ShowEraseProgress()
+    private void SetProgress(float progress)
     {
-        if (eraseProgress != null)
-        {
-            float progress = Mathf.Clamp01(_eraseHeld / HoldToEraseSeconds);
-            eraseProgress.fillAmount = progress;
-            Color color = eraseProgress.color;
-            color.a = progress;
-            eraseProgress.color = color;
-        }
-
-        if (!_eraseStrip)
-        {
-            _eraseStrip = true;
-            if (stripLabel != null) stripLabel.text = SlotCardText.StripReleaseToKeep;
-        }
-
-        if (eraseConfirm == null) return;
-        if (!eraseConfirm.gameObject.activeSelf) eraseConfirm.gameObject.SetActive(true);
-        eraseConfirm.text = SlotCardText.EraseConfirm(_summary);
+        if (eraseProgress == null) return;
+        eraseProgress.fillAmount = progress;
+        Color color = eraseProgress.color;
+        color.a = progress;
+        eraseProgress.color = color;
     }
 
-    private void ResetErase()
+    private void ApplyTextBlur(float sharpness)
+    {
+        if (Mathf.Abs(sharpness - _appliedSharpness) < 0.005f) return;
+        _appliedSharpness = sharpness;
+
+        if (_titleMaterial == null && title != null) _titleMaterial = title.fontMaterial;
+        if (_detailsMaterial == null && details != null) _detailsMaterial = details.fontMaterial;
+        if (_titleMaterial != null) _titleMaterial.SetFloat(SharpnessProperty, sharpness);
+        if (_detailsMaterial != null) _detailsMaterial.SetFloat(SharpnessProperty, sharpness);
+    }
+
+    private void ResetHold()
     {
         _eraseHeld = 0f;
-        if (eraseProgress != null)
-        {
-            eraseProgress.fillAmount = 0f;
-            Color color = eraseProgress.color;
-            color.a = 0f;
-            eraseProgress.color = color;
-        }
+        ApplyTextBlur(0f);
+        SetProgress(0f);
 
-        if (eraseConfirm != null && eraseConfirm.gameObject.activeSelf) eraseConfirm.gameObject.SetActive(false);
-        if (!_eraseStrip) return;
-
-        _eraseStrip = false;
+        if (!_holding) return;
+        _holding = false;
         ApplyStrip();
     }
 }

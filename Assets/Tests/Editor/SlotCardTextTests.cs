@@ -61,23 +61,6 @@ public class SlotCardTextTests
     }
 
     [Test]
-    public void EraseConfirm_NamesThePerformer_AndWhatIsLost()
-    {
-        string text = SlotCardText.EraseConfirm(SlotSummary.From(0, Progress()));
-
-        StringAssert.StartsWith("ERASE Scaramouche?", text);
-        StringAssert.Contains("Tickets", text);
-        StringAssert.Contains("upgrades", text);
-        StringAssert.Contains("act progress", text);
-    }
-
-    [Test]
-    public void EraseConfirm_OfAnUnnamedCard_SaysThisCard()
-    {
-        StringAssert.StartsWith("ERASE THIS CARD?", SlotCardText.EraseConfirm(SlotSummary.Damaged(0)));
-    }
-
-    [Test]
     public void DamagedAndLockedSlots_SayDifferentThings()
     {
         StringAssert.StartsWith("DAMAGED SAVE", SlotCardText.Details(SlotSummary.Damaged(0)));

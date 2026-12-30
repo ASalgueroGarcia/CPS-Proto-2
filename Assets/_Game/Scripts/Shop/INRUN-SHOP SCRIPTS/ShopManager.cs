@@ -52,6 +52,7 @@ public class ShopManager : MonoBehaviour
             _canvasG = shopPanel.AddComponent<CanvasGroup>();
         }
         _panelRect = shopPanel.GetComponent<RectTransform>();
+        MenuPointerScope.Attach(shopPanel);
 
         if(noMoneyCanva != null)
         {
@@ -157,6 +158,7 @@ public class ShopManager : MonoBehaviour
         if(playerBoughtItem)return;
 
         StopAllCoroutines();
+        MenuPointerScope.Attach(shopPanel);
         shopPanel.SetActive(true);
         IsShopOpen = true;
 

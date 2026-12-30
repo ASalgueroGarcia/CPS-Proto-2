@@ -34,7 +34,9 @@ public class SlotSelectCanvasView : MonoBehaviour, ISlotSelectView
             cards[slot].Bind(slot, chosen => SlotChosen?.Invoke(chosen), erased => EraseRequested?.Invoke(erased));
         }
 
+        MenuPointerScope.Attach(panel);
         CancelRelay.AddTo(panel, Back);
+
         if (namingCard == null)
         {
             // Taking an empty slot waits for the naming card, so without it the screen would take no input.
@@ -82,9 +84,8 @@ public class SlotSelectCanvasView : MonoBehaviour, ISlotSelectView
 
     public void OpenNaming(int slot, string suggestedName)
     {
-        _focusedSlot = -1;
-        for (int i = 0; i < cards.Length; i++) cards[i].SetFocused(false);
         if (namingCard != null) namingCard.Open(suggestedName);
+        RefreshFocus();
     }
 
     public void CloseNaming()
