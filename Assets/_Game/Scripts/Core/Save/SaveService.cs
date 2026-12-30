@@ -50,6 +50,17 @@ public class SaveService
 
     public static bool IsValidSlot(int slot) => slot >= 0 && slot < SlotCount;
 
+    /// <summary>True when at least one card holds a save (readable, damaged, newer or locked).</summary>
+    public bool HasAnySave()
+    {
+        for (int slot = 0; slot < SlotCount; slot++)
+        {
+            if (Peek(slot).Exists) return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Reads a slot for its card without making it active or repairing anything.</summary>
     public SlotSummary Peek(int slot)
     {

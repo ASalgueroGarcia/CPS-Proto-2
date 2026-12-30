@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 /// Act select poster (GDD > Interface > HUD > Poster). A full-screen overlay opened from an
 /// ActPoster in the lobby or the shop - same screen either way, the room stays visible behind.
 /// One choice only: pick an open act and the game goes straight to the run map.
-/// Left / Right choose, E / Enter / South button begin, Esc / East button step back.
+/// Left / Right (or A / D) choose, E / Enter / South button begin, Esc / East button step back.
 /// </summary>
 public class ActSelectScreen : MonoBehaviour
 {
@@ -24,6 +24,7 @@ public class ActSelectScreen : MonoBehaviour
     private void Awake()
     {
         overlay.SetActive(false);
+        MenuPointerScope.Attach(overlay);
     }
 
     private void OnDisable()
@@ -39,6 +40,7 @@ public class ActSelectScreen : MonoBehaviour
         _openedFrame = Time.frameCount;
         _cursor = ActProgress.IsUnlocked(ActProgress.SelectedAct) ? ActProgress.SelectedAct : 0;
         Player.IsPaused = true;
+        MenuPointerScope.Attach(overlay);
         overlay.SetActive(true);
         Refresh();
     }
@@ -61,32 +63,34 @@ public class ActSelectScreen : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         Gamepad gamepad = Gamepad.current;
 
-        bool left = (keyboard != null && (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame))
-                    || (gamepad != null && (gamepad.dpad.left.wasPressedThisFrame || gamepad.leftStick.left.wasPressedThisFrame));
-        bool right = (keyboard != null && (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame))
-                     || (gamepad != null && (gamepad.dpad.right.wasPressedThisFrame || gamepad.leftStick.right.wasPressedThisFrame));
-        bool begin = (keyboard != null && (InteractKey.WasPressedThisFrame() || keyboard.enterKey.wasPressedThisFrame))
-                     || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
         bool back = (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
                     || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
-
         if (back)
         {
-            StepBack();
+            // UIManager leaves pause alone while the poster owns Esc, so closing never leaves a pause overlay.
+            Close();
+            return;
         }
-        else if (begin)
+
+        bool begin = (keyboard != null && (InteractKey.WasPressedThisFrame() || keyboard.enterKey.wasPressedThisFrame))
+                     || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
+        if (begin)
         {
             Begin();
+            return;
         }
-        else if (left)
-        {
-            MoveCursor(-1);
-        }
-        else if (right)
-        {
-            MoveCursor(1);
-        }
+
+        if (LeftPressed(keyboard, gamepad)) MoveCursor(-1);
+        else if (RightPressed(keyboard, gamepad)) MoveCursor(1);
     }
+
+    private static bool LeftPressed(Keyboard keyboard, Gamepad gamepad) =>
+        (keyboard != null && (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame))
+        || (gamepad != null && (gamepad.dpad.left.wasPressedThisFrame || gamepad.leftStick.left.wasPressedThisFrame));
+
+    private static bool RightPressed(Keyboard keyboard, Gamepad gamepad) =>
+        (keyboard != null && (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame))
+        || (gamepad != null && (gamepad.dpad.right.wasPressedThisFrame || gamepad.leftStick.right.wasPressedThisFrame));
 
     /// <summary>Moves to the next open act in that direction; locked acts are skipped.</summary>
     private void MoveCursor(int direction)
@@ -106,26 +110,19 @@ public class ActSelectScreen : MonoBehaviour
         ActProgress.SelectAct(_cursor);
         Close();
 
-        if (UIManager.Instance != null)
+        // Same hub entry as picking a save slot (UIManager.StartGame when in the scene, run start otherwise).
+        if (Services.Flow != null)
+        {
+            Services.Flow.EnterHub();
+        }
+        else if (UIManager.Instance != null)
         {
             UIManager.Instance.StartGame();
         }
         else
         {
+            Services.Run?.BeginRun(ActProgress.SelectedAct);
             SceneManager.LoadScene(RunMapScene);
-        }
-    }
-
-    /// <summary>Closes the poster without starting anything, so walking into it by accident never forces a run.</summary>
-    private void StepBack()
-    {
-        Close();
-
-        // Esc is also UIManager's pause key, and its input callback has already paused the
-        // game by the time this Update runs. Undo that so Esc only closes the poster.
-        if (Time.timeScale == 0f && UIManager.Instance != null)
-        {
-            UIManager.Instance.Resume();
         }
     }
 

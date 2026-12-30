@@ -536,6 +536,19 @@ public class WaveManager : MonoBehaviour,IEnemyRegistry
         }
     }
 
+    /// <summary>
+    /// Banks every Button still on the floor right now. Return to map leaves the room without
+    /// waiting for the clear pickup fly-in, so the currency would otherwise die with the room.
+    /// </summary>
+    public void CollectFloorButtons()
+    {
+        for (int i = activePickups.Count - 1; i >= 0; i--)
+        {
+            GameObject pickup = activePickups[i];
+            if (pickup != null && pickup.TryGetComponent(out Coin coin)) coin.CollectNow();
+        }
+    }
+
     private IEnumerator FlyButtonsToPlayer(float delay)
     {
         yield return new WaitForSeconds(delay);

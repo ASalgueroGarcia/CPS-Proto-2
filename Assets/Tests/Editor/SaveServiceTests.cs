@@ -128,6 +128,18 @@ public class SaveServiceTests
     }
 
     [Test]
+    public void HasAnySave_IsTrueOnlyWhileASlotExists()
+    {
+        Assert.IsFalse(_save.HasAnySave());
+
+        _save.SelectSlot(1);
+        Assert.IsTrue(_save.HasAnySave(), "Selecting a slot creates its save.");
+
+        _save.DeleteSlot(1);
+        Assert.IsFalse(_save.HasAnySave());
+    }
+
+    [Test]
     public void DeletingTheActiveSlot_LeavesNoActiveSlot()
     {
         _save.SelectSlot(0);

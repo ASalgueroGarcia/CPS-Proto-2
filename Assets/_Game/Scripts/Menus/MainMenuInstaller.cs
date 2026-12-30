@@ -40,7 +40,9 @@ public class MainMenuInstaller : MonoBehaviour
 
         var slotPresenter = new SlotSelectPresenter(slots, Services.Save, slotFlow);
         var settingsPresenter = new SettingsPresenter(settings, Services.Settings);
-        var mainPresenter = new MainMenuPresenter(menu, slotPresenter, settingsPresenter, Services.Flow);
+        var mainPresenter = new MainMenuPresenter(
+            menu, slotPresenter, settingsPresenter, Services.Flow,
+            anySaveExists: () => Services.Save.HasAnySave());
         _presenters.Add(slotPresenter);
         _presenters.Add(settingsPresenter);
         _presenters.Add(mainPresenter);

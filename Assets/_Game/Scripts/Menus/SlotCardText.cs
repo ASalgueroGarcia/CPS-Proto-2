@@ -46,14 +46,6 @@ public static class SlotCardText
         return summary.Exists ? StripTakeTheStage : StripTakeThisPlace;
     }
 
-    /// <summary>What the player loses when a card is erased; shown while holding erase.</summary>
-    public static string EraseConfirm(SlotSummary summary)
-    {
-        bool named = summary.Exists && !string.IsNullOrEmpty(summary.PerformerName);
-        string heading = named ? $"ERASE {Title(summary)}?" : "ERASE THIS CARD?";
-        return heading + "\nTickets, upgrades and act progress lost.";
-    }
-
     /// <summary>Gameplay time as the mock writes it: "45 m", "4 h 12 m". Culture-independent.</summary>
     public static string FormatPlayTime(double seconds)
     {

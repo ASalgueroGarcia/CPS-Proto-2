@@ -26,7 +26,11 @@ public class SlotNamingCard : MonoBehaviour
     private bool _wired;
     private int _openedFrame;
 
-    private void Awake() => EnsureWired();
+    private void Awake()
+    {
+        EnsureWired();
+        MenuPointerScope.Attach(gameObject);
+    }
 
     private void EnsureWired()
     {
@@ -42,7 +46,6 @@ public class SlotNamingCard : MonoBehaviour
         if (anotherNameButton != null) anotherNameButton.onClick.AddListener(Reroll);
         if (submitButton != null) submitButton.onClick.AddListener(Submit);
         if (cancelButton != null) cancelButton.onClick.AddListener(Cancel);
-        CancelRelay.AddTo(gameObject, Cancel);
     }
 
     public void Open(string suggestedName)
@@ -55,11 +58,8 @@ public class SlotNamingCard : MonoBehaviour
 
         if (nameInput != null)
         {
-            nameInput.characterLimit = PerformerNames.MaxLength;
             nameInput.text = _defaultName;
-            nameInput.ActivateInputField();
-            SelectAll();
-            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(nameInput.gameObject);
+            FocusInput();
         }
 
         MenuInputGuard.Hold(this);
@@ -78,6 +78,7 @@ public class SlotNamingCard : MonoBehaviour
 
         Keyboard keyboard = Keyboard.current;
         Gamepad gamepad = Gamepad.current;
+
         bool cancel = (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
                       || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
         if (cancel)
@@ -98,16 +99,16 @@ public class SlotNamingCard : MonoBehaviour
 
         _defaultName = PerformerNames.RandomDefaultExcept(nameInput.text);
         nameInput.text = _defaultName;
-        nameInput.ActivateInputField();
-        SelectAll();
-        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(nameInput.gameObject);
+        FocusInput();
     }
 
-    private void SelectAll()
+    private void FocusInput()
     {
+        nameInput.ActivateInputField();
         nameInput.caretPosition = nameInput.text.Length;
         nameInput.selectionAnchorPosition = 0;
         nameInput.selectionFocusPosition = nameInput.text.Length;
+        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(nameInput.gameObject);
     }
 
     private void Submit()

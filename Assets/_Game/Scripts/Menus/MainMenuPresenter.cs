@@ -9,11 +9,15 @@ using UnityEngine;
 /// </summary>
 public class MainMenuPresenter : IDisposable
 {
+    public const string NewGameLabel = "NEW GAME";
+    public const string ResumeLabel = "RESUME";
+
     private readonly IMainMenuView _view;
     private readonly SlotSelectPresenter _slots;
     private readonly SettingsPresenter _settings;
     private readonly IGameFlow _flow;
     private readonly Action<bool> menuDistortionSetter;
+    private readonly Func<bool> anySaveExists;
     private bool _busy = true;
     private bool menuDistortionActive;
 
@@ -22,13 +26,15 @@ public class MainMenuPresenter : IDisposable
         SlotSelectPresenter slots,
         SettingsPresenter settings,
         IGameFlow flow,
-        Action<bool> menuDistortionSetter = null)
+        Action<bool> menuDistortionSetter = null,
+        Func<bool> anySaveExists = null)
     {
         _view = view;
         _slots = slots;
         _settings = settings;
         _flow = flow;
         this.menuDistortionSetter = menuDistortionSetter ?? SetDefaultMenuDistortion;
+        this.anySaveExists = anySaveExists;
 
         _view.ResumeRequested += OnResume;
         _view.SettingsRequested += OnSettings;
@@ -51,6 +57,7 @@ public class MainMenuPresenter : IDisposable
     public void Open()
     {
         _busy = true;
+        _view.SetPlayLabel(anySaveExists != null && anySaveExists() ? ResumeLabel : NewGameLabel);
         _view.Show(() => _busy = false);
     }
 
