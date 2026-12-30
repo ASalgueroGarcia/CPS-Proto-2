@@ -12,7 +12,7 @@ public class ShopManager : MonoBehaviour
 {
     [Header("SHOP SETTINGS")]
     [SerializeField] private Button[] powerUpsButtons = new Button[3]; // Buttons of the powerUps -> add more in the array.
-    [SerializeField] private Button[] soldOutButton = new Button[3];
+    [SerializeField] private GameObject[] soldOutCards = new GameObject[3]; //sold out cards.
     [SerializeField] private Button exitButton; // If the player do not want to buy any item.
     [SerializeField] private GameObject shopPanel;
     [SerializeField] private ShopLobbyTablePreview lobbyShop;
@@ -66,13 +66,6 @@ public class ShopManager : MonoBehaviour
             powerUpsButtons[j].onClick.AddListener(() => PowerUpSelect(f));
         }
         exitButton.onClick.AddListener(() => HideShopLogic());
-        foreach (Button sO in soldOutButton)
-        {
-            if (sO != null)
-            {
-                sO.onClick.AddListener(() => Sfx.Play(SoundId.ShopDenied)); // denied sound 4 the moment.
-            }
-        }
         foreach (Selectable selectable in shopPanel.GetComponentsInChildren<Selectable>(true))
         {
             selectable.gameObject.AddComponent<CancelClosesShop>().Shop = this;
@@ -135,17 +128,44 @@ public class ShopManager : MonoBehaviour
                 return item;
             }
         }
+        return exitButton;
+    }
+    private void UpdateUINav()
+    {
+        List<Button> availableB = new List<Button>();
 
-        foreach (Button soldOut in soldOutButton)
+        foreach (Button i in powerUpsButtons)
         {
-            if (soldOut != null && soldOut.gameObject.activeInHierarchy)
+            if (i != null && i.gameObject.activeSelf)
             {
-                return soldOut;
+                availableB.Add(i);
             }
         }
 
-        return exitButton;
+        for (int i = 0; i < availableB.Count; i++)
+        {
+            Navigation nav = availableB[i].navigation; // the current
+            nav.mode = Navigation.Mode.Explicit; // to explicit mode -> hardcoded
+            nav.selectOnLeft = availableB[(i + availableB.Count - 1) % availableB.Count]; // left
+            nav.selectOnRight = availableB[(i + 1) % availableB.Count]; // rigtht -> next / last? -> to the first.
+            nav.selectOnUp = null;
+            nav.selectOnDown = exitButton;
+            availableB[i].navigation = nav;
+        }
+
+        Navigation exitNav = exitButton.navigation;
+        exitNav.mode = Navigation.Mode.Explicit;
+        if (availableB.Count > 0)
+        {
+            exitNav.selectOnUp = availableB[0];
+        }
+        else
+        {
+            exitNav.selectOnUp = null;
+        }
+        exitButton.navigation = exitNav;
     }
+    
     // for the stick,arrows... / CONTROLLER.
     private bool ControllerNavigation()
     {
@@ -199,7 +219,12 @@ public class ShopManager : MonoBehaviour
 
         // The shop on screen, if any: Esc closes it instead of opening the pause menu.
         Open = this;
-        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
+
+        mouseDetection = !InputPromptLabel.UsingGamepad;
         KeepFocus();
 
         // The player is told the shop took over: no attack may carry into it.
@@ -233,9 +258,9 @@ public class ShopManager : MonoBehaviour
         {
             bool h = i < iRandom.Count;
             powerUpsButtons[i].gameObject.SetActive(h);
-            if(soldOutButton[i] != null)
+            if(soldOutCards[i] != null)
             {
-                soldOutButton[i].gameObject.SetActive(!h);
+                soldOutCards[i].gameObject.SetActive(!h);
             }
 
             if (!h)
@@ -250,6 +275,8 @@ public class ShopManager : MonoBehaviour
             itemPriceTexts[i].text = _currentPowerUps[i].price.ToString();
             powerUpImage[i].sprite = _currentPowerUps[i].powerUpIcon;
         }
+
+        UpdateUINav();
     }
 
     public void HideShopLogic()
