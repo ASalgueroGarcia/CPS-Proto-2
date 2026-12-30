@@ -74,8 +74,7 @@ public class RoomDoorTransition : MonoBehaviour
         if (player != null)
         {
             Lock(true);
-            Teleport(transform.position + transform.forward * StartInset());
-            player.Locomotion.UpdateRotation(transform.forward);
+            Teleport(transform.position + transform.forward * StartInset(), transform.forward);
         }
 
         ScreenFader.Instance.FadeTo(0f, fadeInTime);
@@ -210,11 +209,14 @@ public class RoomDoorTransition : MonoBehaviour
         return (player.controller != null ? player.controller.radius : 0.5f) + 0.05f;
     }
 
-    private void Teleport(Vector3 position)
+    private void Teleport(Vector3 position, Vector3 facing)
     {
         CharacterController controller = player.controller;
         if (controller != null) controller.enabled = false;
         player.transform.position = new Vector3(position.x, player.transform.position.y, position.z);
+        // Snapped, not eased, and before the listeners: they reset to the player's new facing.
+        facing.y = 0f;
+        if (facing != Vector3.zero) player.transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
         if (controller != null) controller.enabled = true;
         foreach (ITeleportListener listener in player.GetComponentsInChildren<ITeleportListener>()) listener.OnTeleported(); // e.g. the scarf's cloth
     }

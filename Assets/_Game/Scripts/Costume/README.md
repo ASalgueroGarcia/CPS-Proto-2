@@ -1,3 +1,3 @@
 # Scripts / Costume
-The main character's costume physics: Unity Cloth on the scarf (`ClothReset`) and the model turn that keeps it from whipping and leans it into the turns (`ModelTurnSmoother`). The robe's motion is baked into the clips.
-Owner: Dima. References only Core (`ITeleportListener`, called by the room door; `ILeanListener`, called by the player).
+The main character's costume physics: bone-driven scarf simulation (`ScarfBoneResolver`, 60 Hz top-down solver with capsule/backstop anti-clipping and teleport reset), its designer-facing style asset (`ScarfStyleConfig`, default `Assets/_Game/Data/Player/ScarfStyle_HeavyWool.asset` exposing 5 normalized 0–1 feel sliders), and the model turn that keeps it from whipping and leans it into the turns (`ModelTurnSmoother`). The robe's motion is baked into the clips. `ClothReset` remains only for legacy Unity Cloth references.
+Owner: Dima / Mario. References only Core (`ITeleportListener`, called by the room door; `ILeanListener`, called by the player).
