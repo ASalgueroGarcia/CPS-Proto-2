@@ -56,16 +56,16 @@ public class SceneController : MonoBehaviour
         bool firstOfNode = true,
         bool eliteLayout = false,
         SpecialRoomKind specialRoom = SpecialRoomKind.None,
-        RoomRewards? rewards = null)
+        RoomRewards? rewards = null,
+        GameObject layout = null)
     {
         SetMapVisible(false);
         pendingRoom = room;
         pendingSetup = setup;
         pendingSpecialRoom = specialRoom;
         pendingRewards = rewards;
-        pendingLayout = specialRoom != SpecialRoomKind.None
-            ? SpecialPrefabFor(specialRoom)
-            : PrefabFor(room, mapRow, firstOfNode, eliteLayout);
+        if (specialRoom != SpecialRoomKind.None) pendingLayout = SpecialPrefabFor(specialRoom);
+        else pendingLayout = layout != null ? layout : PrefabFor(room, mapRow, firstOfNode, eliteLayout);
 
         if (spawnedInstance) Destroy(spawnedInstance);
         if (SceneManager.GetSceneByName(CurrentLevelScene).isLoaded)
@@ -155,7 +155,8 @@ public class SceneController : MonoBehaviour
             case RoomType.MiniBoss:
             case RoomType.Boss:
                 if (bossLevel != null) return bossLevel;
-                Debug.LogError("[SceneController] No boss level prefab assigned.", this);
+                // Until a dedicated arena is assigned, use an open layout for the final boss.
+                if (room == RoomType.Boss && hl1Layouts.Length > 0) return Draw(hl1Layouts);
                 break;
         }
 
@@ -192,6 +193,9 @@ public class SceneController : MonoBehaviour
         bag.Remove(pick);
         return pick;
     }
+
+    /// <summary>Every combat layout, to load one by hand (LoadLevel's layout).</summary>
+    public IEnumerable<GameObject> Layouts => hl1Layouts.Concat(hl2Layouts).Concat(hl3Layouts).Where(l => l != null).Distinct();
 
     public Canvas GetMapCanvas()
     {

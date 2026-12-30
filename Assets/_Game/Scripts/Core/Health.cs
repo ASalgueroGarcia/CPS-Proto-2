@@ -226,6 +226,17 @@ public class Health : MonoBehaviour
 #endregion
 #region Death
 
+    /// <summary>
+    /// Ends this body outright, whatever its HP or i-frames: for deaths that are not a hit,
+    /// like an enemy knocked into a pit. Goes through the same death as damage, so drops,
+    /// wave counts and sounds still happen.
+    /// </summary>
+    public void Kill()
+    {
+        SetHealth(0f);
+        Die();
+    }
+
     private void Die()
     {
         if (isDying) return;
@@ -259,6 +270,13 @@ public class Health : MonoBehaviour
         // Three independent sources: the Inspector flag, a state toggle (dash, burrow)
         // and the timed i-frames granted after a hit.
         get => isInvulnerable || _isInvulnerableByState || Time.time < _invulnerableUntil;
+    }
+
+    /// <summary>The Inspector flag: ignores all damage for as long as it is on.</summary>
+    public bool AlwaysInvulnerable
+    {
+        get => isInvulnerable;
+        set => isInvulnerable = value;
     }
 
     public float maxHealth

@@ -66,4 +66,8 @@ public void OnPowerUpBuy(PowerUpData data)
     }
 }
     protected abstract void Apply(float value);
+
+    // Only effects that keep their own stack need this: the stats the player and the enemies
+    // hold are reset by PlayerStatsManager before the replay.
+    public virtual void ResetEffect() { }
 }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-public class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySpawner, IEnemySoundProfile
+public partial class FlowerAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySpawner, IEnemySoundProfile
 {
     public EnemySounds Sounds => new EnemySounds(SoundId.FlowerHurt, SoundId.FlowerDeath);
 

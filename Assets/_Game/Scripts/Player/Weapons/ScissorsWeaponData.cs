@@ -21,8 +21,9 @@ public class ScissorsWeaponData : ScriptableObject
     [Tooltip("Radius of the special attack AOE sphere.")]
     public float specialRange = 5.0f;
 
-    [Tooltip("Knockback applied to enemies hit by a light attack. 0 means enemies are not pushed; a shop item can raise it later. The per-step value lives in the combo steps array.")]
-    public float knockBackForce = 0f;
+    [Tooltip("How hard a light attack pushes the enemies it hits. 0 = they stay in place; more pushes them further (about 0.6 m per point). It is the weapon's own: the scissors lunge into the enemy, so they shove; a weapon that does not move forward can leave it at 0. A combo step's Knockback is added on top.")]
+    [Min(0f)]
+    public float knockBackForce = 3f;
 
     [Header("Combo")]
     [Tooltip("Grace period, in seconds. If the player does not chain the next attack within this time, the combo is lost and the next hit starts again at step 1. Measured from the last chained step, so keeping the rhythm keeps the combo alive. This is the only thing that ends a combo on its own.")]

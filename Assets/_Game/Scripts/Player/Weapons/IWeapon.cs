@@ -20,6 +20,13 @@ public interface IWeapon
     float BaseDamage { get; set; }
     float BaseCritChance { get; set; }
 
+    /// <summary>
+    /// How hard this weapon's hits push enemies. 0 = they stay in place, more pushes them
+    /// further. It belongs to the weapon, not to the player or the enemy: a weapon that
+    /// lunges into the enemy shoves them, a ranged one (the thread) can leave it at 0.
+    /// </summary>
+    float Knockback { get; }
+
     float SpecialTimer { get; }
     float SpecialCooldown { get; }
     bool CanUseSpecial { get; }

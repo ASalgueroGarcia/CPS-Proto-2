@@ -83,6 +83,9 @@ public class EnemyAttackStateMachine
         StateProgress = 0f;
     }
 
+    /// <summary>Starts the warning of an attack now, skipping the approach.</summary>
+    public void StartWindup() => ChangeState(State.Windup);
+
     public void Reset()
     {
         ChangeState(State.Approaching);

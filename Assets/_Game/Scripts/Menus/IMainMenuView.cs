@@ -9,4 +9,7 @@ public interface IMainMenuView : IMenuView
     event Action ResumeRequested;
     event Action SettingsRequested;
     event Action ExitRequested;
+
+    /// <summary>Sets the first button's text: NEW GAME while no slot holds a save, RESUME once one does.</summary>
+    void SetPlayLabel(string label);
 }

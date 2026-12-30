@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-public class CardChargeAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySoundProfile
+public partial class CardChargeAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySoundProfile
 {
     public EnemySounds Sounds => new EnemySounds(SoundId.CardHit, SoundId.CardDeath, SoundId.CardWalk, SoundId.CardRun);
 

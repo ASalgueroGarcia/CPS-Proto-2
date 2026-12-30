@@ -15,6 +15,12 @@ public class SaveData
 
     public int version = CurrentVersion;
 
+    /// <summary>Name shown on the save card; chosen on first taking an empty slot (max 14 characters).</summary>
+    public string performerName;
+
+    /// <summary>Seconds of gameplay accumulated by this slot, shown on the save card.</summary>
+    public double playTimeSeconds;
+
     /// <summary>Persistent currency (GDD > Economy > Tickets).</summary>
     public int tickets;
 
@@ -66,6 +72,8 @@ public class SaveData
     /// </summary>
     public void Normalize()
     {
+        performerName = PerformerNames.Normalize(performerName);
+        if (double.IsNaN(playTimeSeconds) || double.IsInfinity(playTimeSeconds) || playTimeSeconds < 0) playTimeSeconds = 0;
         tickets = Mathf.Max(0, tickets);
         bossTickets = Mathf.Max(0, bossTickets);
         scenesCleared = Fit(scenesCleared, ProgressRules.ActCount, ProgressRules.ScenesPerAct);

@@ -12,7 +12,8 @@ using UnityEngine.TestTools;
 ///
 /// Cases: light attack inside the front arc damages; light attack from behind does
 /// NOT damage (directional control — proves this suite can fail); the heavy sphere
-/// AOE damages a point-blank overlapping enemy (the answer to hugging enemies).
+/// AOE damages a point-blank overlapping enemy (the answer to hugging enemies); the
+/// push on a hit comes from the weapon's knockback, and a weapon with 0 leaves the enemy in place.
 ///
 /// The hitbox arms at a VARIABLE delay (~0.9-1.5 s after input, measured): every case
 /// polls HasActiveHitbox instead of waiting a fixed time.
@@ -104,6 +105,45 @@ public class AttackChainPlayModeTests
 
         Assert.AreEqual(before, health.currentHealth,
             "a light attack must NOT damage an enemy behind the player (directional control for this suite)");
+    }
+
+    private static float FlatDistance(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+
+    private IEnumerator LightAttackOnDummyWithKnockback(float knockback, System.Action<float> movedBy)
+    {
+        Player player = SpawnPlayer();
+        var scissors = (ScissorsWeapon)player.Weapon.CurrentWeapon;
+        scissors.Data.knockBackForce = knockback; // the runtime copy, not the shared asset
+        // No lunge: the player walking into the dummy would muddy what the weapon's push did.
+        scissors.Data.lungeDistance = 0f;
+        var (dummy, health) = SpawnDummy(player.transform.position + player.transform.forward * 1.2f);
+        float before = health.currentHealth;
+        Vector3 start = dummy.transform.position;
+
+        player.Weapon.OnAttackInput();
+        player.SwitchState(Player.PlayerState.Attacking);
+        yield return WaitArmedThenPhysics(player.Weapon);
+
+        Assert.Less(health.currentHealth, before, "the attack has to land for its push to be measured");
+        movedBy(FlatDistance(start, dummy.transform.position));
+    }
+
+    [UnityTest]
+    public IEnumerator LightAttack_WeaponKnockback_PushesDummyAway()
+    {
+        float moved = 0f;
+        yield return LightAttackOnDummyWithKnockback(3f, m => moved = m);
+
+        Assert.Greater(moved, 0.2f, "a weapon with knockback must push the enemy it hits");
+    }
+
+    [UnityTest]
+    public IEnumerator LightAttack_ZeroWeaponKnockback_LeavesDummyInPlace()
+    {
+        float moved = -1f;
+        yield return LightAttackOnDummyWithKnockback(0f, m => moved = m);
+
+        Assert.Less(moved, 0.01f, "a weapon with 0 knockback must leave the enemy where it stood");
     }
 
     [UnityTest]

@@ -17,10 +17,12 @@ public class PowerUpHeavyAttackExplosionConcrete : PowerUpConcreteBase
 
     private bool sb = false;
     private int enemyLayerMask =0;
+    private float baseExplosionDamage; // the Inspector value, before any item
 
     private void Awake()
     {
         enemyLayerMask = LayerMask.GetMask(enemyLayer);
+        baseExplosionDamage = explosionDamage;
     }
     protected override void OnEnable()
     {
@@ -68,6 +70,12 @@ public class PowerUpHeavyAttackExplosionConcrete : PowerUpConcreteBase
     {
         explosionDamage += damageToApply;
         Subscribe();
+    }
+
+    // Back to the Inspector value: still subscribed, but Explode does nothing at 0 damage.
+    public override void ResetEffect()
+    {
+        explosionDamage = baseExplosionDamage;
     }
 
     private void Subscribe()

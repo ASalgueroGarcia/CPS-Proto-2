@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class MapBehaviour : MonoBehaviour
+public partial class MapBehaviour : MonoBehaviour
 {
     [Header("Layout")]
     [SerializeField] private RectTransform nodeArea;
@@ -43,6 +43,9 @@ public class MapBehaviour : MonoBehaviour
 
     public bool HasNextRoom => entered != null && entered.Type != NodeTypeEnum.FinalFight
                                && roomCompleted && roomIndex + 1 < rooms.Count;
+
+    /// <summary>Index of the room being played inside the current node (0-based).</summary>
+    public int CurrentRoomIndex => roomIndex;
 
     private void OnEnable()
     {
@@ -224,11 +227,15 @@ public class MapBehaviour : MonoBehaviour
     {
         Color roomColor = Node.GetRoomColor(node.Type);
 
+        // The path's last node is only "Current" while a node is actually in progress; once its
+        // last room is cleared (entered = null) it is behind us and must stop saying YOU ARE HERE.
+        if (state == MapNodeState.Current && entered == null) state = MapNodeState.Closed;
+
         switch (state)
         {
             case MapNodeState.Current:
                 // Clickable only while it's a node left unfinished, to resume it.
-                node.SetLook(roomColor, Color.white, gold, showRing: true, interactable: entered != null, current: true);
+                node.SetLook(roomColor, Color.white, gold, showRing: true, interactable: true, current: true);
                 break;
             case MapNodeState.Available:
                 node.SetLook(roomColor, Color.white, Color.white, showRing: true, interactable: true, current: false);
@@ -269,6 +276,7 @@ public class MapBehaviour : MonoBehaviour
         SceneController.Instance.LoadLevel(room.Room, setup, entered.Row, roomIndex == 0, room.IsElite, room.SpecialRoom, room.Rewards);
     }
 
+    /// <summary>Door exit: a cleared room moves straight on to the node's next room; the last one returns to the map.</summary>
     public void LeaveRoom()
     {
         if (entered == null)
@@ -311,6 +319,44 @@ public class MapBehaviour : MonoBehaviour
         entered = null;
         SceneController.Instance.UnloadLevel();
         Refresh();
+    }
+
+    /// <summary>
+    /// "Return to map" from a room: goes to the map instead of loading the node's next room, keeps
+    /// the node current (so clicking it resumes at the next room if one was cleared), and banks any
+    /// Buttons still on the floor before the room — and its pickups — are destroyed.
+    /// </summary>
+    public void ReturnToMap()
+    {
+        if (entered == null)
+        {
+            SceneController.Instance.UnloadLevel();
+            return;
+        }
+
+        CollectFloorButtons();
+
+        if (entered.Type == NodeTypeEnum.FinalFight)
+        {
+            LeaveRoom();
+            return;
+        }
+
+        if (roomCompleted)
+        {
+            roomIndex++;
+            if (roomIndex >= rooms.Count) entered = null;
+        }
+
+        roomCompleted = false;
+        SceneController.Instance.UnloadLevel();
+        Refresh();
+    }
+
+    private static void CollectFloorButtons()
+    {
+        WaveManager waves = FindFirstObjectByType<WaveManager>();
+        if (waves != null) waves.CollectFloorButtons();
     }
 
     private static int SceneIndex()

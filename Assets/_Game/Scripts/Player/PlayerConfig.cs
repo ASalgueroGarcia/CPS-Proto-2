@@ -37,6 +37,18 @@ public class PlayerConfig : ScriptableObject
     [Tooltip("Animator.speed multiplier used while running.")]
     public float runAnimationSpeed = 1.5f;
 
+    [Tooltip("Most the model leans into a turn while running (degrees). 0 = no lean.")]
+    [Range(0f, 45f)]
+    public float maxTurnLean = 20f;
+
+    [Tooltip("Turning speed that gives the full lean (degrees/s). Lower leans more on gentle turns.")]
+    [Min(1f)]
+    public float fullLeanTurnSpeed = 500f;
+
+    [Tooltip("How quickly the lean comes and goes. Lower feels heavier.")]
+    [Min(0.1f)]
+    public float leanResponse = 12f;
+
     [Header("Dash")]
     [Tooltip("Total duration of a dash in seconds.")]
     public float dashDuration = 0.2f;

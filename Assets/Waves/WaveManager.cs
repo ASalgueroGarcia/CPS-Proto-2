@@ -156,8 +156,7 @@ public class WaveManager : MonoBehaviour,IEnemyRegistry
     private bool UsesEncounterRules => encounterTable != null && hasEncounterContext
         && currentRoomType != RoomType.Shop && currentRoomType != RoomType.Treasure;
 
-    // The Final Fight is the boss's own arena: until boss prefabs exist it keeps its tier's spawning,
-    // and only its rewards follow the GDD.
+    // Final fights use tier-specific enemies and the encounter table's final rewards.
     private bool UsesEncounterSpawning => UsesEncounterRules && encounterContext.nodeKind != EncounterNodeKind.FinalFight;
 
     private void Start()
@@ -203,6 +202,17 @@ public class WaveManager : MonoBehaviour,IEnemyRegistry
 
         config = roomConfigLibrary.Get(currentRoomType);
         if (config == null) return;
+
+        if (currentRoomType == RoomType.Boss && config.enemyPool.Contains(EnemyType.MainBoss))
+        {
+            if (config.bossPrefab == null)
+            {
+                Debug.LogError("[WaveManager] Missing MainBoss prefab.", this);
+                return;
+            }
+            SpawnBoss();
+            return;
+        }
 
         if (UsesEncounterSpawning)
         {
@@ -333,6 +343,15 @@ public class WaveManager : MonoBehaviour,IEnemyRegistry
         }
 
         return spent;
+    }
+
+    private void SpawnBoss()
+    {
+        // A late NavMesh must never turn an empty arena into a victory.
+        if (roomCleared || activeEnemies.Count != 0) return;
+        for (int attempt = 0; attempt < SpawnAttempts; attempt++)
+            if (TrySpawnEnemy(config.bossPrefab)) return;
+        Invoke(nameof(SpawnBoss), 0.5f);
     }
 
     private bool TrySpawnEnemy(GameObject prefab)
@@ -514,6 +533,19 @@ public class WaveManager : MonoBehaviour,IEnemyRegistry
         if (coin != null)
         {
             coin.OnCollected += () => OnPickupCollected(coinObj);
+        }
+    }
+
+    /// <summary>
+    /// Banks every Button still on the floor right now. Return to map leaves the room without
+    /// waiting for the clear pickup fly-in, so the currency would otherwise die with the room.
+    /// </summary>
+    public void CollectFloorButtons()
+    {
+        for (int i = activePickups.Count - 1; i >= 0; i--)
+        {
+            GameObject pickup = activePickups[i];
+            if (pickup != null && pickup.TryGetComponent(out Coin coin)) coin.CollectNow();
         }
     }
 

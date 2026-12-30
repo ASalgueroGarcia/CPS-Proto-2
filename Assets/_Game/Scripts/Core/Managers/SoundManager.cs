@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// music, syncs mixer volumes with SettingsService, and offers runtime mix controls
 /// (music pitch, music speed, SFX pitch, pause vinyl noise and settings-menu distortion).
 /// </summary>
-public class SoundManager : MonoBehaviour
+public class SoundManager : MonoBehaviour, ILateSpawnedManager
 {
     [Header("General Settings")]
     [SerializeField] private AudioMixer mixer;
@@ -286,6 +286,9 @@ public class SoundManager : MonoBehaviour
             if (button.GetComponent<UIButtonSounds>() == null) button.gameObject.AddComponent<UIButtonSounds>();
         }
     }
+
+    // Spawned by ManagerBootstrapper after the first scene loaded: pick that scene's music now.
+    public void OnSpawnedIntoLoadedScene(Scene scene) => OnSceneLoaded(scene, LoadSceneMode.Single);
 
     private void OnSceneUnloaded(Scene scene)
     {

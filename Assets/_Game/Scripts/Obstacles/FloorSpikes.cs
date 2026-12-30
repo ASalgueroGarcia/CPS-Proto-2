@@ -55,7 +55,6 @@ private IEnumerator SpikeC()
         if (spikesRenderer != null){
             spikesRenderer.material.color = Color.red;
         }
-        Sfx.Play(SoundId.SpikeTrap);
 
         yield return new WaitForSeconds(triggerTime);
 

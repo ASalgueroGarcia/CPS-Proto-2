@@ -12,6 +12,10 @@ public class MapHudView : MonoBehaviour
     [Header("Colors")]
     [SerializeField] private Color legendColor = new Color(0.65f, 0.65f, 0.65f);
 
+    // Kept apart so the selected-node description never draws over the legend.
+    public const float InspectBottom = 84f;
+    public const float LegendBottom = 24f;
+
     public TMP_Text Header => header;
     public TMP_Text StatsHud => statsHud;
     public TMP_Text Inspect => inspect;
@@ -29,13 +33,14 @@ public class MapHudView : MonoBehaviour
 
         if (inspect == null)
         {
-            inspect = MakeText(canvasRoot, "Inspect", new Vector2(0.5f, 0f), TextAlignmentOptions.Bottom, 30f, new Vector2(1200f, 100f));
-            inspect.rectTransform.anchoredPosition += Vector2.up * 68f;
+            inspect = MakeText(canvasRoot, "Inspect", new Vector2(0.5f, 0f), TextAlignmentOptions.Bottom, 30f, new Vector2(1200f, 56f));
+            inspect.rectTransform.anchoredPosition = new Vector2(0f, InspectBottom);
         }
 
         if (legend == null)
         {
-            legend = MakeText(canvasRoot, "Legend", new Vector2(0.5f, 0f), TextAlignmentOptions.Bottom, 20f, new Vector2(1400f, 80f));
+            legend = MakeText(canvasRoot, "Legend", new Vector2(0.5f, 0f), TextAlignmentOptions.Bottom, 20f, new Vector2(1400f, 40f));
+            legend.rectTransform.anchoredPosition = new Vector2(0f, LegendBottom);
             legend.color = legendColor;
         }
 
@@ -94,13 +99,9 @@ public class MapHudView : MonoBehaviour
 
     public static string FormatLegend()
     {
-        return $"{Node.IconFor(NodeTypeEnum.Combat)} Fight  ·  "
-             + $"{Node.IconFor(NodeTypeEnum.Health)} Health  ·  "
-             + $"{Node.IconFor(NodeTypeEnum.Shop)} Shop  ·  "
-             + $"{Node.IconFor(NodeTypeEnum.Treasure)} Treasure  ·  "
-             + $"{Node.IconFor(NodeTypeEnum.Elite)} Elite  ·  "
-             + $"{Node.IconFor(NodeTypeEnum.Mystery)} Mystery  ·  "
-             + $"{Node.IconFor(NodeTypeEnum.FinalFight)} Final Fight";
+        // Node types use art sprites now; keep the legend to font-safe text instead of the old glyphs
+        // (several of those symbols are missing from the HUD font and drew as empty boxes).
+        return "Fight  ·  Health  ·  Shop  ·  Treasure  ·  Elite  ·  Mystery  ·  Final Fight";
     }
 
     private static TMP_Text MakeText(Transform parent, string name, Vector2 corner, TextAlignmentOptions alignment, float size, Vector2 boxSize)

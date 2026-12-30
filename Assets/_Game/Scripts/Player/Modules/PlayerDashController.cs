@@ -23,13 +23,14 @@ public class PlayerDashController : MonoBehaviour
     [SerializeField] private float dashAOERadius = 2.0f;
 
     public event Action DashFinished;
+    
     private Vector3 _dashDirection = Vector3.zero;
     private float _dashTimer = 0f;
-    private readonly List<Health> dashHitTargets = new List<Health>();
-    private float dashDamage;
-    private float dashAOEDamage;
-    private float dashDistanceMultiplier = 1f;
-    private float dashCooldown = 0f;
+    private readonly List<Health> _dashHitTargets = new List<Health>();
+    private float _dashDamage;
+    private float _dashAOEDamage;
+    private float _dashDistanceMultiplier = 1f;
+    private float _dashCooldown = 0f;
     private float _nextDashTime = 0f;
     private Player _player;
 
@@ -46,10 +47,12 @@ public class PlayerDashController : MonoBehaviour
     {
         _player.PitFall?.RecordSafePositionBeforeDash();
 
-        _dashDirection = moveDirection != Vector3.zero ? moveDirection : _player.transform.forward;
-        _dashTimer = _player.dashDuration * dashDistanceMultiplier;
+        _dashDirection = ResolveDirection(moveDirection);
+        _dashTimer = _player.dashDuration * _dashDistanceMultiplier;
         _dashDirection.y = 0;
-        dashHitTargets.Clear();
+        // The turn is instant: easing it in left the player dashing one way and looking another.
+        _player.transform.rotation = Quaternion.LookRotation(_dashDirection, Vector3.up);
+        _dashHitTargets.Clear();
 
         Sfx.Play(SoundId.PlayerDash);
 
@@ -78,6 +81,18 @@ public class PlayerDashController : MonoBehaviour
         _dashTimer -= Time.deltaTime;
     }
 
+    /// <summary>
+    /// The direction held right now, or else the last one the player asked for. The facing is
+    /// only for a player who has not moved yet: an attack can leave them looking elsewhere.
+    /// </summary>
+    private Vector3 ResolveDirection(Vector3 moveDirection)
+    {
+        if (moveDirection != Vector3.zero) return moveDirection;
+
+        Vector3 lastInput = _player.Locomotion.LastInputDirection;
+        return lastInput != Vector3.zero ? lastInput : _player.transform.forward;
+    }
+
     public bool IsDashFinished()
     {
         return _dashTimer <= 0f;
@@ -85,24 +100,33 @@ public class PlayerDashController : MonoBehaviour
 
     public void SetDashDamage(float damage)
     {
-        dashDamage = Mathf.Max(dashDamage, damage);
+        _dashDamage = Mathf.Max(_dashDamage, damage);
     }
 
     public void SetDashAOEDamage(float AOEdamage)
     {
-        dashAOEDamage = Mathf.Max(dashAOEDamage, AOEdamage);
+        _dashAOEDamage = Mathf.Max(_dashAOEDamage, AOEdamage);
     }
 
     public void MultiplyDashDistance(float multiplier)
     {
-        dashDistanceMultiplier *= Mathf.Max(multiplier, 0f);
+        _dashDistanceMultiplier *= Mathf.Max(multiplier, 0f);
+    }
+
+    /// <summary>The dash with no item bought: no damage, no AOE, base distance, no cooldown.</summary>
+    public void ResetPowerUpModifiers()
+    {
+        _dashDamage = 0f;
+        _dashAOEDamage = 0f;
+        _dashDistanceMultiplier = 1f;
+        _dashCooldown = 0f;
     }
 
     public void EndDash()
     {
-        _nextDashTime = Time.time + dashCooldown; // 0 without the item.
+        _nextDashTime = Time.time + _dashCooldown; // 0 without the item.
         DamageEnemiesInDashAOE();
-        dashHitTargets.Clear();
+        _dashHitTargets.Clear();
 
         if (dashTrail != null)
         {
@@ -129,13 +153,16 @@ public class PlayerDashController : MonoBehaviour
 
     public Vector3 CurrentDirection => _dashDirection;
     public float DashTimer => _dashTimer;
+    public float DistanceMultiplier => _dashDistanceMultiplier;
+    public float Cooldown => _dashCooldown;
+    public float Damage => _dashDamage;
 
     private Health PlayerHealth => _player.playerHealth;
     private Animator Animator => _player.animator;
 
     private void DamageEnemiesAlongDash()
     {
-        if (dashDamage <= 0f){
+        if (_dashDamage <= 0f){
             return;
         }
 
@@ -148,16 +175,16 @@ public class PlayerDashController : MonoBehaviour
         foreach (Collider hit in hits)
         {
             Health enemyHealth = hit.GetComponentInParent<Health>();
-            if (enemyHealth == null || dashHitTargets.Contains(enemyHealth)) continue;
+            if (enemyHealth == null || _dashHitTargets.Contains(enemyHealth)) continue;
 
-            dashHitTargets.Add(enemyHealth);
-            enemyHealth.TakeDamage(dashDamage, _player.transform.position);
+            _dashHitTargets.Add(enemyHealth);
+            enemyHealth.TakeDamage(_dashDamage, _player.transform.position);
         }
     }
 
     private void DamageEnemiesInDashAOE()
     {
-        if (dashAOEDamage <= 0f)
+        if (_dashAOEDamage <= 0f)
             return;
 
         Collider[] hits = Physics.OverlapSphere(
@@ -180,10 +207,13 @@ public class PlayerDashController : MonoBehaviour
 
             damagedEnemies.Add(enemyHealth);
             enemyHealth.TakeDamage(
-                dashAOEDamage,
+                _dashAOEDamage,
                 _player.transform.position);
         }
     }
+
+    /// <summary>Lets the player dash again right away.</summary>
+    public void ClearCooldown() => _nextDashTime = 0f;
 
     public bool CanDash()
     {
@@ -195,7 +225,7 @@ public class PlayerDashController : MonoBehaviour
     }
     public void DashCooldown(float s)
     {
-        dashCooldown +=Mathf.Max(0f, s);
+        _dashCooldown +=Mathf.Max(0f, s);
     }
     private void OnDrawGizmosSelected()
     {

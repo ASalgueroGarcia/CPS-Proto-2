@@ -33,8 +33,11 @@ public class PlayerAttackingState : PlayerStateBase
         if (!stillInAttackClip)
             player.SwitchState(Player.PlayerState.Idle);
 
+        // The swing keeps the aim it started with: turning with the move keys mid-swing threw
+        // the hit off where the player aimed. The input is still read so the run picks up
+        // as soon as the attack ends.
         Vector2 input = player.ReadMoveInput();
-        Modules.Locomotion.UpdateFromInput(input);
+        Modules.Locomotion.UpdateFromInput(input, rotate: false);
     }
 
     // Ensure the hitbox is killed on any exit path (combo end, heavy attack interrupt, etc.)

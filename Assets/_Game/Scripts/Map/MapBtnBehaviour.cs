@@ -28,12 +28,14 @@ public class MapBtnBehaviour : MonoBehaviour
 
         if (pauseMenu != null && pauseMenu.activeSelf) pauseMenu.SetActive(false);
         if (eolCanvas != null && eolCanvas.activeSelf) eolCanvas.SetActive(false);
+        if (ShopManager.Open != null) ShopManager.Open.HideShopLogic();
 
         Time.timeScale = 1f;
+        Player.IsPaused = false;
 
         if (mapBehaviour != null)
         {
-            mapBehaviour.LeaveRoom();
+            mapBehaviour.ReturnToMap();
         }
         else
         {

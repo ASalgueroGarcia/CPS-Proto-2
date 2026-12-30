@@ -59,21 +59,32 @@ public class PlayerWeaponController : MonoBehaviour
         _player.animator.SetInteger(PlayerAnimator.AnimIdHash, CurrentWeapon?.AnimatorId ?? 0);
     }
 
-    public void OnAttackInput()
+    public void OnAttackInput() => OnAttackInput(Vector3.zero);
+
+    /// <summary>
+    /// Starts a light attack towards aim (zero keeps the current facing). The player only
+    /// turns when the attack goes through: a press eaten by the cooldown must not spin them.
+    /// </summary>
+    public void OnAttackInput(Vector3 aim)
     {
         if (CurrentWeapon == null) return;
 
         if (!CurrentWeapon.CanAttack) return;
 
+        _player.FaceDirection(aim);
         CurrentWeapon.OnAttackInput();
         _player.SwitchState(Player.PlayerState.Attacking);
     }
 
-    public void OnHeavyAttackInput()
+    public void OnHeavyAttackInput() => OnHeavyAttackInput(Vector3.zero);
+
+    /// <summary>Starts the heavy attack towards aim (zero keeps the current facing).</summary>
+    public void OnHeavyAttackInput(Vector3 aim)
     {
         if (CurrentWeapon == null) return;
         if (!CurrentWeapon.CanUseSpecial) return;
 
+        _player.FaceDirection(aim);
         CurrentWeapon.OnHeavyAttackInput();
         _player.SwitchState(Player.PlayerState.SpecialAttacking);
     }

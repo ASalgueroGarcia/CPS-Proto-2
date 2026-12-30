@@ -8,7 +8,7 @@ using UnityEngine.Events;
 /// and enforces head-only Split hitboxes.
 /// </summary>
 [RequireComponent(typeof(CaterpillarSegmentVisuals))]
-public class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySoundProfile
+public partial class CaterpillarAttack : MonoBehaviour, IEnemyAttackStrategy, IEnemyAttackStateExitHandler, IEnemySoundProfile
 {
     public EnemySounds Sounds => new EnemySounds(SoundId.CaterpillarHurt, SoundId.CaterpillarDeath, SoundId.CaterpillarWorm, SoundId.CaterpillarWorm);
 

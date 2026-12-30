@@ -5,7 +5,7 @@ using UnityEngine;
 /// Pure C# state machine driving the Caterpillar's awareness, chase, cooldown hold,
 /// windup, forward slam, head-only vulnerable split, reform, and death rules.
 /// </summary>
-public class CaterpillarStateMachine
+public partial class CaterpillarStateMachine
 {
     private const float TimerEpsilon = 0.00001f;
 
