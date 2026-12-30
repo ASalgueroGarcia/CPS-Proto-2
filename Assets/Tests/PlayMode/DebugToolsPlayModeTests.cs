@@ -206,6 +206,43 @@ public class DebugToolsPlayModeTests
     }
 
     [UnityTest]
+    public IEnumerator CloningAnEnemyWithDebugControl_DoesNotThrow_AndTracksDamage()
+    {
+        // FlowerAttack.SpawnPollinatedFlower clones a live enemy that already carries EnemyDebugControl.
+        EnemyDebugControl source = Spawn("Flower", 6f);
+        source.Mode = EnemyDebugMode.Statue;
+        yield return null;
+
+        var exceptions = new List<string>();
+        void OnLog(string condition, string stack, LogType type)
+        {
+            if (type == LogType.Exception) exceptions.Add(condition);
+        }
+
+        Application.logMessageReceived += OnLog;
+        GameObject cloneObj;
+        try
+        {
+            cloneObj = Object.Instantiate(
+                source.gameObject,
+                source.transform.position + Vector3.right * 2f,
+                Quaternion.identity,
+                source.transform.parent);
+            yield return null;
+        }
+        finally
+        {
+            Application.logMessageReceived -= OnLog;
+        }
+
+        CollectionAssert.IsEmpty(exceptions, "cloning a live enemy with EnemyDebugControl throws no exceptions");
+        EnemyDebugControl clone = cloneObj.GetComponent<EnemyDebugControl>();
+        Assert.IsNotNull(clone);
+        clone.Enemy.Health.TakeDamage(5f);
+        Assert.AreEqual(5f, clone.Meter.LastHit, 0.01f, "the clone still records damage");
+    }
+
+    [UnityTest]
     public IEnumerator ATestEnemy_DropsNothing()
     {
         Enemy.SetEnemyCoinDropChance(1f);

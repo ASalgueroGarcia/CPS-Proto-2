@@ -17,6 +17,7 @@ public class EnemyDebugControl : MonoBehaviour
     private const float AnchorSlack = 0.02f;
 
     private Enemy _enemy;
+    private Health _health;
     private EnemyKnockback _knockback;
     private EnemyRangeRings _rings;
     private EnemyDebugMode _mode;
@@ -84,17 +85,23 @@ public class EnemyDebugControl : MonoBehaviour
     private void Awake()
     {
         _enemy = GetComponent<Enemy>();
+        // EnemyDebugControl runs before Enemy (-100), so Enemy.Health may still be null on cloned enemies
+        // (e.g. FlowerAttack.SpawnPollinatedFlower instantiating a live test Flower).
+        _health = GetComponent<Health>();
         _anchor = transform.position;
-        _enemy.Health.OnDamageTaken.AddListener(HandleDamage);
-        _enemy.Health.OnHealthChanged.AddListener(HandleHealthChanged);
+        if (_health != null)
+        {
+            _health.OnDamageTaken.AddListener(HandleDamage);
+            _health.OnHealthChanged.AddListener(HandleHealthChanged);
+        }
     }
 
     private void OnDestroy()
     {
         if (_rings != null) Destroy(_rings.gameObject);
-        if (_enemy == null || _enemy.Health == null) return;
-        _enemy.Health.OnDamageTaken.RemoveListener(HandleDamage);
-        _enemy.Health.OnHealthChanged.RemoveListener(HandleHealthChanged);
+        if (_health == null) return;
+        _health.OnDamageTaken.RemoveListener(HandleDamage);
+        _health.OnHealthChanged.RemoveListener(HandleHealthChanged);
     }
 
     /// <summary>Starts one of <see cref="AttackNames"/>. A statue plays that attack once and freezes again.</summary>
@@ -118,7 +125,7 @@ public class EnemyDebugControl : MonoBehaviour
         if (_refilled)
         {
             _refilled = false;
-            _enemy.Health.ResetHealth();
+            if (_health != null) _health.ResetHealth();
         }
 
         if (IsLaunched) return;
@@ -186,9 +193,9 @@ public class EnemyDebugControl : MonoBehaviour
     // Before OnDamageTaken and before the death check of Health.TakeDamage, so nobody sees the 0.
     private void HandleHealthChanged(float current, float max)
     {
-        if (!Immortal || current > 0f || max <= 0f) return;
+        if (!Immortal || current > 0f || max <= 0f || _health == null) return;
         _refilled = true;
-        _enemy.Health.ResetHealth();
+        _health.ResetHealth();
     }
 }
 #endif

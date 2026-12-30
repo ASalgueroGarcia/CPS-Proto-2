@@ -5,7 +5,7 @@ using UnityEngine;
 /// instant 180° doesn't whip the scarf's cloth through the body. Visual only: movement, hitboxes and attacks keep
 /// the player's own (snapped) facing. It also tips the model into the turns the player asks for.
 /// </summary>
-public class ModelTurnSmoother : MonoBehaviour, ILeanListener
+public class ModelTurnSmoother : MonoBehaviour, ILeanListener, ITeleportListener
 {
     [Tooltip("Seconds the model takes to follow a 180° turn of the player (0 = snap with it).")]
     [SerializeField, Min(0f)] private float turnTime = 0.1f;
@@ -25,6 +25,12 @@ public class ModelTurnSmoother : MonoBehaviour, ILeanListener
     }
 
     public void SetLean(float degrees) => lean = degrees;
+
+    public void OnTeleported()
+    {
+        rotation = TargetRotation;
+        transform.rotation = rotation;
+    }
 
     private void LateUpdate()
     {
