@@ -62,7 +62,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 0
+  m_SortingOrder: -1
   m_TargetDisplay: 0
 --- !u!114 &3268853999510365964
 MonoBehaviour:
@@ -116,11 +116,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 771c58c365ca2be499fe08cb47622262, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ConversationUIController
-  signPrefab: {fileID: 0}
+  signPrefab: {fileID: 8400041593883665099, guid: e04c108ac584b434cadce6468edfe156, type: 3}
   signsContainer: {fileID: 246641213912692369}
   mainCamera: {fileID: 0}
   speakerAnchors: []
   skipFillImage: {fileID: 2807635784362941977}
+  boardSize: {x: 380, y: 320}
+  playerSignHeight: 2.5
 --- !u!1 &2475146843943710651
 GameObject:
   m_ObjectHideFlags: 0
@@ -255,7 +257,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 0}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:

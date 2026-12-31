@@ -46,6 +46,7 @@ public class ConversationSignView : MonoBehaviour
         // Estado A: baja el cartel e ignora input hasta aterrizar
         _moveTween = visualRoot.DOAnchorPosY(dropOffsetY, dropDuration)
             .From()
+            .SetLink(gameObject)
             .SetEase(Ease.OutBack)
             .OnComplete(() =>
             {
@@ -76,6 +77,7 @@ public class ConversationSignView : MonoBehaviour
                 x => dialogueText.maxVisibleCharacters = x,
                 text.Length,
                 duration)
+            .SetLink(gameObject)
             .SetEase(Ease.Linear)
             .OnComplete(() =>
             {
@@ -109,6 +111,7 @@ public class ConversationSignView : MonoBehaviour
         if (advanceMark != null) advanceMark.SetActive(false);
 
         _moveTween = visualRoot.DOAnchorPosY(dropOffsetY, riseDuration)
+            .SetLink(gameObject)
             .SetEase(Ease.InBack)
             .OnComplete(() =>
             {
@@ -147,6 +150,7 @@ public class ConversationSignView : MonoBehaviour
             visualRoot.anchoredPosition = Vector2.zero;
             _moveTween = visualRoot.DOAnchorPosY(dropOffsetY, dropDuration)
                 .From()
+                .SetLink(gameObject)
                 .SetEase(Ease.OutBack)
                 .OnComplete(() => DialogueManager.Instance?.NotifySignLanded());
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class DialogueManager : MonoBehaviour
 {
@@ -30,6 +31,7 @@ public class DialogueManager : MonoBehaviour
     public event Action<float> OnSkipProgressChanged; // 0.0 to 1.0 for the progress of skipping
     public event Action OnConversationEnding; // Triggered when the conversation is ending (sign rising)
     public event Action OnConversationEnded; // Triggered when the conversation has ended (sign risen)
+    public event Action OnConversationAborted; // Triggered when the conversation is cut short (its NPC or scene is gone): no animation
     public event Action<List<DialogueEntry>> OnChoicesPresented; // Triggered when choices are presented to the player
     public event Action<int> OnChoiceSelectionChanged; // Triggered when the player changes the selected choice
     public event Action<string> OnChoiceSelected; // Triggered when the player selects a choice (choiceId)
@@ -44,7 +46,8 @@ public class DialogueManager : MonoBehaviour
     private float _skipTimer;
     private bool _hasActiveChoices;
     private Coroutine _transitionCoroutine;
-
+    private Action _onFinished;
+    private Player _lockedPlayer;
 
     private void Awake()
     {
@@ -57,23 +60,34 @@ public class DialogueManager : MonoBehaviour
         Instance = this;
     }
 
+    private void OnEnable() => SceneManager.sceneUnloaded += HandleSceneUnloaded;
+
+    private void OnDisable() => SceneManager.sceneUnloaded -= HandleSceneUnloaded;
+
+    // This object outlives the scenes, but the speakers do not.
+    private void HandleSceneUnloaded(Scene scene) => AbortConversation();
+
     void Update()
     {
         if(!IsConversationActive) return;
-        if(GameManager.Instance != null && GameManager.Instance.CurrentGameState == GameState.Paused) return;
+        if(IsGamePaused) return;
 
         UpdateHoldSkip();
     }
 
-    public void StartConversation(string startLineID)
+    /// <summary>Starts a conversation. Returns whether it started.</summary>
+    /// <param name="onFinished">Called once the signs are gone, also after a skip, but not if the conversation is aborted.</param>
+    public bool StartConversation(string startLineID, Action onFinished = null)
     {
-        if(IsConversationActive) return;
-        if(GameManager.Instance != null && !GameManager.Instance.CanTriggerDialogue) return;
+        if(IsConversationActive) return false;
+        if(GameManager.Instance == null || !GameManager.Instance.CanTriggerDialogue) return false;
 
         DialogueEntry firstEntry = GameManager.Instance.DialogueDatabase.GetEntry(startLineID);
-        if(firstEntry == null) return;
+        if(firstEntry == null) return false;
 
         GameManager.Instance.SetGameState(GameState.Dialogue);
+        LockPlayer();
+        _onFinished = onFinished;
 
         _droppedSpeakers.Clear();
         _isHoldingSkip = false;
@@ -81,6 +95,50 @@ public class DialogueManager : MonoBehaviour
         _hasActiveChoices = false;
 
         LoadLine(firstEntry);
+        return true;
+    }
+
+    /// <summary>Drops the conversation at once, without animations or the finished callback.</summary>
+    public void AbortConversation()
+    {
+        if(!IsConversationActive) return;
+
+        if(_transitionCoroutine != null) StopCoroutine(_transitionCoroutine);
+        OnSkipInputCanceled();
+        _hasActiveChoices = false;
+        _onFinished = null;
+        CloseConversation();
+        OnConversationAborted?.Invoke();
+    }
+
+    private void CloseConversation()
+    {
+        CurrentState = ConversationState.Inactive;
+        _currentEntry = null;
+        UnlockPlayer();
+
+        if(GameManager.Instance == null) return;
+
+        GameManager.Instance.SetGameState(GameState.Gameplay);
+        GameManager.Instance.SaveSeenLines();
+    }
+
+    private void LockPlayer()
+    {
+        _lockedPlayer = GameManager.Instance.Player;
+        if(_lockedPlayer == null) return;
+
+        // Nothing of a swing or a run in progress may carry into the conversation.
+        if(_lockedPlayer.Weapon != null) _lockedPlayer.Weapon.ResetCombo();
+        _lockedPlayer.SwitchState(Player.PlayerState.Idle);
+        if(_lockedPlayer.Locomotion != null) _lockedPlayer.Locomotion.ResetToIdle();
+        _lockedPlayer.InputLocked = true;
+    }
+
+    private void UnlockPlayer()
+    {
+        if(_lockedPlayer != null) _lockedPlayer.InputLocked = false;
+        _lockedPlayer = null;
     }
 
     private void LoadLine(DialogueEntry entry)
@@ -124,7 +182,7 @@ public class DialogueManager : MonoBehaviour
             return;
         }
 
-        if(_currentEntry.nextId.Contains("|"))
+        if(_currentEntry.HasChoices)
         {
             string[] choiceIds = _currentEntry.nextId.Split('|');
             _currentChoices.Clear();
@@ -208,19 +266,17 @@ public class DialogueManager : MonoBehaviour
     {
         if(CurrentState != ConversationState.Rising) return;
 
-        CurrentState = ConversationState.Inactive;
-        _currentEntry = null;
+        Action onFinished = _onFinished;
+        _onFinished = null;
+        CloseConversation();
 
-        if(GameManager.Instance != null)
-            GameManager.Instance.SetGameState(GameState.Gameplay);
-        
         OnConversationEnded?.Invoke();
+        onFinished?.Invoke();
     }
     
     public void OnAdvanceInput()
     {
-        if(!IsConversationActive) return;
-        if(GameManager.Instance != null && GameManager.Instance.CurrentGameState == GameState.Paused) return;
+        if(!IsConversationActive || IsGamePaused) return;
         if(_hasActiveChoices) return;
 
         switch (CurrentState)
@@ -263,7 +319,7 @@ public class DialogueManager : MonoBehaviour
     {
         if (!IsConversationActive || !_hasActiveChoices) return;
         if (CurrentState == ConversationState.Dropping || CurrentState == ConversationState.Rising) return;
-        if (GameManager.Instance != null && GameManager.Instance.CurrentGameState == GameState.Paused) return;
+        if (IsGamePaused) return;
 
         int count = _currentChoices.Count;
         if (count == 0) return;
@@ -280,7 +336,7 @@ public class DialogueManager : MonoBehaviour
 
     public void SetSelectedChoiceIndex(int index)
     {
-        if (!IsConversationActive || !_hasActiveChoices) return;
+        if (!IsConversationActive || !_hasActiveChoices || IsGamePaused) return;
         if (CurrentState == ConversationState.Dropping || CurrentState == ConversationState.Rising) return;
         if (index < 0 || index >= _currentChoices.Count || index == _selectedChoiceIndex) return;
 
@@ -293,7 +349,7 @@ public class DialogueManager : MonoBehaviour
     {
         if (!IsConversationActive || !_hasActiveChoices) return;
         if (CurrentState == ConversationState.Dropping || CurrentState == ConversationState.Rising) return;
-        if (GameManager.Instance != null && GameManager.Instance.CurrentGameState == GameState.Paused) return;
+        if (IsGamePaused) return;
 
         DialogueEntry chosen = _currentChoices[_selectedChoiceIndex];
         _hasActiveChoices = false;
@@ -334,16 +390,31 @@ public class DialogueManager : MonoBehaviour
         float progress = Mathf.Clamp01(_skipTimer / skipHoldDuration); 
         OnSkipProgressChanged?.Invoke(progress);
 
-        if(progress >= 1f)
+        // While a sign drops, the skip waits for it to land.
+        if(progress >= 1f && CurrentState != ConversationState.Dropping)
             ExecuteSkip();
     }
 
     private void ExecuteSkip()
     {
-        if(_currentEntry != null && GameManager.Instance != null)
-            GameManager.Instance.DialogueSeenTracker.MarkRemainingChainAsSeen(_currentEntry.id, GameManager.Instance.DialogueDatabase);
-    
-        BeginEndConversation();
+        OnSkipInputCanceled();
+
+        DialogueEntry question = GameManager.Instance.DialogueSeenTracker.MarkChainAsSeenUntilChoice(_currentEntry.id, GameManager.Instance.DialogueDatabase);
+
+        if(question == null)
+        {
+            BeginEndConversation();
+            return;
+        }
+
+        // A choice is never skipped: the skip stops at the line that asks for it.
+        CurrentState = ConversationState.Waiting;
+        OnCompleteLineInstantly?.Invoke();
+
+        if(question == _currentEntry)
+            AdvanceToNextLine();
+        else
+            LoadLine(question);
     }
 
     public void SetChoicesActive(bool isActive)
@@ -390,4 +461,9 @@ public class DialogueManager : MonoBehaviour
 
 
     public bool IsConversationActive => CurrentState != ConversationState.Inactive;
+    public bool HasActiveChoices => _hasActiveChoices;
+
+    /// <summary>The pause menu or the shop is on screen.</summary>
+    public static bool IsGamePaused =>
+        Player.IsPaused || (GameManager.Instance != null && GameManager.Instance.CurrentGameState == GameState.Paused);
 }

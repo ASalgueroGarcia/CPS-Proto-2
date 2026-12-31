@@ -95,7 +95,7 @@ MonoBehaviour:
     type: 0
     speaker: 0
     textEN: Welcome back to the booth.
-    textES: Bienvenido de nuevo al puesto.
+    textES: Bienvenida de nuevo al puesto.
     nextId: 
   - id: BARK_KIOSK_GREET_05
     type: 0
@@ -236,6 +236,12 @@ MonoBehaviour:
     textES: "\xBFVes estas cortinas de terciopelo? Antes las cos\xEDan con hilo de
       plata."
     nextId: CONV_LORE_02
+  - id: CONV_LORE_02
+    type: 1
+    speaker: 1
+    textEN: Why would a theater need silver in its curtains?
+    textES: "\xBFPara qu\xE9 quiere un teatro plata en sus cortinas?"
+    nextId: CONV_LORE_03
   - id: CONV_DEAL_01
     type: 1
     speaker: 0
@@ -254,3 +260,129 @@ MonoBehaviour:
     textEN: No thanks. I'll keep my blood.
     textES: No, gracias. Prefiero mi sangre.
     nextId: CONV_DEAL_NO_01
+  - id: CONV_LORE_03
+    type: 1
+    speaker: 0
+    textEN: To keep things in, Sarah. Never to keep them out.
+    textES: Para que nada salga, Sarah. Nunca para que nada entre.
+    nextId: CONV_LORE_04
+  - id: CONV_LORE_04
+    type: 1
+    speaker: 1
+    textEN: And now the thread is gone. Wonderful.
+    textES: Y ahora ya no queda hilo. Estupendo.
+    nextId: 
+  - id: CONV_DEAL_YES_01
+    type: 1
+    speaker: 0
+    textEN: Snip, snip. Feel that? Lighter already.
+    textES: "Tris, tras. \xBFLo notas? Ya pesas menos."
+    nextId: CONV_DEAL_YES_02
+  - id: CONV_DEAL_YES_02
+    type: 1
+    speaker: 1
+    textEN: That was not the comforting kind of light.
+    textES: No es una ligereza que tranquilice.
+    nextId: 
+  - id: CONV_DEAL_NO_01
+    type: 1
+    speaker: 0
+    textEN: Sensible. The offer stands until the final curtain.
+    textES: "Sensata. La oferta sigue en pie hasta el tel\xF3n final."
+    nextId: 
+  - id: CONV_KIOSK_A_01
+    type: 1
+    speaker: 1
+    textEN: Where do you find all this stuff?
+    textES: "\xBFDe d\xF3nde sacas todo esto?"
+    nextId: CONV_KIOSK_A_02
+  - id: CONV_KIOSK_A_02
+    type: 1
+    speaker: 0
+    textEN: Lost and found. Mostly lost.
+    textES: De objetos perdidos. Sobre todo, perdidos.
+    nextId: CONV_KIOSK_A_03
+  - id: CONV_KIOSK_A_03
+    type: 1
+    speaker: 1
+    textEN: And the people who lost it?
+    textES: "\xBFY la gente que los perdi\xF3?"
+    nextId: CONV_KIOSK_A_04
+  - id: CONV_KIOSK_A_04
+    type: 1
+    speaker: 0
+    textEN: They never came back to complain.
+    textES: Nunca volvieron a reclamar.
+    nextId: 
+  - id: CONV_SHOP_A_01
+    type: 1
+    speaker: 0
+    textEN: You again! I had my money on the rabbit.
+    textES: "\xA1Otra vez t\xFA! Yo hab\xEDa apostado por el conejo."
+    nextId: CONV_SHOP_A_02
+  - id: CONV_SHOP_A_02
+    type: 1
+    speaker: 1
+    textEN: You bet against me?
+    textES: "\xBFApostaste contra m\xED?"
+    nextId: CONV_SHOP_A_03
+  - id: CONV_SHOP_A_03
+    type: 1
+    speaker: 0
+    textEN: Only the once. Today. Buy something, I need the coins.
+    textES: Solo una vez. Hoy. Compra algo, me hacen falta monedas.
+    nextId: 
+  - id: CONV_ADVICE_01
+    type: 1
+    speaker: 0
+    textEN: One question before the curtain. Make it a good one.
+    textES: "Una pregunta antes de que suba el tel\xF3n. Que sea buena."
+    nextId: CHOICE_ADVICE_ENEMIES|CHOICE_ADVICE_EXIT|CHOICE_ADVICE_NOTHING
+  - id: CHOICE_ADVICE_ENEMIES
+    type: 2
+    speaker: 1
+    textEN: How do I survive out there?
+    textES: "\xBFC\xF3mo sobrevivo ah\xED fuera?"
+    nextId: CONV_ADVICE_ENEMIES_01
+  - id: CHOICE_ADVICE_EXIT
+    type: 2
+    speaker: 1
+    textEN: Is there a way out?
+    textES: "\xBFHay alguna salida?"
+    nextId: CONV_ADVICE_EXIT_01
+  - id: CHOICE_ADVICE_NOTHING
+    type: 2
+    speaker: 1
+    textEN: Nothing. I am fine.
+    textES: Nada. Estoy bien.
+    nextId: CONV_ADVICE_NOTHING_01
+  - id: CONV_ADVICE_ENEMIES_01
+    type: 1
+    speaker: 0
+    textEN: Watch their feet, not their faces. The faces are painted on.
+    textES: "M\xEDrales los pies, no la cara. La cara est\xE1 pintada."
+    nextId: 
+  - id: CONV_ADVICE_EXIT_01
+    type: 1
+    speaker: 0
+    textEN: Every theater has a stage door.
+    textES: Todo teatro tiene una puerta de artistas.
+    nextId: CONV_ADVICE_EXIT_02
+  - id: CONV_ADVICE_EXIT_02
+    type: 1
+    speaker: 1
+    textEN: And where is this one?
+    textES: "\xBFY d\xF3nde est\xE1 la de este?"
+    nextId: CONV_ADVICE_EXIT_03
+  - id: CONV_ADVICE_EXIT_03
+    type: 1
+    speaker: 0
+    textEN: Behind the last act. Sorry, I only sell props.
+    textES: "Detr\xE1s del \xFAltimo acto. Lo siento, yo solo vendo utiler\xEDa."
+    nextId: 
+  - id: CONV_ADVICE_NOTHING_01
+    type: 1
+    speaker: 0
+    textEN: That is what the last one said.
+    textES: "Eso mismo dijo la \xFAltima persona."
+    nextId: 

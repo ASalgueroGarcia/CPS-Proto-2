@@ -24,6 +24,8 @@ public class DialogueEntry
     [TextArea(2, 4)] public string textEN;
     [TextArea(2, 4)] public string textES;
     public string nextId;
+
+    public bool HasChoices => nextId != null && nextId.Contains("|");
 }
 
 [CreateAssetMenu(fileName = "DialogueDatabase", menuName = "Dialogue/Dialogue Database")]

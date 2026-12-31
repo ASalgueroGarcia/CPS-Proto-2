@@ -1,10 +1,4 @@
 using UnityEngine;
-public enum Speaker
-{
-    Merchant = 0,
-    Sarah = 1,
-    Narrator = 2
-}
 
 public struct Dialogue
 {

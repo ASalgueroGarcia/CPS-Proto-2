@@ -25,16 +25,20 @@ public class DialogueSeenTracker
         return _seenIDs.Contains(id);
     }
 
-    public void MarkRemainingChainAsSeen(string currentID, DialogueDatabase dialogueDatabase)
+    /// <summary>
+    /// Marks the lines from here on as seen, up to the end of the conversation or to a line that offers
+    /// choices. Returns that line, or null when the chain just ends.
+    /// </summary>
+    public DialogueEntry MarkChainAsSeenUntilChoice(string currentID, DialogueDatabase dialogueDatabase)
     {
         if(string.IsNullOrEmpty(currentID)) {
             Debug.LogWarning("Current dialogue ID is null or empty. Cannot mark remaining chain as seen.");
-            return;
+            return null;
         }
 
         if(dialogueDatabase == null) {
             Debug.LogWarning("Dialogue database is null. Cannot mark remaining chain as seen.");
-            return;
+            return null;
         }
 
         HashSet<string> visitedInThisLoop = new HashSet<string>(); // To prevent infinite loops in case of circular references
@@ -51,8 +55,12 @@ public class DialogueSeenTracker
                 break;
             }
 
+            if (entry.HasChoices) return entry;
+
             pointerID = entry.nextId;
         }
+
+        return null;
     }
 
     public List<string> ExportSeenIDs()

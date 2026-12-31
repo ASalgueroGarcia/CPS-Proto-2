@@ -24,13 +24,24 @@ public class ConversationUIController : MonoBehaviour
     [SerializeField] private Image skipFillImage;
 
     private readonly Dictionary<Speaker, ConversationSignView> _activeSigns = new Dictionary<Speaker, ConversationSignView>();
-    private readonly Dictionary<Speaker, Transform> _anchorLookup = new Dictionary<Speaker, Transform>();
+    private static readonly Dictionary<Speaker, Transform> _anchorLookup = new Dictionary<Speaker, Transform>();
+    private Speaker _partner = Speaker.Merchant;
     private Speaker _currentSpeaker;
+
+    [Header("Sign Placement")]
+    [Tooltip("Size of the visible board, in canvas units: keeps two signs from overlapping and inside the screen.")]
+    [SerializeField] private Vector2 boardSize = new Vector2(380f, 320f);
+    [Tooltip("How far above the player Sarah's sign hangs when the scene sets no anchor for her.")]
+    [SerializeField] private float playerSignHeight = 2.5f;
+
+    /// <summary>Tells the signs where a speaker of the current scene is.</summary>
+    public static void SetAnchor(Speaker speaker, Transform anchor) => _anchorLookup[speaker] = anchor;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => _anchorLookup.Clear();
 
     private void Awake()
     {
-        if (mainCamera == null) mainCamera = Camera.main;
-
         foreach (var item in speakerAnchors)
         {
             if (item.worldAnchor != null) _anchorLookup[item.speaker] = item.worldAnchor;
@@ -47,6 +58,7 @@ public class ConversationUIController : MonoBehaviour
         DialogueManager.Instance.OnCompleteLineInstantly += HandleCompleteInstant;
         DialogueManager.Instance.OnSkipProgressChanged += HandleSkipProgress;
         DialogueManager.Instance.OnConversationEnding += HandleConversationEnding;
+        DialogueManager.Instance.OnConversationAborted += HandleConversationAborted;
         DialogueManager.Instance.OnChoicesPresented += HandleChoicesPresented;
         DialogueManager.Instance.OnChoiceSelectionChanged += HandleChoiceSelectionChanged;
         DialogueManager.Instance.OnChoiceSelected += HandleChoiceSelected;
@@ -60,6 +72,7 @@ public class ConversationUIController : MonoBehaviour
         DialogueManager.Instance.OnCompleteLineInstantly -= HandleCompleteInstant;
         DialogueManager.Instance.OnSkipProgressChanged -= HandleSkipProgress;
         DialogueManager.Instance.OnConversationEnding -= HandleConversationEnding;
+        DialogueManager.Instance.OnConversationAborted -= HandleConversationAborted;
         DialogueManager.Instance.OnChoicesPresented -= HandleChoicesPresented;
         DialogueManager.Instance.OnChoiceSelectionChanged -= HandleChoiceSelectionChanged;
         DialogueManager.Instance.OnChoiceSelected -= HandleChoiceSelected;
@@ -68,6 +81,7 @@ public class ConversationUIController : MonoBehaviour
     private void HandleLineStarted(DialogueEntry entry, string localizedText)
     {
         _currentSpeaker = entry.speaker;
+        if (entry.speaker != Speaker.Sarah) _partner = entry.speaker;
 
         // Atenuar al 50% a los demás hablantes que tengan cartel bajado
         foreach (var kvp in _activeSigns)
@@ -128,19 +142,55 @@ public class ConversationUIController : MonoBehaviour
         }
     }
 
+    private void HandleConversationAborted()
+    {
+        foreach (var sign in _activeSigns.Values)
+            if (sign != null) Destroy(sign.gameObject);
+
+        _activeSigns.Clear();
+    }
+
     private void PositionSignOnSpeaker(RectTransform signRect, Speaker speaker)
     {
-        if (!_anchorLookup.TryGetValue(speaker, out Transform anchor) || anchor == null) return;
+        // The canvas outlives the scenes, the camera does not.
+        if (mainCamera == null) mainCamera = Camera.main;
+        if (mainCamera == null || !TryGetCanvasPoint(speaker, out Vector2 position)) return;
 
-        Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(mainCamera, anchor.position);
+        Speaker other = speaker == Speaker.Sarah ? _partner : Speaker.Sarah;
+        if (TryGetCanvasPoint(other, out Vector2 otherPosition))
+            position = SignLayout.KeepApart(position, otherPosition, boardSize.x, speaker != Speaker.Sarah);
+
+        signRect.anchoredPosition = SignLayout.Clamp(position, signsContainer.rect, boardSize);
+    }
+
+    private bool TryGetCanvasPoint(Speaker speaker, out Vector2 canvasPoint)
+    {
+        canvasPoint = default;
+        if (!TryGetWorldPoint(speaker, out Vector3 worldPoint)) return false;
+
+        Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(mainCamera, worldPoint);
         Camera uiCam = signsContainer.GetComponentInParent<Canvas>().renderMode == RenderMode.ScreenSpaceOverlay
             ? null
             : mainCamera;
 
-        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(signsContainer, screenPoint, uiCam, out Vector2 localPoint))
+        return RectTransformUtility.ScreenPointToLocalPointInRectangle(signsContainer, screenPoint, uiCam, out canvasPoint);
+    }
+
+    private bool TryGetWorldPoint(Speaker speaker, out Vector3 worldPoint)
+    {
+        worldPoint = default;
+
+        if (_anchorLookup.TryGetValue(speaker, out Transform anchor) && anchor != null)
         {
-            signRect.anchoredPosition = localPoint;
+            worldPoint = anchor.position;
+            return true;
         }
+
+        Transform player = speaker == Speaker.Sarah && GameManager.Instance != null ? GameManager.Instance.PlayerTransform : null;
+        if (player == null) return false;
+
+        worldPoint = player.position + Vector3.up * playerSignHeight;
+        return true;
     }
 
     private void HandleChoicesPresented(List<DialogueEntry> choices)

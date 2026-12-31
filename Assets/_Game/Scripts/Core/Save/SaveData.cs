@@ -39,6 +39,9 @@ public class SaveData
     /// <summary>Attempts at each scene since its last clear, indexed act * 3 + scene.</summary>
     public int[] takes = new int[ProgressRules.SceneCount];
 
+    /// <summary>Dialogue lines already heard. NPCs prefer the ones that are not here.</summary>
+    public List<string> seenDialogueIds = new List<string>();
+
     /// <summary>First-time setup has run for this slot.</summary>
     public bool firstLaunchDone;
 
@@ -80,6 +83,7 @@ public class SaveData
         replayScene = Fit(replayScene, ProgressRules.ActCount, ProgressRules.ScenesPerAct - 1);
         takes = Fit(takes, ProgressRules.SceneCount, int.MaxValue);
         ownedUpgradeIds = Distinct(ownedUpgradeIds);
+        seenDialogueIds = Distinct(seenDialogueIds);
         // Outside DateTime's range the slot card would throw while drawing the menu.
         if (lastSavedUtcTicks < 0 || lastSavedUtcTicks > DateTime.MaxValue.Ticks) lastSavedUtcTicks = 0;
     }

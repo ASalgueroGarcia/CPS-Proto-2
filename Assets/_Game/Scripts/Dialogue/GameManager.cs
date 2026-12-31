@@ -26,6 +26,7 @@ public class GameManager : MonoBehaviour
     public event Action<GameState> OnGameStateChanged;
 
     private GameState _stateBeforePause;
+    private SaveService _save;
 
     private void Awake()
     {
@@ -43,8 +44,30 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
-        if(player == null)
-            player = FindFirstObjectByType<Player>().transform;
+        if (Services.Save == null) return;
+
+        _save = Services.Save;
+        _save.ActiveSlotChanged += LoadSeenLines;
+        LoadSeenLines(_save.ActiveSlot);
+    }
+
+    private void OnDestroy()
+    {
+        if (_save != null) _save.ActiveSlotChanged -= LoadSeenLines;
+    }
+
+    private void LoadSeenLines(int slot)
+    {
+        DialogueSeenTracker.ImportSeenIDs(_save.Data?.seenDialogueIds);
+    }
+
+    /// <summary>Writes the lines seen so far to the active save slot.</summary>
+    public void SaveSeenLines()
+    {
+        if (_save == null || !_save.HasActiveSlot || _save.IsReadOnly) return;
+
+        _save.Data.seenDialogueIds = DialogueSeenTracker.ExportSeenIDs();
+        _save.Save();
     }
 
     public void SetGameState(GameState newState)
@@ -93,7 +116,21 @@ public class GameManager : MonoBehaviour
     public DialogueDatabase DialogueDatabase => dialogueDatabase;
     public GameLanguage CurrentLanguage => currentLanguage;
     public DialogueSeenTracker DialogueSeenTracker { get; private set; }
-    public bool CanTriggerDialogue => CurrentGameState == GameState.Gameplay;
-    public Player Player => player != null ? player.GetComponent<Player>() : null;
-    public Transform PlayerTransform => player != null ? player : null;
+    public bool CanTriggerDialogue => CurrentGameState == GameState.Gameplay && !global::Player.IsPaused;
+    public Player Player => PlayerTransform != null ? PlayerTransform.GetComponent<Player>() : null;
+
+    /// <summary>The player of the current scene. Every scene brings its own, so it is looked up again after a load.</summary>
+    public Transform PlayerTransform
+    {
+        get
+        {
+            if (player == null)
+            {
+                Player found = FindFirstObjectByType<Player>();
+                player = found != null ? found.transform : null;
+            }
+
+            return player;
+        }
+    }
 }

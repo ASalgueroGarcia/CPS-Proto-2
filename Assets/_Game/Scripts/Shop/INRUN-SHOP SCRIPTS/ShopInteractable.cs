@@ -1,89 +1,114 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// SCRIPT FOR THE CHEST OF WHATEVER THAT CONTAIN THE POWERUPS.
+// THE MERCHANT'S CAMP: this trigger is the spot by the merchant, shopZone the spot where you buy.
 public class ShopInteractable : MonoBehaviour
 {
     [SerializeField] private ShopManager shopManager;
     [SerializeField] private string playerTag;
     [SerializeField] private GameObject EUI;
 
-    private bool playerNear = false;
-    private PlayerInputManager playerInput;
+    [Header("Talking")]
+    [Tooltip("Who talks. Empty: the DialogueSpeaker of this room, if it has one.")]
+    [SerializeField] private DialogueSpeaker merchant;
+    [Tooltip("Where the player buys once the merchant has talked. Empty: next to the merchant.")]
+    [SerializeField] private Collider shopZone;
+    [Tooltip("Where the prompt shows while the player is in the shop zone.")]
+    [SerializeField] private Transform shopPrompt;
+
+    private bool talkedThisVisit = false;
+    private bool promptShown = false;
+    private Collider merchantZone;
+    private Transform player;
+    private Vector3 merchantPromptPosition;
 
     // the merchant is done for this visit -> JUST 1 item per visit
-    private bool canInteractWithMerch => shopManager != null&& !shopManager.IsShopOpen && !shopManager.BoughtThisVisit;
+    private bool ShopAvailable => shopManager != null && !shopManager.IsShopOpen && !shopManager.BoughtThisVisit;
+    private bool CanTalk => merchant != null && merchant.HasConversation && DialogueManager.Instance != null;
+
     private void Start()
     {
+        merchantZone = GetComponent<Collider>();
         if(shopManager == null){
             shopManager = FindFirstObjectByType<ShopManager>();
         }
+        if(merchant == null){
+            merchant = transform.root.GetComponentInChildren<DialogueSpeaker>();
+        }
+
+        if (EUI == null) return;
+        merchantPromptPosition = EUI.transform.parent.position;
         EUI.SetActive(false);
         InputPromptLabel.AddTo(EUI, "Interact", "<Gamepad>/buttonWest");
     }
 
-    private void OnTriggerEnter(Collider other)
-    {
-        if(other.gameObject.CompareTag("Player"))
-        {
-            // Player -> near? -> active.
-            playerNear = true;
-
-        if (canInteractWithMerch){
-            Player.InteractableInRange = true;
-        }
-
-        // E -> UI.
-        if(EUI != null && canInteractWithMerch)
-        {
-            EUI.SetActive(true);
-        }
-        }
-    }
-    private void OnTriggerExit(Collider other)
-    {
-        if(other.gameObject.CompareTag("Player"))
-        {
-            playerNear = false;
-            Player.InteractableInRange = false;
-        }
-        if (EUI != null){
-            EUI.SetActive(false);
-        }
-    }
-
     private void OnDisable()
     {
-        if (playerNear) Player.InteractableInRange = false;
+        ShowPrompt(false, false);
     }
 
     private void Update()
     {
-        if (!playerNear)return;
+        bool playerNear = IsPlayerIn(merchantZone);
+        bool nearShop = shopZone != null ? IsPlayerIn(shopZone) : playerNear;
+        // Without a shop zone both share the merchant's spot, and buying comes first.
+        bool nearMerchant = playerNear && (shopZone != null || !ShopAvailable);
+        bool busy = Player.IsPaused || (DialogueManager.Instance != null && DialogueManager.Instance.IsConversationActive);
 
-        if (shopManager.BoughtThisVisit)
+        MerchantAction action = busy
+            ? MerchantAction.None
+            : MerchantVisitRules.Resolve(nearMerchant, nearShop, CanTalk, talkedThisVisit, ShopAvailable);
+
+        ShowPrompt(action != MerchantAction.None, nearShop && !playerNear);
+
+        if (action == MerchantAction.None || !InteractPressed()) return;
+
+        ShowPrompt(false, false);
+        switch (action)
         {
-            if (EUI != null && EUI.activeSelf){
-                EUI.SetActive(false);
-            }
-            
-            Player.InteractableInRange = false;
-            return;
+            case MerchantAction.TalkThenShop:
+                talkedThisVisit = true;
+                // The room's exit waits for the shop, so it opens even if the talk could not start.
+                if (!merchant.Interact(shopManager.OpenShop)) shopManager.OpenShop();
+                break;
+            case MerchantAction.Talk:
+                talkedThisVisit = true;
+                merchant.Interact();
+                break;
+            case MerchantAction.Shop:
+                shopManager.OpenShop();
+                break;
+        }
+    }
+
+    // By position, not by trigger events: moving the player with its controller off (doors, pits)
+    // never sends OnTriggerExit.
+    private bool IsPlayerIn(Collider zone)
+    {
+        if (zone == null) return false;
+
+        if (player == null)
+        {
+            Player found = FindFirstObjectByType<Player>();
+            if (found == null) return false;
+            player = found.transform;
         }
 
-        if (InteractPressed() && canInteractWithMerch && !Player.IsPaused)
-        {
-            shopManager.OpenShop();
+        // Only the floor position counts, whatever the height of the player's pivot.
+        Vector3 point = player.position;
+        point.y = zone.bounds.center.y;
+        return (zone.ClosestPoint(point) - point).sqrMagnitude < 0.0001f;
+    }
 
-            if (EUI != null)
-            {
-                EUI.SetActive(false);
-            }
-        }
-        if (EUI != null && !EUI.activeSelf && canInteractWithMerch)
-        {
-            EUI.SetActive(true);
-        }
+    private void ShowPrompt(bool show, bool atShop)
+    {
+        // Shared with other interactables: only touched while this one is, or was just, usable.
+        if (show || promptShown) Player.InteractableInRange = show;
+        promptShown = show;
+
+        if (EUI == null) return;
+        if (EUI.activeSelf != show) EUI.SetActive(show);
+        if (show) EUI.transform.parent.position = atShop && shopPrompt != null ? shopPrompt.position : merchantPromptPosition;
     }
 
     private static bool InteractPressed()

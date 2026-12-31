@@ -1,7 +1,5 @@
+using System;
 using UnityEngine;
-using DG.Tweening;
-using TMPro;
-using System.Collections;
 using System.Collections.Generic;
 
 public class DialogueSpeaker : MonoBehaviour
@@ -25,6 +23,7 @@ public class DialogueSpeaker : MonoBehaviour
     private ShuffleBag<string> _convBag = new ShuffleBag<string>();
 
     private BarkSignView _currentBarkInstance;
+    private bool _isTalking;
     
     private bool _isRising = false;
     private bool _hasTrigeredThisVisit = false;
@@ -34,6 +33,13 @@ public class DialogueSpeaker : MonoBehaviour
 
     private void Start()
     {
+        // Without the dialogue managers this NPC just stays quiet.
+        if (GameManager.Instance == null)
+        {
+            enabled = false;
+            return;
+        }
+
         var tracker = GameManager.Instance.DialogueSeenTracker;
 
         if (barkPool != null && barkPool.linesIDs.Count != 0)
@@ -53,6 +59,17 @@ public class DialogueSpeaker : MonoBehaviour
             GameManager.Instance.OnRoomExited -= InterruptBark;
             GameManager.Instance.OnCombatStarted -= InterruptBark;
         }
+    }
+
+    // The NPC is gone (its room was unloaded): nothing of what it was saying may stay behind.
+    private void OnDisable()
+    {
+        if(_currentBarkInstance != null) Destroy(_currentBarkInstance.gameObject);
+        _currentBarkInstance = null;
+        _isRising = false;
+
+        if(_isTalking && DialogueManager.Instance != null) DialogueManager.Instance.AbortConversation();
+        _isTalking = false;
     }
 
     private void Update()
@@ -113,10 +130,12 @@ public class DialogueSpeaker : MonoBehaviour
         });
     }
 
-    public void Interact()
+    /// <summary>Starts this NPC's next conversation. Returns whether it started.</summary>
+    /// <param name="onFinished">Called when the conversation ends, also after a skip.</param>
+    public bool Interact(Action onFinished = null)
     {
-        if(!HasConversation) return;
-        if(!GameManager.Instance.CanTriggerDialogue) return;
+        if(!HasConversation || DialogueManager.Instance == null) return false;
+        if(GameManager.Instance == null || !GameManager.Instance.CanTriggerDialogue) return false;
 
         InterruptBark();
 
@@ -126,7 +145,16 @@ public class DialogueSpeaker : MonoBehaviour
             RefillBag(_convBag, conversationBarkPool.linesIDs, seenTracker);
 
         string startId = _convBag.GetNext();
-        DialogueManager.Instance.StartConversation(startId);
+
+        if(conversationPosition != null)
+            ConversationUIController.SetAnchor(speakerType, conversationPosition);
+
+        _isTalking = DialogueManager.Instance.StartConversation(startId, () =>
+        {
+            _isTalking = false;
+            onFinished?.Invoke();
+        });
+        return _isTalking;
     }
 
     private void RefillBag(ShuffleBag<string> bag, List<string> sourceIDs, DialogueSeenTracker seenTracker)
@@ -136,13 +164,13 @@ public class DialogueSpeaker : MonoBehaviour
                 bag.Add(id);
  
         if(bag.Count == 0)
-            foreach (string id in barkPool.linesIDs)
+            foreach (string id in sourceIDs)
                 bag.Add(id);
     }
 
     private bool IsPlayerInRange()
     {
-        return (player.position - transform.position).sqrMagnitude < playerDistanceThreshold * playerDistanceThreshold;
+        return player != null && (player.position - transform.position).sqrMagnitude < playerDistanceThreshold * playerDistanceThreshold;
     }
 
     private void OnDrawGizmosSelected()
