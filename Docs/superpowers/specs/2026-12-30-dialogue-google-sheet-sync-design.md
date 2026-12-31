@@ -28,7 +28,7 @@
 - Read the sheet at runtime: text changes without a build, but needs internet and ships mistakes straight to players.
 - Google Sheets API: allows private sheets, but every teammate needs credentials.
 
-## Parts (`Assets/_Game/Scripts/Dialogue/Editor/`)
+## Parts (`Assets/_Game/Scripts/Editor/DialogueTools/`)
 
 1. `GoogleSheetLink`: browser link to CSV download link.
 2. `DialogueCsv`: CSV text to rows and cells.

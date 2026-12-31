@@ -67,7 +67,7 @@ CONV_LOBBY_A_01,Conversation,Merchant,CONV_LOBBY_A_02,"You look pale, Sarah. Did
 
 | Type | What it is | Sign | Max lines |
 |---|---|---|---|
-| `Bark` | A short ambient line that floats above an NPC when you walk near. No choices, no branching. | Small sign, world space | 1 |
+| `Bark` | A short ambient line that floats above an NPC when you walk near. No choices, no branching. | Small sign, world space | 2 |
 | `Conversation` | A line of a longer exchange. Chains through `Next_ID`. | Big sign, screen space | 3 |
 | `Choice` | One of the options offered to the player. | Shown as a list on Sarah's sign | 3 |
 
@@ -116,8 +116,8 @@ Rules:
   frozen on screen before the conversation continues.
 - **The choice list always belongs to Sarah.** She is hardcoded as the player character in the
   choice UI, so write options in her voice and give the `Choice` rows `Sarah` as the speaker.
-- The player can **skip** a whole conversation by holding the skip input (1.5 s). Skipping marks
-  the rest of the chain as seen, so the NPC will not repeat that conversation again.
+- The player can **skip** by holding Tab, or East on a gamepad (1.5 s). A skip marks what it jumps
+  over as seen and **stops at the next choice**: it never picks an option for the player.
 
 ---
 
@@ -132,7 +132,7 @@ against the real sign prefabs and warns you:
 
 Limits:
 
-- `Bark`: **1 line**.
+- `Bark`: **2 lines**.
 - `Conversation` and `Choice`: **3 lines**.
 - Sign font size should stay at **28 or more** (the importer warns below that).
 
@@ -152,7 +152,7 @@ gets its own warning.
 
 - `EN` is **mandatory**. If it is empty the game shows `[MISSING: <ID>]` on the sign.
 - `ES` may be empty - the English text is shown as a fallback until you translate it.
-- The language is a setting on the `GameManager` object in the scene (`Current Language`).
+- The language is a setting on the `GameManager` of `Manager_Dialogue.prefab` (`Current Language`).
 - The `EN`/`ES` column order in the sheet is fixed. Do not reorder the columns.
 
 ---
@@ -171,9 +171,7 @@ seen, the pool starts repeating.
 
 Existing pools to copy from: `Merchant Bark Pool.asset`, `Merchant Conv Pool.asset`.
 
-> Known bug: when a conversation pool runs out of unseen lines it refills with the **bark**
-> IDs instead of repeating the conversations. If a merchant starts talking with a one-line bark
-> as a conversation, that is this bug - report it, do not work around it in the CSV.
+What the player has already heard is kept in the save slot.
 
 ---
 
@@ -186,21 +184,25 @@ Add a **`DialogueSpeaker`** component to the NPC prefab:
 | **Speaker Type** | Who this NPC is. Must match the `Speaker` column in your CSV rows. |
 | **Bark Pool** | The pool of ambient lines. Leave empty for an NPC with no barks. |
 | **Conversation Bark Pool** | The pool of conversation start points. Empty = the NPC cannot be talked to. |
-| **Bark Dialogue Position** | Where the small sign appears. Put it above the NPC's head. |
-| **Conversation Position** | Reserved for the in-world conversation spot. Not read by the code yet. |
+| **Bark Dialogue Position** | Where the small sign appears. Put it beside the NPC's head, clear of the "E" prompt. |
+| **Conversation Position** | The point of the NPC the big sign hangs from. |
 | **Bark Sign View Prefab** | `Cube.prefab` (this folder). |
 | **Player Distance Threshold** | How close the player must be for the bark to trigger (default 5). |
 | **Bark Hold Duration** | How long the bark stays on screen (default 4 s). |
 | **Trigger On Proximity** | Turn off if the NPC should never bark by itself. |
 
-The scene also needs:
+The scene needs nothing else: `Manager_Dialogue.prefab` (`Prefabs/Managers/`) holds the
+`GameManager`, the `DialogueManager`, the controls, the sound and the `ConversationCanvas`, and
+`EssentialManagers` spawns it in every scene.
 
-- a **`GameManager`** object with the `DialogueDatabase` asset assigned,
-- a **`DialogueManager`** object,
-- the **`ConversationCanvas.prefab`** (this folder) in the scene - it holds the sign container,
-  the speaker anchors and the skip bar.
+To start the talk from code, call `speaker.Interact(onFinished)`. It returns `false` if the talk could
+not start. The folder that calls it lists `Spectracle.Dialogue` in its `.asmdef`.
 
-`Assets/_Sandbox/Mario/Dialogue.unity` has all of it wired up already.
+**In the run's shop** (`ShopInteractable`) the first Interact of each visit talks and then opens the
+shop. After that the place decides: by the merchant it talks, by the tent it buys.
+
+**Controls:** Interact, Submit or a click advance; up / down and Interact or Submit choose, or click the
+option; hold Tab / East to skip. The player cannot move or attack during a conversation.
 
 ---
 
@@ -233,7 +235,7 @@ Two IDs are more important than they look:
 | "Google refused access" | Share the sheet as "Anyone with the link: Viewer". |
 | The sign shows `[MISSING: BARK_XXX]` | The ID is not in the database. |
 | Spanish shows `¿Ya est?s?` | The CSV is not UTF-8. Re-save it as UTF-8. |
-| The text is cut off at the bottom | Too many lines. Bark = 1 line, Conversation = 3. The importer warns about this. |
+| The text is cut off at the bottom | Too many lines. Bark = 2 lines, Conversation = 3. The importer warns about this. |
 | The NPC never talks | `Conversation Bark Pool` is empty, or the player is not in interaction range. |
 | A line never plays | Its ID is not listed in the pool. The pool only plays IDs you put in it. |
 | A choice does not appear | The `Next_ID` is not `A\|B`, or one of the two IDs is not a `Choice` row. |
@@ -244,14 +246,13 @@ Two IDs are more important than they look:
 
 These are not things you can fix in the sheet:
 
-- **The "press E to talk" trigger is not wired up yet.** `DialogueSpeaker.Interact()` is never
-  called by the game. Conversations currently only start from the standalone test script.
-- **The dialogue code has no assembly definition.** It compiles into `Assembly-CSharp`, which
-  no other `_Game` assembly can reference. That means you cannot start a dialogue from the
-  shop, the map, an enemy or the UI yet.
-- **Adding a new speaker needs code.** The `Speaker` enum lives in
-  `Scripts/Dialogue/Test/DialogueTest.cs`, and the conversation UI needs a matching screen
-  anchor for the new speaker in `ConversationUIController`.
+- **Only the merchant in the run's shop talks.** The lobby and kiosk lines are in the database, but no
+  NPC uses them yet.
+- **Choices only change what is said.** `CONV_DEAL_01` promises a trade that nothing applies, so it is
+  not in the shop's pool.
+- **There are no dialogue sounds yet.** `DialogueAudioPlayer` is ready, its sounds are not assigned.
+- **The language has no option in the settings menu.** It is a field of `Manager_Dialogue.prefab`.
+- **Adding a new speaker needs code:** one more value at the end of the enum in `Speaker.cs`.
 - **The assets live in the wrong folder.** The prefabs, CSVs and `.asset` files sit in
   `Scripts/Dialogue/`; per the repo layout they belong in `Prefabs/` and `Data/`. Nothing
   should be moved without a programmer, because every `.meta` file has to travel with its asset.
