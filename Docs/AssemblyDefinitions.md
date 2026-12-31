@@ -24,7 +24,8 @@ ones it lists. Nothing ever points up.
 | `Spectracle.Map` | Waves, Shop, Player, Core | TextMesh Pro, UGUI |
 | `Spectracle.Waves` | Pickups, Core | |
 | `Spectracle.Pickups` | Shop, Core | |
-| `Spectracle.Shop` | Player, Core | Input System, TextMesh Pro, UGUI |
+| `Spectracle.Shop` | Dialogue, Player, Core | Input System, TextMesh Pro, UGUI |
+| `Spectracle.Dialogue` | Player, Core | Input System, TextMesh Pro, UGUI, DOTween.Modules |
 | `Spectracle.Enemies` | Player, Core | UGUI |
 | `Spectracle.Obstacles` | Player, Core | |
 | `Spectracle.Player` | Core | Input System |
@@ -33,9 +34,13 @@ ones it lists. Nothing ever points up.
 | `Spectracle.Environment` | - | |
 | `Spectracle.DebugCompanion` (Editor + Dev Build) | Map, Waves, Shop, Enemies, Player, Core | Input System |
 | `Spectracle.DebugTools` (Editor only) | DebugCompanion, Map, Waves, Shop, Enemies, Player, Core | |
-| `Spectracle.Tests.Editor` | DebugTools, Map, Enemies, Menus, Waves, Core | NUnit, Test Runner, AI Navigation |
+| `Spectracle.DialogueTools` (Editor only) | Dialogue | TextMesh Pro |
+| `Spectracle.Tests.Editor` | DialogueTools, Dialogue, DebugTools, Map, Enemies, Menus, Waves, Core | NUnit, Test Runner, AI Navigation |
 
 Every reference in that table is used: removing any one of them breaks the build.
+
+DOTween lives in `Assets/Plugins/Demigiant`. Its `DOTween.Modules.asmdef` is what lets an
+assembly of ours use the `DO...` shortcuts for UI: add it to your folder's references.
 
 `_Sandbox`, `ThirdParty` and the TextMesh Pro examples are not in any of these.
 They stay in Unity's default `Assembly-CSharp`, which can use all of the above,
